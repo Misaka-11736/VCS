@@ -1,0 +1,21 @@
+# Local secrets & user config (never commit real API keys)
+config.json
+
+# Screenshots / local debug artifacts
+bugs/
+
+# Build & release outputs
+build/
+dist/
+release/
+*.zip
+*.spec
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Raw source images for icon generation
+icon_raw.png
+icon_raw.jpg
+icon_raw.jpeg
