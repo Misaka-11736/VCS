@@ -1,21 +1,29 @@
-# Local secrets & user config (never commit real API keys)
+# Local secrets & user runtime state (never commit)
 config.json
+current_run.json
 
 # Screenshots / local debug artifacts
 bugs/
+last_scan_debug.json
 
 # Build & release outputs
 build/
 dist/
 release/
 *.zip
-*.spec
+models/*.tmp
 
 # Python cache
 __pycache__/
 *.pyc
 
 # Raw source images for icon generation
-icon_raw.png
-icon_raw.jpg
-icon_raw.jpeg
+icon_raw.*
+
+# Local promo video project
+promo_video/
+
+# Local docs, draft plans, and raw wiki capture dumps
+docs/
+PLAN_*.md
+raw_wiki_*/

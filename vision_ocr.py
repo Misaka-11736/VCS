@@ -1,0 +1,2181 @@
+# -*- coding: utf-8 -*-
+"""VCS v1.0.1 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
+
+Pure-local offline vision extractor built solely on onnxruntime, NumPy, and Pillow.
+Designed for both clean screenshots and real laptop photos (16:9, 16:10, 21:9,
+cropped/zoomed) of Virtual Circle (虚环).
+"""
+
+from __future__ import annotations
+
+import difflib
+import re
+import time
+from typing import Any
+
+import numpy as np
+from PIL import Image, ImageOps
+
+from ocr_engine import (
+    np_border_clear,
+    np_connected_components,
+    np_morph_close,
+    np_morph_erode,
+    ocr_detect_and_read,
+    ocr_rec_batch,
+    ocr_rec_line,
+    strip_cjk_spaces,
+)
+
+# ---------------------------------------------------------------------------
+# Entity defaults & OCR typo normalization
+# ---------------------------------------------------------------------------
+
+DEFAULT_CHARACTERS: tuple[str, ...] = (
+    "星瞳", "七海Nana7mi", "雪糕cheese", "东爱璃Lovely", "早稻叽", "雫るる",
+    "宣小纸不怕火", "恬豆", "扇宝", "珈乐", "贝拉", "嘉然", "乃琳", "向晚",
+    "阿梓", "小可学妹", "露早GOGO", "柚恩不加糖", "莞儿睡不醒", "米诺",
+    "虞莫", "永雏塔菲", "东雪莲", "明前奶绿", "步玎Pudding", "希维Sybil", "千幽Chiyuu",
+)
+DEFAULT_CARDS: tuple[str, ...] = (
+    "闪闪发光", "年功序列", "无法选中", "意志轰炸", "痛击弱点", "锋利逻辑",
+    "狮子防守", "精准格挡", "逻辑走位", "逻辑防卫", "会心一击", "意志武器",
+    "钢铁意志", "洞察破绽", "大厂人脉", "意志避险", "高能时刻", "摸头闪避",
+    "暴言", "心眼", "钓鱼", "联动", "限流",
+)
+DEFAULT_CORE_BOXES: tuple[str, ...] = ("三角进攻", "村好剑", "合锋破阵")
+DEFAULT_STYLES: tuple[str, ...] = ("心之渊", "鲨之海")
+DEFAULT_STREAMS: tuple[str, ...] = (
+    "弹唱歌会", "外卖判官", "Boss挑战", "练琴回", "主题歌会", "特别演出",
+    "演奏回", "烤棉花糖", "清唱专场", "DD歌会", "游戏直播", "杂谈回", "歌回", "舞蹈回",
+)
+DEFAULT_TRAININGS: tuple[str, ...] = ("体能训练", "策略训练", "表演训练")
+DEFAULT_PROTOCOLS: tuple[str, ...] = (
+    "天师Master", "好好吃饭", "“约会”邀请", "宏观调整", "雇佣兵", "轮值队长模式",
+)
+
+CHAR_ALIASES: dict[str, str] = {
+    "雪糕": "雪糕cheese", "雪糕ch": "雪糕cheese", "cheese": "雪糕cheese",
+    "七海": "七海Nana7mi", "nana7mi": "七海Nana7mi",
+    "东爱璃": "东爱璃Lovely", "lovely": "东爱璃Lovely",
+    "早稻": "早稻叽", "早稻矶": "早稻叽", "早稻机": "早稻叽",
+    "宣小纸": "宣小纸不怕火", "永维塔菲": "永雏塔菲", "永雏塔非": "永雏塔菲",
+    "零るる": "雫るる", "雫": "雫るる",
+}
+CARD_ALIASES: dict[str, str] = {
+    "禰击弱点": "痛击弱点", "痛雷弱点": "痛击弱点", "逄利逻辑": "锋利逻辑",
+    "无氵去选中": "无法选中", "志轰炸": "意志轰炸", "意志麦炸": "意志轰炸",
+    "意志秀炸": "意志轰炸", "音主车炸": "意志轰炸", "纲铁意志": "钢铁意志",
+    "高能时划": "高能时刻", "意志游险": "意志避险", "意志冠险": "意志避险",
+    "意志避队": "意志避险", "意志避": "意志避险", "口厂人脉": "大厂人脉", "心限": "心眼", "具言": "暴言", "民言": "暴言", "高能时死": "高能时刻",
+}
+CORE_BOX_ALIASES: dict[str, str] = {"村好钊": "村好剑", "村好釗": "村好剑", "村好刻": "村好剑"}
+STREAM_ALIASES: dict[str, str] = {
+    "ddü会": "DD歌会", "dd歌": "DD歌会", "清唱": "清唱专场", "演奏": "演奏回",
+    "演奥回": "演奏回", "演赛回": "演奏回", "烤棉": "烤棉花糖", "棉花糖": "烤棉花糖",
+    "弹唱": "弹唱歌会", "外卖": "外卖判官", "boss": "Boss挑战", "boss战": "Boss挑战",
+    "练琴": "练琴回", "主题歌": "主题歌会", "特别演": "特别演出",
+}
+_STREAM_CANON_REQS: dict[str, tuple[str, ...]] = {
+    "演奏回": ("舞",),
+    "烤棉花糖": ("杂",),
+    "清唱专场": ("歌",),
+    "练琴回": ("歌",),
+    "弹唱歌会": ("歌",),
+}
+TRAINING_ALIASES: dict[str, str] = {"体能": "体能训练", "策略": "策略训练", "略训练": "策略训练", "表演": "表演训练", "演训练": "表演训练"}
+
+_PUNCT_RE = re.compile(r"[\s·•.,，。:：;；!！?？\"'“”‘’()（）\[\]【】<>《》/\\|_\-~`]+")
+_HUD_TOKEN_RE = re.compile(
+    r"(?:VCS\s*//\s*HUD|OVCS|ST[AE]NDY|STEADY|OVERDRIVE|TEAM[_\s]*BOARD[_\s]*SUBTAB"
+    r"|\[?(?:TEAM[_\s]*BOARD|SHOP[_\s]*CORE[_\s]*BOX|CORE[_\s]*BOX|CHAR[_\s]*SCHEDULE)\]?"
+    r"|建[档碗]|\d/\d.*(?:参赛队伍|中继空间|协议)|下一步点底栏|请依次补点|已记录"
+    r"|F6\s*录|录库.*云端|F10\s*隐|F11\s*折|API\s*Key|云端深[问间]|本地毫秒"
+    r"|队[长]?/协议|阵容/才艺|芯盒/星[数效]|有程/敌情|首推【|缺1要求|目标[已日]达标|可双排"
+    r"|少上2名主力|2[×x]2空位|白嫖免费|回收卖卡|三段论[：:]|左上[（(]1?行"
+    r"|^\d{3,4}m[s5]$|^底牌收起$|^收起$|^底牌$|^稳健$|^激进$|^隐身$|^折叠$|^A:ON$|^AUTO\)"
+    r"|^\d\s*[锁创员剑页].*[锁创员剑页]$|^123456$|解锁[（(]\d+/\d+|优选[（(]|^买\[已有\])",
+    re.I,
+)
+_HUD_START_RE = re.compile(r"(?:VCS\s*[/I\\|]*\s*HUD|OVCS|STEADY|A:ON.*底牌|底牌.*收起)", re.I)
+_HUD_END_RE = re.compile(r"(?:F11\s*折|F10\s*隐.*F11|F[89].*F1[01]|^AUTO\)$)", re.I)
+_UI_REJECT_WORDS = ("等级", "限流", "高能时刻", "训练", "直播", "休息", "心得", "商店", "参赛", "中继", "协议", "挑战", "刷新", "回收", "确认", "选择", "队伍", "看板", "情报", "NONE", "COACH", "PACK")
+_RELAY_NOISE_SET = {"NONE", "PACKUNIT", "PACKBNIT", "PACK", "ASSOCIATION", "VIRTUALCIRCLE", "TEAMBOARD", "COACH", "RELAYSPACE", "中继空间"}
+
+
+def _norm_cmp(s: str) -> str:
+    return _PUNCT_RE.sub("", s or "").lower()
+
+
+def _clean_text(raw: str) -> str:
+    return strip_cjk_spaces(raw or "").strip("[]【】()（）·•.,，。:：;；!！?？\"'“”‘’|/\\-_~` ")
+
+
+def _norm_digits(s: str) -> str:
+    return (s or "").translate(str.maketrans("Oo〇DIl|!", "00001111"))
+
+
+def _is_hud_text(s: str) -> bool:
+    return bool(_HUD_TOKEN_RE.search(s or ""))
+
+
+def _filter_hud_boxes(boxes: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[tuple[float, float, float, float]]]:
+    """Drop OCR boxes belonging to a captured VCS HUD overlay window.
+
+    Returns (filtered_boxes, hud_rects) with tight margins so adjacent right-panel
+    UI tabs (e.g. 装备心得 / 意志避险 on ee1b0986) are never swallowed.
+    """
+    if not boxes:
+        return [], []
+    starts = [b for b in boxes if _HUD_START_RE.search(b["clean"])]
+    ends = [b for b in boxes if _HUD_END_RE.search(b["clean"])]
+    hud_rects: list[tuple[float, float, float, float]] = []
+    if starts and ends:
+        for sb in starts:
+            cands = [
+                eb for eb in ends
+                if eb["ry0"] > sb["ry0"] + 0.04 and eb["ry0"] - sb["ry0"] < 0.52
+                and eb["rx1"] > sb["rx0"] - 0.12 and eb["rx0"] < sb["rx1"] + 0.25
+            ]
+            if cands:
+                eb = min(cands, key=lambda x: x["ry0"] - sb["ry0"])
+                x0 = min(sb["rx0"], eb["rx0"]) - 0.008
+                y0 = sb["ry0"] - 0.015
+                x1 = max(sb["rx1"], eb["rx1"]) + 0.008
+                y1 = eb["ry1"] + 0.010
+                # Expand right edge ONLY for explicit HUD-text lines inside this vertical band
+                for b in boxes:
+                    if y0 <= b["ry"] <= y1 and _is_hud_text(b["clean"]) and b["rx0"] < x1 + 0.08:
+                        x1 = max(x1, b["rx1"] + 0.005)
+                hud_rects.append((x0, y0, x1, y1))
+
+    out: list[dict[str, Any]] = []
+    for b in boxes:
+        if _is_hud_text(b["clean"]):
+            continue
+        if any(x0 <= b["rx"] <= x1 and y0 <= b["ry"] <= y1 for x0, y0, x1, y1 in hud_rects):
+            continue
+        out.append(b)
+    return out, hud_rects
+
+
+def _resolve_text(raw: str, known: list[str] | tuple[str, ...], aliases: dict[str, str] | None = None, min_ratio: float = 0.72) -> str:
+    cleaned = _clean_text(raw)
+    if not cleaned:
+        return ""
+    norm = _norm_cmp(cleaned)
+    if not norm:
+        return ""
+    for cand in known:
+        if _norm_cmp(cand) == norm:
+            return cand
+    if aliases:
+        for al, target in aliases.items():
+            if _norm_cmp(al) == norm:
+                return target
+    best_c, best_s = "", min_ratio
+    for cand in known:
+        cn = _norm_cmp(cand)
+        if len(cn) < 2 or len(norm) < 2:
+            continue
+        if abs(len(norm) - len(cn)) > max(1, int(len(cn) * 0.35)):
+            continue
+        sc = difflib.SequenceMatcher(None, norm, cn).ratio()
+        if sc >= best_s:
+            best_s, best_c = sc, cand
+    return best_c or cleaned
+
+
+def _fuzzy_find(text: str, candidates: list[str] | tuple[str, ...], aliases: dict[str, str] | None = None, min_ratio: float = 0.56) -> str:
+    norm = _norm_cmp(text)
+    if not norm:
+        return ""
+    for cand in candidates:
+        cn = _norm_cmp(cand)
+        if cn and cn == norm:
+            return cand
+    if aliases:
+        for al in sorted(aliases, key=len, reverse=True):
+            an = _norm_cmp(al)
+            if an and an in norm:
+                return aliases[al]
+    for cand in candidates:
+        cn = _norm_cmp(cand)
+        if len(cn) >= 2 and (cn in norm or (len(norm) >= 2 and norm in cn)):
+            return cand
+    best_c, best_s = "", min_ratio
+    for cand in candidates:
+        cn = _norm_cmp(cand)
+        if cn:
+            sc = difflib.SequenceMatcher(None, norm, cn).ratio()
+            if sc > best_s:
+                best_s, best_c = sc, cand
+    return best_c
+
+
+def _known_entities(gamedata: dict[str, Any] | None) -> dict[str, list[str]]:
+    db = gamedata if isinstance(gamedata, dict) else {}
+    def _merge(base: tuple[str, ...], key: str) -> list[str]:
+        out = list(base)
+        for k in (db.get(key) or {}):
+            if k and k not in out:
+                out.append(k)
+        return out
+    return {
+        "characters": _merge(DEFAULT_CHARACTERS, "characters"),
+        "cards": _merge(DEFAULT_CARDS, "cards"),
+        "core_boxes": _merge(DEFAULT_CORE_BOXES, "core_boxes"),
+        "protocols": _merge(DEFAULT_PROTOCOLS, "protocols"),
+    }
+
+
+def _match_character_name(raw: str, chars: list[str]) -> str:
+    cleaned = _clean_text(raw)
+    if not cleaned:
+        return ""
+    if "雫" in cleaned or cleaned.startswith("零る"):
+        return "雫るる"
+    if "永维" in cleaned or "永雏" in cleaned:
+        return "永雏塔菲"
+    if cleaned in CHAR_ALIASES:
+        return CHAR_ALIASES[cleaned]
+    low = cleaned.lower()
+    if any(w in low for w in ("teamboar", "teamboard", "coach", "virtual", "circle", "packunit", "relay")):
+        return ""
+    if any(k in cleaned for k in ("演奏回", "歌会", "专场", "判官", "棉花糖", "练琴", "演出", "训练", "直播", "休息", "粉丝", "积分", "意志", "逻辑", "感知", "上次安排", "总览", "技能", "芯盒", "心盒")):
+        return ""
+    if "+" in cleaned or "＋" in cleaned or "/" in cleaned:
+        return ""
+    # Reject pure-ASCII OCR watermarks (known aliases already matched above)
+    if re.fullmatch(r"[A-Za-z0-9_.\-\s]+", cleaned):
+        return ""
+    m = _fuzzy_find(cleaned, chars, CHAR_ALIASES, min_ratio=0.58)
+    if m:
+        return m
+    if 2 <= len(cleaned) <= 12 and not any(w in cleaned for w in _UI_REJECT_WORDS):
+        if sum(1 for c in cleaned if c.isdigit()) <= len(cleaned) * 0.5:
+            return cleaned
+    return ""
+
+
+# ---------------------------------------------------------------------------
+# Pure-NumPy binary bitmap templates (16x16 talent icons, 12x16 digits)
+# ---------------------------------------------------------------------------
+
+def _hex_bm(rows: tuple[str, ...], width: int) -> np.ndarray:
+    arr = np.zeros((len(rows), width), dtype=np.uint8)
+    for r, hstr in enumerate(rows):
+        val = int(hstr, 16)
+        for c in range(width):
+            if (val >> (width - 1 - c)) & 1:
+                arr[r, c] = 1
+    return arr
+
+
+_TALENT_ORDER: tuple[str, ...] = ("歌", "舞", "游", "杂")
+_TALENT_TMPLS: dict[str, np.ndarray] = {
+    k: _hex_bm(v, 16) for k, v in {
+        "歌": ("1ff0","1ff0","07e0","07e0","1ff0","1ff0","9ff0","dff3","dff3","dff3","cfe3","fffe","03c0","03c0","07e0","1ff0"),
+        "舞": ("00c0","03e0","03f0","c3f6","f1c6","7e87","1fff","07fe","0ff0","0ff8","1ff8","3ff8","3ffc","3ffc","3ff8","00f0"),
+        "游": ("3ffc","7ffe","7ffe","7fff","ffff","fff7","ffe3","c7e3","c7e3","ffe3","fff3","ffff","7fff","7c3e","7c1e","381c"),
+        "杂": ("ffff","fe7f","fc3f","fc3f","fc3f","f81f","f81f","f81f","f00f","f3cf","f3cf","ffff","7ffe","1c00","1800","1000"),
+    }.items()
+}
+_DIGIT_TMPLS: dict[int, np.ndarray] = {
+    k: _hex_bm(v, 12) for k, v in {
+        0: ("1f8","7fc","7fc","7fe","f0f","f0f","f0f","f0f","f0f","f0f","f0f","f0f","79e","7fe","7fe","3fc"),
+        1: ("01f","03f","0ff","1ff","fff","fff","07f","07f","03f","03f","03f","03f","03f","03f","03f","07f"),
+        2: ("1f8","3fe","3fe","7fe","f0e","f0e","e0e","01e","03e","0fc","3f0","7e0","7fe","fff","fff","fff"),
+        3: ("1f8","3fc","7fe","79e","70e","f1e","07e","0fc","0fe","61f","e0f","f0f","f9f","7fe","3fc","0f0"),
+        4: ("018","01c","07e","0fe","0fe","1fe","7fe","79e","73e","f7e","fff","fff","03e","01e","01c","018"),
+        5: ("7fe","fff","fff","fc8","f80","ffc","ffe","fff","e1f","00f","00f","c1f","f1f","fff","fff","7fe"),
+        6: ("0f8","3fc","7fc","71c","e00","c00","dfc","ffe","f1f","e07","e07","f07","70e","7fe","3fc","1f8"),
+        7: ("fff","fff","fff","00f","00e","01e","03c","038","078","070","0f0","0e0","1e0","1c0","1c0","1c0"),
+        8: ("060","3fc","79e","60e","e06","706","78c","3fe","31f","307","707","706","786","7ce","3fc","0e0"),
+        9: ("1f8","3fc","7fe","70e","e07","e07","f0f","7ff","3ff","007","006","00e","31c","7fc","3f8","1f0"),
+    }.items()
+}
+
+
+def _resize_mask(mask: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+    im = Image.fromarray((mask.astype(np.uint8) * 255), mode="L").resize(size, Image.Resampling.BILINEAR)
+    return (np.asarray(im) >= 120).astype(np.uint8)
+
+
+def _classify_talent_glyph(mask_tight: np.ndarray) -> tuple[str, float]:
+    if mask_tight.size == 0 or int(mask_tight.sum()) < 8:
+        return "", 0.0
+    th, tw = mask_tight.shape
+    ar = tw / float(max(1, th))
+    t16 = _resize_mask(mask_tight, (16, 16))
+    fill = float(t16.mean())
+    hn, _, hs, _ = np_connected_components(1 - t16, connectivity=4)
+    holes = sum(
+        1 for hi in range(1, hn)
+        if hs[hi][0] > 0 and hs[hi][1] > 0
+        and hs[hi][0] + hs[hi][2] < 16 and hs[hi][1] + hs[hi][3] < 16
+        and hs[hi][4] >= 2
+    )
+    center_hole = 1.0 - float(t16[3:10, 5:11].mean())
+    bot_right_empty = float(t16[13:16, 8:16].mean()) < 0.20
+
+    t_flat = t16.astype(np.float32).ravel()
+    t_norm = float(np.linalg.norm(t_flat)) + 1e-6
+    scores: dict[str, float] = {}
+    for label, tmpl in _TALENT_TMPLS.items():
+        inter = float((t16 & tmpl).sum())
+        union = float((t16 | tmpl).sum())
+        iou = inter / union if union > 0 else 0.0
+        m_flat = tmpl.astype(np.float32).ravel()
+        cos = float(np.dot(t_flat, m_flat) / (t_norm * (float(np.linalg.norm(m_flat)) + 1e-6)))
+        sc = iou * 0.55 + cos * 0.45
+        if label == "游":
+            sc += (0.22 if ar >= 1.25 else (-0.18 if ar <= 1.05 else 0.0)) + (0.08 if fill >= 0.68 else 0.0) + (0.08 if holes >= 2 else 0.0)
+        elif label == "杂":
+            sc += (0.12 if 0.86 <= ar <= 1.25 else (-0.18 if ar < 0.78 or ar > 1.40 else 0.0)) + (0.18 if center_hole >= 0.55 else 0.0) + (0.08 if bot_right_empty else 0.0) + (0.06 if holes >= 1 else 0.0)
+        elif label == "歌":
+            sc += (0.18 if ar <= 0.77 else (-0.18 if ar >= 0.92 else 0.0)) + (0.08 if float(t16[10:13, :].mean()) >= 0.62 and float(t16[12:16, :4].mean()) <= 0.18 else 0.0)
+        elif label == "舞":
+            sc += (0.12 if 0.76 <= ar <= 1.06 else (-0.20 if ar >= 1.30 else 0.0)) + (0.10 if float(t16[0:3, 5:11].mean()) >= 0.35 and float(t16[10:15, 2:14].mean()) >= 0.65 else 0.0) + (-0.15 if center_hole >= 0.55 else 0.0)
+        scores[label] = sc
+    best = max(_TALENT_ORDER, key=lambda k: scores[k])
+    return best, float(scores[best])
+
+
+def _match_talent_digit(gt: np.ndarray) -> tuple[int | None, float]:
+    if gt.size == 0 or int(gt.sum()) < 5:
+        return None, 0.0
+    ar = gt.shape[1] / float(max(1, gt.shape[0]))
+    t = _resize_mask(gt, (12, 16))
+    hn, _, hs, hc = np_connected_components(1 - t, connectivity=4)
+    hole_info = [
+        (float(hc[hi][1]) / 16.0, int(hs[hi][4]))
+        for hi in range(1, hn)
+        if hs[hi][0] > 0 and hs[hi][1] > 0
+        and hs[hi][0] + hs[hi][2] < 12 and hs[hi][1] + hs[hi][3] < 16
+        and hs[hi][4] >= 2
+    ]
+    holes = len(hole_info)
+    if holes >= 2:
+        tm8 = _DIGIT_TMPLS[8]
+        return 8, max(0.75, float((t & tm8).sum()) / max(1.0, float((t | tm8).sum())) + 0.25)
+
+    hole_cy = hole_info[0][0] if holes == 1 else None
+    hole_area = hole_info[0][1] if holes == 1 else 0
+    best_d, best_sc = None, -1.0
+    for d, tmpl in _DIGIT_TMPLS.items():
+        union = float((t | tmpl).sum())
+        sc = float((t & tmpl).sum()) / union if union > 0 else 0.0
+        if d == 1:
+            sc += 0.12 if ar <= 0.62 else (-0.15 if ar >= 0.78 else 0.0)
+        if d == 8 and holes < 2:
+            sc -= 0.12
+        if holes == 1 and hole_cy is not None:
+            if d == 6:
+                sc += 0.16 if hole_cy > 0.52 else (-0.18 if hole_cy < 0.46 else 0.0)
+            elif d == 9:
+                sc += 0.16 if hole_cy < 0.48 else (-0.18 if hole_cy > 0.54 else 0.0)
+            elif d == 0 and 0.42 <= hole_cy <= 0.58 and hole_area >= 18:
+                sc += 0.18
+            elif d == 4 and 0.30 <= hole_cy <= 0.68:
+                sc += 0.12
+            elif d == 5 and float(t[4:12, 3:9].mean()) < 0.25:
+                sc -= 0.22
+        elif holes == 0:
+            if d == 0 and float(t[5:11, 4:8].mean()) > 0.6:
+                sc -= 0.15
+            if d == 7 and float(t[0:3, 1:11].mean()) >= 0.68 and float(t[5:11, 0:4].mean()) <= 0.25:
+                sc += 0.18
+            if d == 5 and float(t[0:3, 2:10].mean()) >= 0.72 and float(t[5:10, 0:4].mean()) >= 0.45 and float(t[4:7, 8:12].mean()) < 0.30:
+                sc += 0.10
+        if sc > best_sc:
+            best_sc, best_d = sc, d
+    return (best_d, best_sc) if best_sc >= 0.35 else (None, best_sc)
+
+
+def _extract_yellow_talent_digits(
+    img: Image.Image,
+    roi: tuple[float, float, float, float],
+    max_digits: int = 4,
+    allow_ocr_verify: bool = False,
+) -> list[int | None]:
+    """Detect yellow circular talent badges in ROI and decode their bottom-right values (0..19)."""
+    w, h = img.size
+    x0, y0 = max(0, int(w * roi[0])), max(0, int(h * roi[1]))
+    x1, y1 = min(w, int(w * roi[2])), min(h, int(h * roi[3]))
+    if x1 <= x0 + 20 or y1 <= y0 + 12:
+        return []
+    crop = np.asarray(img.crop((x0, y0, x1, y1)))
+    ch, cw, _ = crop.shape
+    R, G, B = crop[:, :, 0].astype(np.int16), crop[:, :, 1].astype(np.int16), crop[:, :, 2].astype(np.int16)
+    ym = (R > 125) & (G > 125) & ((R + G - 2 * B) > 70) & ((R - B) > 25)
+    k_sz = max(5, min(11, int(round(ch * 0.14)) | 1))
+    cl_m = np_morph_close(ym, k_sz)
+    n, _, st, _ = np_connected_components(cl_m, connectivity=8)
+
+    min_sz = max(10, int(ch * 0.10))
+    badges = [
+        (int(bx), int(by), int(bw), int(bh))
+        for bx, by, bw, bh, area in st[1:]
+        if bw >= min_sz and bh >= min_sz and area >= max(90, min_sz * min_sz * 0.36) and bw <= bh * 1.65
+    ]
+    badges.sort(key=lambda t: t[0])
+    if len(badges) < 3:
+        return []
+
+    lum = crop.mean(axis=2)
+    digits: list[int | None] = []
+    rec_queue: list[tuple[int, Image.Image, float]] = []
+    for bi, (bx, by, bw, bh) in enumerate(badges[:max_digits]):
+        sy0, sy1 = max(0, by + int(bh * 0.36)), min(ch, by + int(bh * 1.18))
+        sx0, sx1 = max(0, bx + int(bw * 0.65)), min(cw, bx + int(bw * 1.48))
+        if sx1 <= sx0 + 4 or sy1 <= sy0 + 4:
+            digits.append(None)
+            continue
+        ff = np_border_clear(lum[sy0:sy1, sx0:sx1] < 120)
+        dn, dl, ds, dc = np_connected_components(ff, connectivity=8)
+        ws, hs = ff.shape[1], ff.shape[0]
+        min_area = max(4, int(bh * bh * 0.015))
+        valid: list[tuple[float, float, int, int]] = []
+        for di in range(1, dn):
+            area = int(ds[di][4])
+            if area < min_area:
+                continue
+            cx_r, cy_r = dc[di][0] / float(max(1, ws)), dc[di][1] / float(max(1, hs))
+            if cx_r >= 0.16:
+                valid.append((area * 0.02 + cx_r * 1.2 + cy_r * 0.8, float(dc[di][0]), area, di))
+        if not valid:
+            # Interior fallback when digit touches top edge of badge
+            bm_in = np_morph_erode(ym[by:by + bh, bx:bx + bw], 3)
+            if bm_in.sum() >= 8:
+                sub_l = lum[by:by + bh, bx:bx + bw]
+                p80 = float(np.percentile(sub_l[bm_in], 80))
+                dark2 = bm_in & (sub_l < min(125.0, p80 - 50.0))
+                dark2[:int(bh * 0.30), :] = False
+                dark2[:, :int(bw * 0.52)] = False
+                d2n, d2l, d2s, _ = np_connected_components(dark2, connectivity=8)
+                if d2n > 1:
+                    b2 = 1 + int(np.argmax([s[4] for s in d2s[1:]]))
+                    ys2, xs2 = np.nonzero(d2l == b2)
+                    if xs2.size >= 5:
+                        d, _ = _match_talent_digit((d2l[ys2.min():ys2.max() + 1, xs2.min():xs2.max() + 1] == b2).astype(np.uint8))
+                        digits.append(d)
+                        continue
+            digits.append(None)
+            continue
+
+        valid.sort(key=lambda t: t[0], reverse=True)
+        decoded: int | None = None
+        if len(valid) >= 2:
+            c1, c2 = sorted(valid[:2], key=lambda t: t[1])
+            bb1, bb2 = ds[c1[3]], ds[c2[3]]
+            y_ov = min(bb1[1] + bb1[3], bb2[1] + bb2[3]) - max(bb1[1], bb2[1])
+            x_gap = bb2[0] - (bb1[0] + bb1[2])
+            if min(c1[2], c2[2]) >= max(4, int(min_area * 1.1)) and y_ov >= min(bb1[3], bb2[3]) * 0.55 and -2 <= x_gap <= max(6, int(bh * 0.25)):
+                ys1, xs1 = np.nonzero(dl == c1[3])
+                ys2, xs2 = np.nonzero(dl == c2[3])
+                d1, s1 = _match_talent_digit((dl[ys1.min():ys1.max() + 1, xs1.min():xs1.max() + 1] == c1[3]).astype(np.uint8))
+                d2, s2 = _match_talent_digit((dl[ys2.min():ys2.max() + 1, xs2.min():xs2.max() + 1] == c2[3]).astype(np.uint8))
+                if d1 == 1 and d2 is not None and s1 >= 0.38 and s2 >= 0.38:
+                    decoded = 10 + d2
+
+        best_i = valid[0][3]
+        ys, xs = np.nonzero(dl == best_i)
+        gt = (dl[ys.min():ys.max() + 1, xs.min():xs.max() + 1] == best_i).astype(np.uint8)
+        d_tmpl, d_sc = (decoded, 0.9) if decoded is not None else _match_talent_digit(gt)
+        digits.append(d_tmpl)
+
+        if allow_ocr_verify and decoded is None and d_tmpl is None:
+            dcrop = img.crop((
+                max(0, x0 + sx0 + int(xs.min()) - 2),
+                max(0, y0 + sy0 + int(ys.min()) - 2),
+                min(w, x0 + sx0 + int(xs.max()) + 3),
+                min(h, y0 + sy0 + int(ys.max()) + 3),
+            ))
+            if dcrop.width >= 4 and dcrop.height >= 6:
+                up = ImageOps.autocontrast(dcrop.convert("L"), cutoff=1)
+                sc_d = max(2, min(4, int(round(48.0 / max(1, up.height)))))
+                up = up.resize((up.width * sc_d, up.height * sc_d), Image.Resampling.BICUBIC)
+                pad_d = Image.new("RGB", (up.width + 20, up.height + 20), (255, 255, 255))
+                pad_d.paste(up.convert("RGB"), (10, 10))
+                rec_queue.append((bi, pad_d, d_sc))
+
+    if rec_queue:
+        recs = ocr_rec_batch([it[1] for it in rec_queue])
+        for (bi, _, d_sc), (rtxt, rsc) in zip(rec_queue, recs):
+            rnorm = _norm_digits(_clean_text(rtxt))
+            if re.fullmatch(r"\d{1,2}", rnorm):
+                rv = int(rnorm)
+                if 0 <= rv <= 19 and (digits[bi] is None or (d_sc < 0.70 and rsc >= 0.35)):
+                    digits[bi] = rv
+    return digits
+
+
+def _classify_icon_color(
+    arr: np.ndarray,
+    x0: int,
+    y0: int,
+    x1: int,
+    y1: int,
+    step: int = 2,
+    dimmed: bool = False,
+    allow_tint_fallback: bool = False,
+) -> str:
+    h, w, _ = arr.shape
+    roi = arr[max(0, y0):min(h, y1):step, max(0, x0):min(w, x1):step]
+    if roi.size == 0:
+        return ""
+    R, G, B = roi[:, :, 0].astype(np.int16), roi[:, :, 1].astype(np.int16), roi[:, :, 2].astype(np.int16)
+    y_r, y_g, y_b_max, y_diff = (100, 90, 62, 40) if dimmed else (165, 148, 100, 70)
+    r_r, r_rg, r_rb = (105, 36, 14) if dimmed else (165, 55, 20)
+    c_b, c_g, c_br = (95, 78, 28) if dimmed else (140, 110, 42)
+    p_b, p_r, p_bg = (82, 62, 16) if dimmed else (125, 92, 24)
+    cy = int(((R > y_r) & (G > y_g) & (B < y_b_max) & (np.abs(R - G) < 55) & ((R - B) > y_diff)).sum())
+    cr = int(((R > r_r) & ((R - G) > r_rg) & ((R - B) > r_rb)).sum())
+    cc = int(((B > c_b) & (G > c_g) & ((B - R) > c_br) & ((B - G) < 75)).sum())
+    cp = int(((B > p_b) & (R > p_r) & ((B - G) > p_bg) & (np.abs(R - B) < 85)).sum())
+    best_cnt, best_attr = max([(cy, "破招"), (cp, "格挡"), (cc, "闪避"), (cr, "会心")], key=lambda t: t[0])
+    if best_cnt >= (5 if dimmed else 8):
+        return best_attr
+    if allow_tint_fallback:
+        nw = (R + G + B) < 550
+        if int(nw.sum()) >= 30:
+            ar, ag, ab = float(R[nw].mean()), float(G[nw].mean()), float(B[nw].mean())
+            if ar - ab >= 6 and ag - ab >= 6:
+                return "破招"
+            if ag - ar >= 5 and ab - ar >= 10:
+                return "闪避"
+            if ab - ag >= 4 and ab - ar >= 4:
+                return "格挡"
+            if ar - ag >= 8 and ar - ab >= 5:
+                return "会心"
+    return ""
+
+
+# ---------------------------------------------------------------------------
+# Viewport normalization (black-bar removal)
+# ---------------------------------------------------------------------------
+
+def normalize_game_viewport(img: Image.Image) -> tuple[Image.Image, dict[str, Any]]:
+    rgb = img.convert("RGB")
+    w, h = rgb.size
+    if w < 120 or h < 80:
+        return rgb, {"cropped": False, "orig_size": (w, h), "crop_box": (0, 0, w, h)}
+    arr = np.asarray(rgb, dtype=np.uint8)
+    # Subsample stride 4 -> <2ms instead of ~130ms on 2000x900 frames
+    sub = arr[::4, ::4].mean(axis=2)
+    ys = np.nonzero(np.percentile(sub, 95, axis=1) > 16.0)[0] * 4
+    xs = np.nonzero(np.percentile(sub, 95, axis=0) > 16.0)[0] * 4
+    if ys.size < 20 or xs.size < 30:
+        return rgb, {"cropped": False, "orig_size": (w, h), "crop_box": (0, 0, w, h)}
+    y0, y1 = int(ys[0]), min(h, int(ys[-1]) + 4)
+    x0, x1 = int(xs[0]), min(w, int(xs[-1]) + 4)
+    if (y0 > 8 or h - y1 > 8 or x0 > 8 or w - x1 > 8) and (x1 - x0) >= w * 0.5 and (y1 - y0) >= h * 0.5:
+        return rgb.crop((x0, y0, x1, y1)), {"cropped": True, "orig_size": (w, h), "crop_box": (x0, y0, x1, y1)}
+    return rgb, {"cropped": False, "orig_size": (w, h), "crop_box": (0, 0, w, h)}
+
+
+# ---------------------------------------------------------------------------
+# Scene classification (content-first, HUD-free)
+# ---------------------------------------------------------------------------
+
+def _detect_subtab_kind(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]]) -> str:
+    # 1) Protocol markers (NEVER let LV.30 on "LV.30 天师Master" hijack into level!)
+    has_proto = (
+        "详情" in full_text
+        or any(re.fullmatch(r"(?:SSR|SR|R)", b["clean"], re.I) for b in boxes)
+        or any(re.search(r"LV\.?\s*\d+\s*[^\d\s]{2,}", b["clean"], re.I) for b in boxes)
+        or any(k in full_text for k in ("直播人数上限", "夜聊", "初始积分", "雇佣兵助战", "额外日程"))
+        or any(p in full_text for p in entities["protocols"] if len(p) >= 3)
+    )
+    if has_proto:
+        return "protocol"
+    # 2) Relay space markers
+    if "中继空间" in full_text or re.search(r"PACK\s*[UB]?NIT|RELAY\s*SPACE", full_text, re.I):
+        return "relay"
+    if any(re.fullmatch(r"等级\d+", b["clean"]) for b in boxes) and "参赛队伍" not in full_text:
+        return "relay"
+    # 3) Record markers
+    if any(k in full_text for k in ("作战记录", "继承")) or ("参赛记录" in full_text and "参赛队伍" not in full_text):
+        return "record"
+    # 4) Challenge level only when no protocol/relay markers exist
+    if "挑战等级" in full_text:
+        return "level"
+    return "relay" if "NONE" in full_text else "record"
+
+
+def _classify_scene(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]]) -> str:
+    has_shop = any(k in full_text for k in ("心得商店", "剩余刷新", "确认交易", "待购买", "重置购买"))
+    has_core_ui = any(k in full_text for k in ("可解锁格子数", "装备心得", "更换机体", "保存并退出", "COACHOPERAT"))
+    has_box_name = any(cb in full_text for cb in entities["core_boxes"])
+    header_text = "".join(b["clean"] for b in boxes if b["ry"] < 0.22)
+    is_tb_header = ("团队看板" in header_text or "TEAMBOARD" in header_text)
+    is_tb = ("参赛队伍" in full_text or "养成状态加成" in full_text or is_tb_header)
+
+    if any(k in full_text for k in ("战斗风格", "切换风格")):
+        return "COMBAT_STYLE"
+    if not is_tb and any(k in full_text for k in ("协议详情", "主要技能", "补充技能", "可装备协议", "提升星级", "技能容量占用")):
+        return "PROTOCOL_WAREHOUSE"
+    if any(k in full_text for k in ("完成安排", "今日安排", "直播要求", "烤棉花糖", "演奏回", "清唱专场")):
+        return "CHAR_SCHEDULE"
+    if any(k in full_text for k in ("体能训练", "策略训练", "表演训练")) and not is_tb:
+        return "CHAR_SCHEDULE"
+    if has_shop:
+        return "SHOP_CORE_BOX"
+    if has_core_ui or has_box_name:
+        if any(k in full_text for k in ("待购买", "买入", "回收")):
+            return "SHOP_CORE_BOX"
+        return "CORE_BOX"
+    if any(k in full_text for k in ("队列", "敌方阵容", "上场策略", "对手情报")) and "保存并退出" not in full_text:
+        return "QUEUE_STRATEGY"
+    if any(k in full_text for k in ("比赛结算", "本场mvp", "挑战成功", "挑战失败")):
+        return "SETTLEMENT"
+    if any(k in full_text for k in ("选择同行", "同行伙伴", "结伴同行")):
+        return "COMPANION_PICK"
+    if not is_tb and any(b["ry"] < 0.16 and "协议" in b["clean"] for b in boxes):
+        return "PROTOCOL_WAREHOUSE"
+    if any(k in full_text for k in ("进入比赛", "前往比赛", "购买心得", "心得升级", "MATCHDAY")) or ("比赛日" in full_text and not is_tb_header):
+        return "MATCH_DAY_BASE"
+    if any(k in full_text for k in ("准备出发", "选择日程", "开始日程")) and not is_tb:
+        return "BASE_DAILY"
+
+    # TEAM_BOARD vs TEAM_BOARD_SUBTAB
+    if is_tb:
+        stat_hits = sum(1 for b in boxes if any(k in b["clean"] for k in ("意志", "逻辑", "感知")))
+        if stat_hits >= 4 or "养成状态加成" in full_text:
+            return "TEAM_BOARD"
+        return "TEAM_BOARD_SUBTAB"
+
+    if any(k in full_text for k in ("日程安排", "基地")):
+        return "BASE_DAILY"
+    if any(k in full_text for k in ("登录", "开始游戏", "设置", "主菜单")):
+        return "OUTER_NON_TACTICAL"
+    return "UNKNOWN"
+
+
+# ---------------------------------------------------------------------------
+# Shared top bar & objectives
+# ---------------------------------------------------------------------------
+
+def _parse_top_bar(boxes: list[dict[str, Any]], full_text: str) -> dict[str, Any]:
+    top = [b for b in boxes if b["ry"] <= 0.24]
+    top_text = " ".join(b["clean"] for b in top)
+    m_stars = re.search(r"[★☆]\s*(\d{1,3})", full_text)
+    m_fans = re.search(r"(\d+(?:\.\d+)?)\s*[Kk]", top_text)
+    m_pt = re.search(r"(?:UN|U)?(\d{2,5})\s*PT", top_text, re.I) or re.search(r"\d+\s*/\s*(\d{2,5})\s*PT", full_text, re.I)
+    m_days = re.search(r"距.*?(\d+)\s*天", full_text)
+    m_upg = re.search(r"已升级次数\D{0,4}(\d+)\s*/\s*(\d+)", full_text)
+    m_shlv = re.search(r"商店等级\D{0,3}(\d+)", full_text)
+    return {
+        "stars": int(m_stars.group(1)) if m_stars else 0,
+        "fans_k": float(m_fans.group(1)) if m_fans else 0.0,
+        "pt": int(m_pt.group(1)) if m_pt else 0,
+        "date": "",
+        "stage": "",
+        "win_pts": 0,
+        "win_target": 0,
+        "days_left": int(m_days.group(1)) if m_days else 0,
+        "intel": 0,
+        "is_match_day": "比赛日" in full_text or "前往比赛" in full_text,
+        "card_upgrades": {"used": int(m_upg.group(1)), "max": int(m_upg.group(2))} if m_upg else None,
+        "shop_level": int(m_shlv.group(1)) if m_shlv else 0,
+    }
+
+
+def _parse_objectives(arr: np.ndarray, boxes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    h, w, _ = arr.shape
+    objs: list[dict[str, Any]] = []
+    for b in boxes:
+        if b["rx"] >= 0.72 and 0.24 <= b["ry"] <= 0.46:
+            if any(k in b["clean"] for k in ("达到", "激活", "粉丝数", "总星数", "特性")) and len(b["clean"]) >= 5:
+                x0, x1 = max(0, int(w * (b["rx0"] - 0.03))), min(w, int(w * (b["rx0"] + 0.015)))
+                y0, y1 = max(0, int(h * (b["ry"] - 0.015))), min(h, int(h * (b["ry"] + 0.015)))
+                roi = arr[y0:y1:2, x0:x1:2].astype(np.int16)
+                done = False
+                if roi.size > 0:
+                    ym = (roi[:, :, 0] > 155) & (roi[:, :, 1] > 150) & (roi[:, :, 2] < 135) & ((roi[:, :, 1] - roi[:, :, 2]) >= 45)
+                    done = int(ym.sum()) >= 5
+                objs.append({"text": _clean_text(b["clean"]), "done": done})
+    return objs
+
+
+# ---------------------------------------------------------------------------
+# TEAM_BOARD & TEAM_BOARD_SUBTAB extractors
+# ---------------------------------------------------------------------------
+
+def _locate_lime_badge_card_rows(arr: np.ndarray) -> list[tuple[float, float, float]]:
+    """Locate 4-lime-badge rows (186 * s span) on TEAM_BOARD using 2x strided NumPy scan.
+
+    Returns sorted (rx0, ry0, scale_s) tuples in full-resolution scale units.
+    """
+    h, w, _ = arr.shape
+    sub = arr[int(h * 0.20):int(h * 0.96):2, :int(w * 0.79):2]
+    if sub.size == 0:
+        return []
+    y_off = int(h * 0.20)
+    R = sub[:, :, 0].astype(np.int16)
+    G = sub[:, :, 1].astype(np.int16)
+    B = sub[:, :, 2].astype(np.int16)
+    mask = (G > 160) & ((G - B) > 42) & ((R - B) > 28) & ((G - R) > 4)
+    _, _, st, _ = np_connected_components(mask, connectivity=4)
+    parts: list[tuple[float, float, float, float]] = []
+    for bx, by, bw, bh, area in st[1:]:
+        if bh >= 6 and 0.65 * bh <= bw <= 1.65 * bh and area >= bw * bh * 0.20:
+            parts.append((float(bx * 2), float(by * 2 + y_off), float(bw * 2), float(bh * 2)))
+    if len(parts) < 4:
+        return []
+    parts.sort(key=lambda t: t[0])
+    out: list[tuple[float, float, float]] = []
+    for i, pa in enumerate(parts):
+        step = pa[3] * (62.0 / 41.0)
+        row = [pa]
+        for pb in parts[i + 1:]:
+            if len(row) >= 4:
+                break
+            gap = pb[0] - pa[0]
+            if gap > step * 1.28 * len(row):
+                break
+            if abs(pb[1] - pa[1]) > pa[3] * 0.22 or abs(pb[3] - pa[3]) > pa[3] * 0.28:
+                continue
+            if len(row) == 1:
+                if abs(gap - step) < step * 0.26:
+                    row.append(pb)
+            elif abs(gap - (row[1][0] - pa[0]) * len(row)) < step * 0.20:
+                row.append(pb)
+        if len(row) != 4:
+            continue
+        s = (row[3][0] - row[0][0]) / 186.0
+        if s < 0.25 or s > 3.0:
+            continue
+        rx0 = pa[0] / float(w)
+        ry0 = float(np.median([p[1] for p in row])) / float(h)
+        if not any(abs(rx0 - ox) < 0.08 and abs(ry0 - oy) < 0.05 for ox, oy, _ in out):
+            out.append((rx0, ry0, s))
+    out.sort(key=lambda t: t[0])
+    return out
+
+
+def _extrapolate_4_card_starts(anchors_x: list[float], step: float, x_max: float = 0.78) -> list[float]:
+    """Place 4 card start positions on a uniform grid given 1..3 anchor x-coordinates."""
+    xs = sorted(anchors_x)
+    if not xs or step <= 0.05:
+        return [0.05 + i * 0.17 for i in range(4)]
+    if len(xs) >= 4:
+        return xs[:4]
+    # Snap existing anchors to integer slot indices [0..3] minimizing total residual
+    best: tuple[float, list[float]] | None = None
+    for idx0 in range(4):
+        origin = xs[0] - idx0 * step
+        if origin < -0.02 or origin + 3.0 * step > x_max + 0.08:
+            continue
+        slots = [origin + k * step for k in range(4)]
+        err = sum(min(abs(x - sx) for sx in slots) for x in xs)
+        # Prefer slots lying strictly inside the card panel (typically <= 0.74)
+        oob = sum(max(0.0, 0.01 - sx) + max(0.0, sx - (x_max - 0.07)) for sx in slots)
+        sc = err + oob * 2.0 + abs(origin - 0.08) * 0.05
+        if best is None or sc < best[0]:
+            best = (sc, slots)
+    if best is None:
+        origin = max(0.01, xs[0])
+        return [origin + k * step for k in range(4)]
+    return [max(0.01, sx) for sx in best[1]]
+
+
+def _locate_card_columns(
+    boxes: list[dict[str, Any]],
+    known_chars: list[str],
+    arr: np.ndarray | None = None,
+) -> list[tuple[float, float, str, float]]:
+    """Return 4 (x0, x1, name_hint, name_ry) spans unconditionally for TEAM_BOARD."""
+    # Search ry in [0.18, 0.995] — NO hardcoded 0.56..0.88!
+    cands = [
+        b for b in boxes
+        if 0.01 <= b["rx"] <= 0.78 and 0.18 <= b["ry"] <= 0.995
+        and not any(k in b["clean"].upper() for k in ("COACH", "TEAMBOARD", "TEAMBOAR", "BOARD", "VIRTUAL", "CIRCLE"))
+        and not any(k in b["clean"] for k in ("队长", "意志", "逻辑", "感知", "参赛", "中继", "挑战", "协议", "评分"))
+    ]
+    matched: list[dict[str, Any]] = []
+    for b in cands:
+        nm = _match_character_name(b["clean"], known_chars)
+        if nm:
+            matched.append({**b, "_nm": nm})
+    # Prefer known characters first when more than 4 hits exist
+    if len(matched) > 4:
+        known_hits = [b for b in matched if b["_nm"] in known_chars]
+        if len(known_hits) >= 4:
+            matched = known_hits
+    # Deduplicate close hits in x (prefer known exact matches)
+    matched.sort(key=lambda b: (b["rx"], 0 if b["_nm"] in known_chars else 1))
+    cols: list[dict[str, Any]] = []
+    for b in matched:
+        if cols and abs(b["rx"] - cols[-1]["rx"]) < 0.08:
+            if b["_nm"] in known_chars and cols[-1]["_nm"] not in known_chars:
+                cols[-1] = b
+            continue
+        cols.append(b)
+    if len(cols) > 4:
+        med_ry = float(np.median([c["ry"] for c in cols if c["_nm"] in known_chars] or [c["ry"] for c in cols]))
+        cols = sorted(
+            sorted(cols, key=lambda c: (0 if c["_nm"] in known_chars else 1, abs(c["ry"] - med_ry)))[:4],
+            key=lambda c: c["rx"],
+        )
+
+    if len(cols) >= 4:
+        cols = cols[:4]
+        # Card names are LEFT-aligned inside each physical card column!
+        lefts = [max(0.01, c["rx0"] - 0.018) for c in cols]
+        step = (lefts[3] - lefts[0]) / 3.0
+        return [
+            (lefts[i], lefts[i + 1] if i < 3 else min(0.79, lefts[i] + step), cols[i]["_nm"], cols[i]["ry"])
+            for i in range(4)
+        ]
+
+    # Anchor fallback from "意志" rows if a name was occluded
+    will_bs = sorted(
+        [b for b in boxes if b["rx"] <= 0.78 and 0.18 <= b["ry"] <= 0.995 and "意志" in b["clean"]],
+        key=lambda b: b["rx"],
+    )
+    if len(will_bs) >= 4:
+        will_bs = will_bs[:4]
+        step = (will_bs[3]["rx"] - will_bs[0]["rx"]) / 3.0
+        return [
+            (max(0.01, wb["rx0"] - step * 0.12), min(0.79, wb["rx0"] + step * 0.92), "", wb["ry"] - 0.10)
+            for wb in will_bs
+        ]
+
+    # 372 * s uniform card-pitch reinforcement (via 4-lime-badge row or 2-3 clean OCR hits)
+    badge_rows = _locate_lime_badge_card_rows(arr) if arr is not None else []
+    w_img = float(arr.shape[1]) if arr is not None else 1920.0
+    if badge_rows:
+        s_med = float(np.median([r[2] for r in badge_rows]))
+        step = (372.0 * s_med) / w_img
+        if 0.11 <= step <= 0.24:
+            left_anchors = [max(0.01, r[0] - (22.0 * s_med) / w_img) for r in badge_rows]
+            starts = _extrapolate_4_card_starts(left_anchors, step, x_max=0.79)
+            base_ry = float(np.median([c["ry"] for c in cols])) if cols else max(0.20, float(np.median([r[1] for r in badge_rows])) - 0.045)
+            out_cols: list[tuple[float, float, str, float]] = []
+            for i in range(4):
+                x0 = starts[i]
+                x1 = starts[i + 1] if i < 3 else min(0.79, x0 + step)
+                nm_hit = next((c["_nm"] for c in cols if x0 - 0.02 <= c["rx"] <= x1 + 0.02), "")
+                out_cols.append((x0, x1, nm_hit, base_ry))
+            return out_cols
+
+    if len(cols) >= 2:
+        lefts = [max(0.01, c["rx0"] - 0.018) for c in cols]
+        raw_diffs = [b - a for a, b in zip(lefts, lefts[1:]) if 0.11 <= b - a <= 0.26]
+        if raw_diffs:
+            step = float(np.median(raw_diffs))
+            starts = _extrapolate_4_card_starts(lefts, step, x_max=0.79)
+            base_ry = float(np.median([c["ry"] for c in cols]))
+            out_cols = []
+            for i in range(4):
+                x0 = starts[i]
+                x1 = starts[i + 1] if i < 3 else min(0.79, x0 + step)
+                nm_hit = next((c["_nm"] for c in cols if abs((c["rx0"] - 0.018) - x0) < step * 0.35), "")
+                out_cols.append((x0, x1, nm_hit, base_ry))
+            return out_cols
+
+    # Geometric 4-column fallback so we NEVER drop a physical card slot
+    return [(0.05 + i * 0.17, 0.22 + i * 0.17, cols[i]["_nm"] if i < len(cols) else "", cols[0]["ry"] if cols else 0.72) for i in range(4)]
+
+
+def _extract_stat_in_col(col_boxes: list[dict[str, Any]], label: str) -> int:
+    lbl_bs = [b for b in col_boxes if label in b["clean"]]
+    if not lbl_bs:
+        return 0
+    lb = lbl_bs[0]
+    m_same = re.search(rf"{label}\D{{0,4}}(\d{{2,4}})", lb["clean"])
+    if m_same:
+        return int(m_same.group(1))
+    # Nearest pure-number box to the right on the SAME row (tight ry <= 0.014!)
+    nums = [
+        b for b in col_boxes
+        if abs(b["ry"] - lb["ry"]) <= 0.014 and b["rx"] > lb["rx"] and re.fullmatch(r"\d{2,4}", b["clean"])
+    ]
+    if nums:
+        nums.sort(key=lambda b: (abs(b["ry"] - lb["ry"]), b["rx"]))
+        return int(nums[0]["clean"])
+    # Slightly looser fallback picking strictly the closest row in y
+    nums2 = [
+        b for b in col_boxes
+        if abs(b["ry"] - lb["ry"]) <= 0.024 and b["rx"] > lb["rx"] and re.fullmatch(r"\d{2,4}", b["clean"])
+    ]
+    if nums2:
+        nums2.sort(key=lambda b: (abs(b["ry"] - lb["ry"]), b["rx"]))
+        return int(nums2[0]["clean"])
+    return 0
+
+
+def _extract_team_board(
+    rgb: Image.Image,
+    boxes: list[dict[str, Any]],
+    full_text: str,
+    entities: dict[str, list[str]],
+    arr: np.ndarray | None = None,
+) -> dict[str, Any]:
+    known_chars = entities["characters"]
+    cols = _locate_card_columns(boxes, known_chars, arr=arr)
+    name_ry = float(np.median([c[3] for c in cols]))
+
+    captain_boxes = [b for b in boxes if b["clean"] == "队长" and b["rx"] < 0.78]
+    members: list[dict[str, Any]] = []
+    captain_name = ""
+
+    for ci, (cx0, cx1, nm_hint, c_ry) in enumerate(cols):
+        col_bs = [b for b in boxes if cx0 <= b["rx"] <= cx1 and 0.18 <= b["ry"] <= 0.995]
+        nm = nm_hint
+        if not nm:
+            for b in sorted(col_bs, key=lambda x: abs(x["ry"] - name_ry)):
+                if any(k in b["clean"] for k in ("意志", "逻辑", "感知", "队长", "参赛")):
+                    continue
+                cand = _match_character_name(b["clean"], known_chars)
+                if cand:
+                    nm = cand
+                    break
+        if not nm:
+            nm = f"队员{ci + 1}"
+
+        will = _extract_stat_in_col(col_bs, "意志")
+        logic = _extract_stat_in_col(col_bs, "逻辑")
+        sense = _extract_stat_in_col(col_bs, "感知")
+        is_cap = any(cx0 <= cb["rx"] <= cx1 and abs(cb["ry"] - c_ry) <= 0.12 for cb in captain_boxes)
+        if is_cap:
+            captain_name = nm
+
+        # Locate yellow talent badges strictly between name row and 意志 row in this card column
+        will_bs = [b for b in col_bs if "意志" in b["clean"]]
+        ty0 = max(0.18, c_ry + 0.015)
+        ty1 = min(0.99, (will_bs[0]["ry0"] - 0.002) if will_bs else (c_ry + 0.085))
+        t_digits = _extract_yellow_talent_digits(rgb, (cx0, ty0, cx1, max(ty0 + 0.04, ty1)), 4, False)
+        talents = {k: (t_digits[i] if i < len(t_digits) and t_digits[i] is not None else -1) for i, k in enumerate(_TALENT_ORDER)}
+        members.append({
+            "name": nm,
+            "will": will,
+            "logic": logic,
+            "sense": sense,
+            "stress": 0,
+            "is_captain": is_cap,
+            "talents": talents,
+        })
+
+    if not captain_name and members:
+        captain_name = members[0]["name"]
+        members[0]["is_captain"] = True
+
+    # Right panel team talents sum
+    right_bs = [b for b in boxes if b["rx"] >= 0.78]
+    team_name_bs = [b for b in right_bs if 0.30 <= b["ry"] <= 0.56 and len(b["clean"]) >= 2 and "?" not in b["clean"] and "加成" not in b["clean"]]
+    tt_y0 = (team_name_bs[0]["ry1"] - 0.005) if team_name_bs else 0.42
+    tt_y1 = min(0.62, tt_y0 + 0.085)
+    t_team = _extract_yellow_talent_digits(rgb, (0.78, tt_y0, 0.99, tt_y1), 4, allow_ocr_verify=False)
+    team_talents: dict[str, int] = {}
+    if len(t_team) == 4:
+        for i, k in enumerate(_TALENT_ORDER):
+            if t_team[i] is not None:
+                team_talents[k] = int(t_team[i])  # type: ignore[arg-type]
+
+    # Reconcile single missing talent digit per attribute using team_talents sum!
+    # Also fill missing team_talents entries from summed member digits (handles glare).
+    for k in _TALENT_ORDER:
+        if k not in team_talents:
+            known_vals = [m["talents"][k] for m in members if m["talents"].get(k, -1) >= 0]
+            if len(known_vals) == len(members) and members:
+                team_talents[k] = sum(known_vals)
+            continue
+        missing = [m for m in members if m["talents"].get(k, -1) < 0]
+        known_sum = sum(m["talents"][k] for m in members if m["talents"].get(k, -1) >= 0)
+        if len(missing) == 1:
+            diff = team_talents[k] - known_sum
+            if 0 <= diff <= 9:
+                missing[0]["talents"][k] = diff
+        for m in members:
+            if m["talents"].get(k, -1) < 0:
+                m["talents"][k] = 0
+    for m in members:
+        for k in _TALENT_ORDER:
+            if m["talents"].get(k, -1) < 0:
+                m["talents"][k] = 0
+
+    # Captain buff in right panel (join multi-line effect below skill title!)
+    buff_name, buff_eff_parts = "", []
+    title_ry = 0.0
+    for b in sorted(right_bs, key=lambda x: x["ry"]):
+        cl = b["clean"]
+        if not buff_name and re.search(r"Lv\.?\s*\d", cl, re.I) and ("加成" not in cl):
+            buff_name = re.sub(r"队[长]?$", "", cl).strip()
+            title_ry = b["ry"]
+        elif buff_name and title_ry + 0.015 < b["ry"] < 0.85 and cl != "队长" and not any(k in cl.upper() for k in ("TEAMBOARD", "TEAMBOAR", "COACH")) and "养成状态" not in cl:
+            buff_eff_parts.append(cl)
+
+    m_score = re.search(r"评分\D{0,2}(\d{3,6})", full_text)
+    m_clv = re.search(r"LV\.?\s*(\d{1,2})(?=挑战|$|\s)", full_text, re.I)
+    return {
+        "captain": captain_name,
+        "members": members,
+        "team_talents": team_talents,
+        "captain_buff": {"name": buff_name, "effect": "".join(buff_eff_parts)},
+        "passive_record_score": int(m_score.group(1)) if m_score else 0,
+        "passive_challenge_level": int(m_clv.group(1)) if m_clv else 0,
+    }
+
+
+def _extract_team_board_subtab(
+    boxes: list[dict[str, Any]],
+    full_text: str,
+    entities: dict[str, list[str]],
+) -> dict[str, Any]:
+    tab = _detect_subtab_kind(boxes, full_text, entities)
+    cards: list[dict[str, Any]] = []
+    protocols: list[dict[str, Any]] = []
+    record_score = 0
+    challenge_level = 0
+
+    if tab == "protocol":
+        for b in boxes:
+            m = re.search(r"LV\.?\s*(\d{1,3})\s*(.+)", b["clean"], re.I)
+            if not m:
+                continue
+            lv = int(m.group(1))
+            raw_nm = _clean_text(m.group(2))
+            if not raw_nm or raw_nm.upper() == "NONE":
+                continue
+            nm = _resolve_text(raw_nm, entities["protocols"], min_ratio=0.70)
+            # Find rarity badge near right edge of the same card
+            rarity = ""
+            for ob in boxes:
+                if re.fullmatch(r"(?:SSR|SR|R)", ob["clean"], re.I) and abs(ob["ry"] - b["ry"]) < 0.08 and 0.05 < ob["rx"] - b["rx"] < 0.30:
+                    rarity = ob["clean"].upper()
+                    break
+            # Find effect line directly below the card title
+            eff_bs = [
+                ob for ob in boxes
+                if abs(ob["rx"] - b["rx"]) < 0.16 and 0.04 < ob["ry"] - b["ry"] < 0.24
+                and not re.fullmatch(r"(?:详情|NONE|SSR|SR|R|COACH|TEAMM?BOARD)", ob["clean"], re.I)
+                and not re.search(r"LV\.?\s*\d+", ob["clean"], re.I)
+            ]
+            eff_bs.sort(key=lambda x: x["ry"])
+            eff = eff_bs[0]["clean"] if eff_bs else ""
+            protocols.append({"name": nm, "level": lv, "rarity": rarity, "effect": eff})
+
+    elif tab == "relay":
+        lvl_boxes = [b for b in boxes if re.fullmatch(r"等级\s*(\d+)", b["clean"])]
+        used_names: set[str] = set()
+        for lb in lvl_boxes:
+            lv = int(re.search(r"(\d+)", lb["clean"]).group(1))  # type: ignore[union-attr]
+            cands = [
+                ob for ob in boxes
+                if abs(ob["rx"] - lb["rx"]) < 0.06 and 0.0 < (ob["ry"] - lb["ry"]) < 0.12
+                and _norm_cmp(ob["clean"]).upper() not in _RELAY_NOISE_SET
+                and not re.fullmatch(r"(?:等级\s*\d+|\d+)", ob["clean"])
+                and len(ob["clean"]) >= 2
+            ]
+            if not cands:
+                continue
+            cands.sort(key=lambda ob: ob["ry"] - lb["ry"])
+            raw_nm = _clean_text(cands[0]["clean"])
+            nm = _resolve_text(raw_nm, entities["cards"], CARD_ALIASES, min_ratio=0.72)
+            if nm and _norm_cmp(nm).upper() not in _RELAY_NOISE_SET and nm not in used_names:
+                used_names.add(nm)
+                cards.append({"name": nm, "level": lv})
+
+    elif tab == "record":
+        m = re.search(r"评分\D{0,2}(\d{3,6})", full_text)
+        record_score = int(m.group(1)) if m else 0
+    elif tab == "level":
+        m = re.search(r"(?:挑战等级|LV\.?)\s*(\d{1,3})", full_text, re.I)
+        challenge_level = int(m.group(1)) if m else 0
+
+    return {
+        "tab": tab,
+        "record_score": record_score,
+        "challenge_level": challenge_level,
+        "cards": cards,
+        "protocols": protocols,
+    }
+
+
+# ---------------------------------------------------------------------------
+# CHAR_SCHEDULE extractor
+# ---------------------------------------------------------------------------
+
+def _detect_icon_talent_left_of(rgb: Image.Image, rx0: float, ry0: float, ry1: float) -> tuple[str, float]:
+    w, h = rgb.size
+    box_h = max(14, int((ry1 - ry0) * h * 1.15))
+    x1 = max(2, int(rx0 * w) - 1)
+    x0 = max(0, x1 - int(box_h * 1.25))
+    y0 = max(0, int(((ry0 + ry1) * 0.5) * h - box_h * 0.55))
+    y1 = min(h, y0 + box_h)
+    if x1 <= x0 + 6 or y1 <= y0 + 6:
+        return "", 0.0
+    crop = np.asarray(rgb.crop((x0, y0, x1, y1)))
+    R = crop[:, :, 0].astype(np.int16)
+    G = crop[:, :, 1].astype(np.int16)
+    B = crop[:, :, 2].astype(np.int16)
+    # Isolate white glyph strictly inside the purple/blue circular badge (avoiding adjacent punctuation/digits)
+    badge = (B > R + 12) & (B > G + 4) & (B > 95)
+    white = (R > 195) & (G > 195) & (B > 195)
+    if int(badge.sum()) >= 20:
+        b_cl = np_morph_close(badge, 5)
+        bn, bl, bst, _ = np_connected_components(b_cl, connectivity=8)
+        if bn > 1:
+            # Prefer largest badge-like blob near right/center of the crop
+            best_b = max(range(1, bn), key=lambda i: int(bst[i][4]))
+            if int(bst[best_b][4]) >= 25:
+                in_white = white & (bl == best_b)
+                if int(in_white.sum()) >= 8:
+                    white = in_white
+    if int(white.sum()) < 8:
+        return "", 0.0
+    ys, xs = np.nonzero(white)
+    tight = white[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(np.uint8)
+    return _classify_talent_glyph(tight)
+
+
+def _find_paired_green_tab_anchors(arr: np.ndarray) -> list[tuple[float, float, float]]:
+    """Detect stream card reward-row anchors via paired vertical green tabs (Δx = 254 * s).
+
+    Runs strict clean-screenshot thresholds first, then relaxed photo-tolerance
+    thresholds and left-edge extraction for solid mint pills (handling laptop
+    white-balance shift on reward tabs).
+    Returns deduplicated (x_px, y_px, scale_s) tuples sorted top-to-bottom.
+    """
+    h, w, _ = arr.shape
+    x_lo, x_hi = int(w * 0.48), min(w, int(w * 0.80))
+    y_lo, y_hi = int(h * 0.20), min(h, int(h * 0.96))
+    roi = arr[y_lo:y_hi, x_lo:x_hi]
+    if roi.size == 0:
+        return []
+    R = roi[:, :, 0].astype(np.int16)
+    G = roi[:, :, 1].astype(np.int16)
+    B = roi[:, :, 2].astype(np.int16)
+    out: list[tuple[float, float, float]] = []
+
+    def _pair_parts(parts: list[tuple[float, float, float, float]]) -> None:
+        if len(parts) < 2:
+            return
+        parts.sort(key=lambda t: t[1])
+        for i, p in enumerate(parts):
+            for q in parts[i + 1:]:
+                if q[1] > p[1] + p[2] * 0.14:
+                    break
+                if abs(q[1] - p[1]) > p[2] * 0.14 or abs(q[2] - p[2]) > p[2] * 0.31:
+                    continue
+                s = abs(q[0] - p[0]) / 254.0
+                if s <= 0.0 or s > p[2] / 20.0 or s < p[2] / 52.0:
+                    continue
+                left_x = min(p[0], q[0])
+                x = left_x - 3.5 * s
+                y = (p[1] + q[1]) * 0.5
+                if x + 440.0 * s > w + 2.0 or y - 48.0 * s < 0.0:
+                    continue
+                if not any(np.hypot(kx - x, ky - y) < s * 16.0 for kx, ky, _ in out):
+                    out.append((x, y, s))
+
+    for gr_thr, gb_thr in ((44, 31), (28, 20), (28, -8)):
+        mask = (G > 146) & ((G - R) > gr_thr) & ((G - B) > gb_thr)
+        _, _, st, _ = np_connected_components(mask, connectivity=4)
+        parts: list[tuple[float, float, float, float]] = []
+        for bx, by, bw, bh, area in st[1:]:
+            if bh >= 11 and bw >= 1 and 0.04 < (bw / float(bh)) < 0.37 and area >= bh * bw * 0.40:
+                parts.append((float(bx + x_lo) + bw * 0.5, float(by + y_lo) + bh * 0.5, float(bh), float(bw)))
+        _pair_parts(parts)
+        # Solid pale-green/mint reward pills (W > 0.37*H): extract their left vertical edge stripe
+        if gr_thr == 28 and gb_thr == -8:
+            edge_m = np.zeros_like(mask, dtype=bool)
+            for bx, by, bw, bh, area in st[1:]:
+                if 14 <= bh <= 52 and bw >= int(bh * 1.8) and area >= bh * bw * 0.35:
+                    edge_m[by:by + bh, bx:min(mask.shape[1], bx + 3)] = mask[by:by + bh, bx:min(mask.shape[1], bx + 3)]
+            if edge_m.any():
+                _, _, est, _ = np_connected_components(edge_m, connectivity=4)
+                eparts: list[tuple[float, float, float, float]] = []
+                for bx, by, bw, bh, area in est[1:]:
+                    if bh >= 12 and bw >= 1 and area >= bh * 0.5:
+                        eparts.append((float(bx + x_lo) + bw * 0.5, float(by + y_lo) + bh * 0.5, float(bh), float(bw)))
+                _pair_parts(eparts)
+    out.sort(key=lambda t: (round(t[1] / max(1.0, t[2] * 20.0)), t[0]))
+    return out
+
+
+def _estimate_stress_bar(
+    arr: np.ndarray,
+    stress_box: dict[str, Any] | None,
+) -> int | None:
+    """Measure fill ratio (0..100) of the left-panel stress bar track as a sanity cross-check."""
+    h, w, _ = arr.shape
+    if stress_box is not None:
+        y0 = max(0, int(h * (stress_box["ry0"] - 0.004)))
+        y1 = min(h, int(h * (stress_box["ry1"] + 0.004)))
+        x0 = max(0, int(w * (stress_box["rx0"] - 0.025)))
+        x1 = min(w, int(w * min(0.32, stress_box["rx0"] + 0.24)))
+    else:
+        y0, y1 = int(h * 0.245), int(h * 0.295)
+        x0, x1 = int(w * 0.042), int(w * 0.295)
+    if y1 <= y0 + 6 or x1 <= x0 + 40:
+        return None
+    sb = arr[y0:y1, x0:x1]
+    R = sb[:, :, 0].astype(np.int16)
+    G = sb[:, :, 1].astype(np.int16)
+    B = sb[:, :, 2].astype(np.int16)
+    # Warm amber/yellow, green, or red fill inside the stress track pill
+    fill_m = (
+        ((R > 160) & (G > 110) & ((R - B) > 55) & ((G - B) > 35))
+        | ((G > 140) & ((G - R) > 35) & ((G - B) > 25))
+        | ((R > 165) & ((R - G) > 45) & ((R - B) > 45))
+    )
+    col_fill = fill_m.mean(axis=0)
+    cols = np.nonzero(col_fill > 0.28)[0]
+    if cols.size < 8:
+        return None
+    fill_l = int(cols[0])
+    fill_r = int(cols[-1])
+    # Measure contiguous fill span starting from left (allow tiny dark glyph gaps)
+    gap = 0
+    end_c = fill_l
+    for c in range(fill_l, sb.shape[1]):
+        if col_fill[c] > 0.22:
+            end_c = c
+            gap = 0
+        else:
+            gap += 1
+            if gap >= max(22, int(w * 0.015)):
+                break
+    fill_w = max(0, end_c - fill_l + 1)
+    if fill_w < 6:
+        return None
+    # Locate dark pill right border edge if crisp; else fall back to standard left-panel bar width
+    sb_lum = sb.mean(axis=2)
+    mid_slice = sb_lum[sb.shape[0] // 3:max(sb.shape[0] // 3 + 1, (2 * sb.shape[0]) // 3), :]
+    track_w = 0.0
+    search_start = max(fill_l + int(w * 0.185), fill_r + 10)
+    search_end = min(sb.shape[1] - 2, fill_l + int(w * 0.225))
+    if search_end > search_start:
+        dark_col = (mid_slice[:, search_start:search_end] < 115).mean(axis=0)
+        hits = np.nonzero(dark_col > 0.65)[0]
+        if hits.size:
+            track_w = float((search_start + hits[-1]) - fill_l)
+    if track_w < w * 0.185 or track_w > w * 0.225:
+        # Proportional fallback matching the standard 虚环 left-panel stress pill width (~0.197 * w)
+        track_w = w * 0.197
+    est = int(round(max(0.0, min(1.0, fill_w / track_w)) * 100.0))
+    return est if 5 <= est <= 100 else None
+
+
+def _decode_avatar_badge_digit(
+    arr: np.ndarray,
+    cx: float,
+    cy: float,
+    d_step: float,
+) -> int:
+    """Decode bottom-right dark digit of a single yellow avatar talent badge (returns 0..19 or -1)."""
+    h, w, _ = arr.shape
+    half = max(8.0, d_step * 0.34)
+    sy0 = max(0, int(round(cy - half * 0.15)))
+    sy1 = min(h, int(round(cy + half * 1.45)))
+    sx0 = max(0, int(round(cx + half * 0.20)))
+    sx1 = min(w, int(round(cx + half * 1.80)))
+    if sx1 <= sx0 + 5 or sy1 <= sy0 + 6:
+        return -1
+    lum = arr[sy0:sy1, sx0:sx1].mean(axis=2)
+    ws, hs = lum.shape[1], lum.shape[0]
+    best_d: int | None = None
+    best_sc = -1.0
+    for thr in (110, 120, 135):
+        ff = np_border_clear(lum < thr)
+        dn, dl, ds, dc = np_connected_components(ff, connectivity=8)
+        min_area = max(4, int(hs * ws * 0.045))
+        cands: list[tuple[float, float, int]] = []
+        for di in range(1, dn):
+            area = int(ds[di][4])
+            bw, bh = int(ds[di][2]), int(ds[di][3])
+            if area < min_area or bh < max(6, int(hs * 0.34)) or bw > bh * 1.25:
+                continue
+            cx_r = dc[di][0] / float(max(1, ws))
+            cy_r = dc[di][1] / float(max(1, hs))
+            if cx_r >= 0.12 and cy_r >= 0.20:
+                cands.append((area * 0.02 + cx_r * 1.0 + cy_r * 0.6, float(dc[di][0]), di))
+        if not cands:
+            continue
+        cands.sort(reverse=True)
+        # Check two-digit 10..19 pair first
+        if len(cands) >= 2:
+            c1, c2 = sorted(cands[:2], key=lambda t: t[1])
+            bb1, bb2 = ds[c1[2]], ds[c2[2]]
+            y_ov = min(bb1[1] + bb1[3], bb2[1] + bb2[3]) - max(bb1[1], bb2[1])
+            x_gap = bb2[0] - (bb1[0] + bb1[2])
+            if y_ov >= min(bb1[3], bb2[3]) * 0.55 and -2 <= x_gap <= max(5, int(ws * 0.25)):
+                ys1, xs1 = np.nonzero(dl == c1[2])
+                ys2, xs2 = np.nonzero(dl == c2[2])
+                d1, s1 = _match_talent_digit((dl[ys1.min():ys1.max() + 1, xs1.min():xs1.max() + 1] == c1[2]).astype(np.uint8))
+                d2, s2 = _match_talent_digit((dl[ys2.min():ys2.max() + 1, xs2.min():xs2.max() + 1] == c2[2]).astype(np.uint8))
+                if d1 == 1 and d2 is not None and s1 >= 0.42 and s2 >= 0.42:
+                    return 10 + d2
+        bi = cands[0][2]
+        ys, xs = np.nonzero(dl == bi)
+        gt = (dl[ys.min():ys.max() + 1, xs.min():xs.max() + 1] == bi).astype(np.uint8)
+        d, sc = _match_talent_digit(gt)
+        if d is not None and sc > best_sc:
+            best_sc, best_d = sc, d
+    return best_d if (best_d is not None and best_sc >= 0.42) else -1
+
+
+def _extract_schedule_avatar_talents(arr: np.ndarray) -> list[dict[str, int]]:
+    """Extract bottom-left 4 avatar talent rows ({歌,舞,游,杂}) when visible in CHAR_SCHEDULE."""
+    h, w, _ = arr.shape
+    x0, y0 = int(w * 0.03), int(h * 0.80)
+    x1, y1 = int(w * 0.43), int(h * 0.90)
+    if x1 <= x0 + 60 or y1 <= y0 + 20:
+        return []
+    crop = arr[y0:y1, x0:x1]
+    R = crop[:, :, 0].astype(np.int16)
+    G = crop[:, :, 1].astype(np.int16)
+    B = crop[:, :, 2].astype(np.int16)
+    ym = (R > 125) & (G > 125) & ((R + G - 2 * B) > 65) & ((R - B) > 25)
+    cl = np_morph_close(ym, 7)
+    _, _, st, _ = np_connected_components(cl, connectivity=8)
+    min_sz = max(10, int(h * 0.013))
+    badges: list[tuple[float, float]] = []
+    for bx, by, bw, bh, area in st[1:]:
+        if bw >= min_sz and bh >= min_sz and area >= max(90, min_sz * min_sz * 0.55) and bw <= bh * 1.65:
+            badges.append((float(x0 + bx + bw * 0.5), float(y0 + by + bh * 0.5)))
+    if len(badges) < 4:
+        return []
+    badges.sort(key=lambda t: t[0])
+    cxs = np.array([b[0] for b in badges], dtype=np.float64)
+    cys = np.array([b[1] for b in badges], dtype=np.float64)
+    diffs = np.diff(cxs)
+    small = diffs[(diffs >= w * 0.012) & (diffs <= w * 0.028)]
+    if small.size == 0:
+        return []
+    d = float(np.median(small))
+    best_fit: tuple[float, float, float, float, list[tuple[int, int, int, float]]] | None = None
+    for P_mul in np.linspace(4.15, 4.75, 25):
+        P = P_mul * d
+        for bi in range(min(4, len(cxs))):
+            for slot0 in range(4):
+                cand_x0 = cxs[bi] - slot0 * d
+                matched: list[tuple[int, int, int, float]] = []
+                used: set[tuple[int, int]] = set()
+                for b_idx, cx in enumerate(cxs):
+                    best_dist, best_as = 1e9, None
+                    for av in range(4):
+                        for sl in range(4):
+                            if (av, sl) in used:
+                                continue
+                            dist = abs(cx - (cand_x0 + av * P + sl * d))
+                            if dist < best_dist:
+                                best_dist, best_as = dist, (av, sl)
+                    if best_as is not None and best_dist <= 0.28 * d:
+                        matched.append((b_idx, best_as[0], best_as[1], best_dist))
+                        used.add(best_as)
+                if len(matched) < 4:
+                    continue
+                min_av = min(m[1] for m in matched)
+                score = len(matched) * 100.0 - sum(m[3] for m in matched) - min_av * 20.0
+                if best_fit is None or score > best_fit[0]:
+                    best_fit = (score, cand_x0, P, d, matched)
+    if best_fit is None:
+        return []
+    _, fx0, fP, fd, matched = best_fit
+    # Reject accidental clusters that span less than 2 avatars
+    if len({m[1] for m in matched}) < 2:
+        return []
+    # Fit mild tilt line y(x) = slope * x + intercept on matched yellow badge centers
+    mx = np.array([cxs[m[0]] for m in matched], dtype=np.float64)
+    my = np.array([cys[m[0]] for m in matched], dtype=np.float64)
+    if mx.size >= 3 and (mx.max() - mx.min()) > 10.0:
+        slope, intercept = np.polyfit(mx, my, 1)
+        if abs(slope) > 0.08:
+            slope, intercept = 0.0, float(np.median(my))
+    else:
+        slope, intercept = 0.0, float(np.median(my))
+
+    grid = [[0, 0, 0, 0] for _ in range(4)]
+    for _, av, sl, _ in matched:
+        gx = fx0 + av * fP + sl * fd
+        gy = slope * gx + intercept
+        val = _decode_avatar_badge_digit(arr, gx, gy, fd)
+        grid[av][sl] = val if val >= 0 else 1
+    return [dict(zip(_TALENT_ORDER, row)) for row in grid]
+
+
+def _extract_char_schedule(
+    rgb: Image.Image,
+    boxes: list[dict[str, Any]],
+    full_text: str,
+    entities: dict[str, list[str]],
+    arr: np.ndarray | None = None,
+) -> dict[str, Any]:
+    if arr is None:
+        arr = np.asarray(rgb)
+    h, w, _ = arr.shape
+    known_chars = entities["characters"]
+    char_name = ""
+    for b in sorted(boxes, key=lambda x: x["ry"]):
+        if b["rx"] < 0.35 and 0.08 <= b["ry"] <= 0.32:
+            nm = _match_character_name(b["clean"], known_chars)
+            if nm and not any(k in nm for k in ("总览", "技能", "芯盒", "心盒")):
+                char_name = nm
+                break
+
+    stress_box = next((b for b in boxes if b["rx"] < 0.35 and 0.18 <= b["ry"] <= 0.36 and re.search(r"\d{1,3}\s*/\s*100", b["clean"])), None)
+    m_stress = re.search(r"(\d{1,3})\s*/\s*100(?:\s*[>→一\-]+\s*(\d{1,3})\s*/\s*100)?", full_text)
+    stress_cur = int(m_stress.group(1)) if m_stress else 0
+    stress_next = int(m_stress.group(2)) if (m_stress and m_stress.group(2)) else stress_cur
+    stress_bar_est = _estimate_stress_bar(arr, stress_box)
+    if not m_stress and stress_bar_est is not None:
+        stress_cur = stress_bar_est
+        stress_next = stress_bar_est
+
+    def _left_stat(label: str) -> tuple[int, dict[str, Any] | None]:
+        lbs = [b for b in boxes if b["rx"] < 0.30 and 0.45 <= b["ry"] <= 0.66 and label in b["clean"]]
+        if not lbs:
+            return 0, None
+        lb = lbs[0]
+        nums = [b for b in boxes if abs(b["rx"] - lb["rx"]) < 0.04 and 0.005 < b["ry"] - lb["ry"] < 0.055 and re.fullmatch(r"\d{2,4}", b["clean"])]
+        nums.sort(key=lambda b: b["ry"])
+        return (int(nums[0]["clean"]), nums[0]) if nums else (0, lb)
+
+    will, will_b = _left_stat("意志")
+    logic, logic_b = _left_stat("逻辑")
+    sense, sense_b = _left_stat("感知")
+
+    # Training-preview detection: X/100 > Y/100 arrow OR green +Δ pixels under left-panel stat numbers
+    stat_bs = [b for b in (will_b, logic_b, sense_b) if b is not None]
+    if stat_bs:
+        dy0 = max(0, int(h * (max(b["ry1"] for b in stat_bs) - 0.006)))
+        dy1 = min(h, int(h * (max(b["ry1"] for b in stat_bs) + 0.036)))
+        dx0 = max(0, int(w * (min(b["rx0"] for b in stat_bs) - 0.02)))
+        dx1 = min(w, int(w * (max(b["rx1"] for b in stat_bs) + 0.02)))
+    else:
+        dy0, dy1, dx0, dx1 = int(h * 0.60), int(h * 0.66), int(w * 0.04), int(w * 0.28)
+    d_roi = arr[dy0:dy1, dx0:dx1]
+    green_preview = False
+    if d_roi.size > 0:
+        Rd = d_roi[:, :, 0].astype(np.int16)
+        Gd = d_roi[:, :, 1].astype(np.int16)
+        Bd = d_roi[:, :, 2].astype(np.int16)
+        strict_g = int(((Gd > 135) & ((Gd - Bd) > 75) & ((Gd - Rd) > 45)).sum())
+        relaxed_g = int(((Gd > 120) & ((Gd - Bd) > 38) & ((Gd - Rd) > 25)).sum())
+        green_preview = (strict_g > 20) or (relaxed_g > 45)
+    has_arrow_preview = bool(m_stress and m_stress.group(2) and stress_next != stress_cur) or bool(
+        stress_box and re.search(r"[>→]", stress_box["clean"])
+    )
+    is_preview = bool(has_arrow_preview or green_preview)
+
+    m_cap = re.search(r"直播\s*[≤<sS]\s*(\d)", full_text)
+    stream_cap_ui = int(m_cap.group(1)) if m_cap else 0
+
+    # Locate stream cards using BOTH "直播要求" OCR boxes AND paired green-tab anchors (Δx = 254 * s)
+    req_labels = [b for b in boxes if 0.50 <= b["rx"] <= 0.80 and "直播要求" in b["clean"]]
+    green_anchors = _find_paired_green_tab_anchors(arr)
+    card_anchors: list[dict[str, Any]] = []
+    for rb in sorted(req_labels, key=lambda x: x["ry"]):
+        # Default scale inferred from OCR height (~24 * s)
+        s_est = max(0.35, min(2.0, ((rb["ry1"] - rb["ry0"]) * h) / 24.0))
+        card_anchors.append({
+            "req_ry": rb["ry"],
+            "req_x0": rb["rx0"],
+            "req_x1": min(0.82, rb["rx0"] + 0.24),
+            "s": s_est,
+            "rb": rb,
+            "from_green": False,
+        })
+    for gx, gy, gs in green_anchors:
+        # In scan.js coordinates: 直播要求 row sits at y - 64.7 * s, left edge at x - 13 * s
+        req_ry = (gy - 64.7 * gs) / float(h)
+        req_x0 = max(0.45, (gx - 13.0 * gs) / float(w))
+        req_x1 = min(0.84, (gx + 512.0 * gs) / float(w))
+        dedup_tol = (16.0 * gs) / float(h)
+        matched_a = next((ca for ca in card_anchors if abs(ca["req_ry"] - req_ry) < max(0.025, dedup_tol)), None)
+        if matched_a is not None:
+            matched_a["s"] = gs
+            matched_a["from_green"] = True
+            matched_a["req_x0"] = min(matched_a["req_x0"], req_x0)
+            matched_a["req_x1"] = max(matched_a["req_x1"], req_x1)
+        elif 0.15 <= req_ry <= 0.92:
+            card_anchors.append({
+                "req_ry": req_ry,
+                "req_x0": req_x0,
+                "req_x1": req_x1,
+                "s": gs,
+                "rb": None,
+                "from_green": True,
+            })
+    card_anchors.sort(key=lambda a: a["req_ry"])
+
+    # Parse visible stream cards
+    streams: list[dict[str, Any]] = []
+    _ATTR_IDX = {"意志": 0, "逻辑": 1, "感知": 2}
+    for ci, ca in enumerate(card_anchors):
+        req_ry = ca["req_ry"]
+        cx0 = max(0.48, ca["req_x0"] - 0.02)
+        cx1 = min(0.775, max(ca["req_x1"], cx0 + 0.19))
+        s = ca["s"]
+        rb = ca["rb"]
+        next_ry = card_anchors[ci + 1]["req_ry"] - 0.08 if (ci + 1 < len(card_anchors)) else (req_ry + 0.18)
+        card_bot = min(req_ry + 0.18, max(req_ry + 0.10, next_ry))
+
+        # Title is directly above 直播要求
+        t_cands = [
+            b for b in boxes
+            if cx0 <= b["rx"] <= cx1 and 0.015 < (req_ry - b["ry"]) < 0.085
+            and not any(k in b["clean"] for k in ("粉丝", "积分", "参与者", "主持人"))
+        ]
+        if not t_cands:
+            continue
+        t_cands.sort(key=lambda b: req_ry - b["ry"])
+        raw_t = t_cands[0]["clean"]
+        m_st = re.search(r"[+＋]\s*(\d{1,2})", raw_t)
+        st_cost = int(m_st.group(1)) if m_st else 0
+        title_clean = re.sub(r"[+＋]\s*\d+", "", raw_t)
+        title = _resolve_text(title_clean, DEFAULT_STREAMS, STREAM_ALIASES, min_ratio=0.60)
+        canon_priors = _STREAM_CANON_REQS.get(title, ())
+
+        # Multi-requirement (1..4 badges) scan along the 直播要求 row
+        ry_tol = max(0.025, (22.0 * s) / float(h))
+        row_bs = sorted(
+            [
+                b for b in boxes
+                if abs(b["ry"] - req_ry) <= ry_tol and cx0 <= b["rx"] <= cx1
+                and (b is rb or rb is None or b["rx"] > rb["rx0"] + 0.01)
+            ],
+            key=lambda b: b["rx"],
+        )
+        req_tokens: list[tuple[int, int, float, float, float, bool]] = []
+        for rvb in row_bs:
+            rc = rvb["clean"]
+            matches = list(re.finditer(r"(\d)\s*/\s*(\d)", rc))
+            if matches:
+                n_chars = max(1, len(rc))
+                span_x = rvb["rx1"] - rvb["rx0"]
+                for m_f in matches:
+                    tok_rx0 = rvb["rx0"] + span_x * (m_f.start() / float(n_chars))
+                    req_tokens.append((int(m_f.group(1)), int(m_f.group(2)), tok_rx0, rvb["ry0"], rvb["ry1"], rvb is not rb))
+            elif rvb is not rb:
+                m_f2 = re.search(r"([0-4])\s*([1-9])$", _norm_digits(rc))
+                if m_f2:
+                    req_tokens.append((int(m_f2.group(1)), int(m_f2.group(2)), rvb["rx0"], rvb["ry0"], rvb["ry1"], True))
+
+        reqs: dict[str, str] = {}
+        unmet = 0
+        req_pitch_fallback = (92.0 * s) / float(w)
+        for ti, (cur_n, tot_n, tok_rx0, tok_ry0, tok_ry1, can_probe_icon) in enumerate(req_tokens[:4]):
+            icon_lbl, icon_sc = ("", 0.0)
+            if can_probe_icon:
+                # If OCR packed the badge icon glyph into tok_rx0 (e.g. "A03"), probe both left & slightly inside
+                icon_lbl, icon_sc = _detect_icon_talent_left_of(rgb, tok_rx0, tok_ry0, tok_ry1)
+                if icon_sc < 0.52 and ti > 0:
+                    prev_rx0 = req_tokens[0][2]
+                    # Check pitch consistency (92 * s) for multi-badge row
+                    if abs((tok_rx0 - prev_rx0) - ti * req_pitch_fallback) < req_pitch_fallback * 0.45:
+                        p_lbl, p_sc = _detect_icon_talent_left_of(rgb, prev_rx0 + ti * req_pitch_fallback, tok_ry0, tok_ry1)
+                        if p_sc > icon_sc:
+                            icon_lbl, icon_sc = p_lbl, p_sc
+            # Use known-stream canon prior ONLY when a single icon is occluded/low-confidence
+            if len(req_tokens) == 1 and len(canon_priors) == 1 and (not icon_lbl or icon_sc < 0.85):
+                icon_lbl = canon_priors[0]
+            if icon_lbl and icon_lbl not in reqs:
+                reqs[icon_lbl] = f"{cur_n}/{tot_n}"
+                if cur_n < tot_n:
+                    unmet += 1
+
+        # Reward rows below 直播要求: 粉丝 / 积分 / 参与者(common_bonus) / 主持人(host_bonus) / 心得卡
+        card_band = [b for b in boxes if cx0 <= b["rx"] <= cx1 and req_ry + 0.01 < b["ry"] < card_bot]
+        fans = pt = 0
+        card_name = ""
+        common_bonus = [0, 0, 0]
+        host_bonus = [0, 0, 0]
+        for cb in card_band:
+            txt = cb["clean"]
+            # Check host / participant bonus rows first
+            m_role = re.search(r"(主持[人入]|参与[者老省])\s*(意志|逻辑|感知)(?:\s*[+＋]\s*(\d{1,3}))?", txt)
+            if m_role:
+                role_s, attr_s, val_s = m_role.group(1), m_role.group(2), m_role.group(3)
+                val_n = int(val_s) if val_s else 0
+                if not val_n:
+                    # Look for nearest +N box strictly to the RIGHT on the same row
+                    plus_cands = [
+                        ob for ob in card_band
+                        if abs(ob["ry"] - cb["ry"]) < 0.022 and 0.002 < (ob["rx"] - cb["rx1"]) < 0.10
+                        and re.search(r"[+＋]\s*\d{1,3}", ob["clean"])
+                    ]
+                    if plus_cands:
+                        plus_cands.sort(key=lambda ob: ob["rx"] - cb["rx1"])
+                        m_p = re.search(r"[+＋]\s*(\d{1,3})", plus_cands[0]["clean"])
+                        val_n = int(m_p.group(1)) if m_p else 0
+                if val_n > 0:
+                    dest = host_bonus if role_s.startswith("主持") else common_bonus
+                    dest[_ATTR_IDX[attr_s]] += val_n
+                continue
+            if txt.startswith("+"):
+                v = int(re.sub(r"\D", "", txt) or 0)
+                if v >= 200:
+                    fans = v
+                elif v >= 20 and pt == 0:
+                    # Exclude small stat-bonus +N values that belong to a 参与者/主持人 label on the same row
+                    has_role_left = any(
+                        abs(ob["ry"] - cb["ry"]) < 0.022 and 0.0 < (cb["rx"] - ob["rx"]) < 0.12
+                        and re.search(r"(?:主持[人入]|参与[者老省])", ob["clean"])
+                        for ob in card_band
+                    )
+                    if not has_role_left:
+                        pt = v
+            elif (
+                cb["rx"] < cx0 + 0.14
+                and re.fullmatch(r"[\u4e00-\u9fff]{2,6}", txt)
+                and txt not in ("粉丝", "积分", "意志", "逻辑", "感知", "日程", "直播", "训练", "休息")
+                and not any(k in txt for k in ("参与者", "主持人", "直播要求"))
+            ):
+                card_name = _resolve_text(txt, entities["cards"], CARD_ALIASES, min_ratio=0.72)
+
+        streams.append({
+            "title": title, "stress": st_cost, "fans": fans, "pt": pt,
+            "card": card_name, "reqs": reqs, "unmet_count": unmet,
+            "common_bonus": common_bonus, "host_bonus": host_bonus,
+        })
+
+    # Scheduled checkmarks on bottom avatars (detect yellow checks at ry 0.88..0.95)
+    scheduled_slots: list[int] = []
+    for i in range(4):
+        x0, x1 = int(w * (0.04 + i * 0.08)), int(w * (0.12 + i * 0.08))
+        roi = arr[int(h * 0.85):int(h * 0.95):2, x0:x1:2].astype(np.int16)
+        if roi.size and int(((roi[:, :, 0] > 180) & (roi[:, :, 1] > 170) & (roi[:, :, 2] < 110)).sum()) >= 6:
+            scheduled_slots.append(i + 1)
+
+    avatar_talents = _extract_schedule_avatar_talents(arr)
+
+    plan = ""
+    for tr in DEFAULT_TRAININGS:
+        if tr in full_text:
+            plan = tr
+            break
+
+    # Extract on-screen 3x3 final training rates (e.g. 体能训练 [+40, +18, +22])
+    train_rates: dict[str, list[int]] = {}
+    tr_hdrs = []
+    for tr in DEFAULT_TRAININGS:
+        hb = next((b for b in boxes if tr in b["clean"]), None)
+        if hb is not None:
+            tr_hdrs.append((hb["ry"], tr, hb))
+    tr_hdrs.sort(key=lambda x: x[0])
+    for idx_h, (hy, tr_name, hb) in enumerate(tr_hdrs):
+        y_end = tr_hdrs[idx_h + 1][0] - 0.01 if idx_h + 1 < len(tr_hdrs) else 0.99
+        body_cands = []
+        for b in boxes:
+            if not (hy + 0.03 < b["ry"] < y_end):
+                continue
+            if abs(b["rx"] - hb["rx"]) > 0.65:
+                continue
+            m_g = re.fullmatch(r"[+＋]\s*(\d{1,3})", b["clean"].strip())
+            if m_g and 5 <= int(m_g.group(1)) <= 300:
+                body_cands.append((b["rx"], int(m_g.group(1))))
+        body_cands.sort(key=lambda x: x[0])
+        if len(body_cands) == 3:
+            train_rates[tr_name] = [g[1] for g in body_cands]
+
+    return {
+        "character": char_name,
+        "stress_cur": stress_cur,
+        "stress_next": stress_next,
+        "stress_bar_est": stress_bar_est,
+        "is_preview": is_preview,
+        "will": will,
+        "logic": logic,
+        "sense": sense,
+        "current_plan": plan,
+        "stream_cap_ui": stream_cap_ui,
+        "scheduled_slots": scheduled_slots,
+        "avatar_talents": avatar_talents,
+        "sub_mode": "stream" if streams else ("train" if train_rates or any(t in full_text for t in DEFAULT_TRAININGS) else "overview"),
+        "streams": streams,
+        "trainings": [],
+        "train_rates": train_rates,
+        "has_mercenary_opt": "雇佣兵" in full_text,
+    }
+
+
+# ---------------------------------------------------------------------------
+# SHOP_CORE_BOX & CORE_BOX extractors (strict 6x6 grid check + [待购买] split)
+# ---------------------------------------------------------------------------
+
+def _local_seam(med: np.ndarray, pad: int = 8) -> np.ndarray:
+    p = np.pad(med, pad, mode="edge")
+    cs = np.concatenate([[0.0], np.cumsum(p)])
+    w = pad * 2 + 1
+    seam = np.clip((cs[w:] - cs[:-w]) / float(w) - med, 0.0, 35.0)
+    return np.convolve(seam, [0.5, 1.0, 0.5], mode="same") / 2.0
+
+
+def _find_grid_anchor(arr: np.ndarray) -> dict[str, float] | None:
+    """Detect yellow star box & lock genuine full 6x6 board via 1D dark-seam optimization."""
+    h, w, _ = arr.shape
+    y_lo, y_hi = int(h * 0.02), int(h * 0.34)
+    x_lo, x_hi = int(w * 0.22), int(w * 0.50)
+    sub = arr[y_lo:y_hi, x_lo:x_hi].astype(np.int16)
+    if sub.size == 0:
+        return None
+    ym = (sub[:, :, 0] > 175) & (sub[:, :, 1] > 170) & ((sub[:, :, 0] + sub[:, :, 1] - 2 * sub[:, :, 2]) > 80) & (np.abs(sub[:, :, 0] - sub[:, :, 1]) < 40)
+    cl = np_morph_close(ym, 5)
+    cn, _, cst, _ = np_connected_components(cl, connectivity=8)
+    best_cc = None
+    for cbx, cby, cbw, cbh, area in cst[1:]:
+        if cbw >= max(40, int(w * 0.035)) and cbh >= max(15, int(h * 0.02)) and 1.4 <= cbw / float(max(1, cbh)) <= 5.5:
+            if best_cc is None or area > best_cc[4]:
+                best_cc = (cbx, cby, cbw, cbh, area)
+    if best_cc is None:
+        return None
+    cbx, cby, cbw, cbh, _ = best_cc
+    sx0, sy0 = x_lo + cbx, y_lo + cby
+    sx1, sy1 = sx0 + cbw, sy0 + cbh
+    sw, sh = float(cbw), float(cbh)
+    fb_p = 0.792 * sw
+    # Partial zoomed photos cannot contain a full 6-row grid below the star box
+    if sy1 + 5.1 * fb_p > h + 15:
+        return None
+
+    lum = arr.mean(axis=2).astype(np.float32)
+    xa0, xb0 = max(0, int(sx0 + 0.15 * sw)), min(w, int(sx0 + 0.15 * sw + 6.0 * fb_p))
+    y_min = max(sy1 + int(0.5 * sh), sy1 + 10)
+    if xb0 <= xa0 + 20 or y_min >= h - 40:
+        return None
+
+    sr = _local_seam(np.median(lum[:, xa0:xb0], axis=1))
+    sc_p = _local_seam(np.median(lum[y_min:min(h, y_min + int(6.0 * fb_p)), :], axis=0))
+    ks = np.arange(7)
+    best: tuple[float, float, float, float] | None = None
+    for pitch in np.linspace(0.73 * sw, 0.90 * sw, 50):
+        gs = 6.0 * pitch
+        if sy1 + 4.9 * pitch > h + 15:
+            continue
+        ymx = min(h - int(round(5.0 * pitch)), sy1 + int(2.0 * sh))
+        if ymx <= y_min:
+            continue
+        y_cands = np.arange(y_min, ymx + 1, 1)
+        y_raw = y_cands[:, None] + ks[None, :] * pitch
+        vy = (y_raw >= 0) & (y_raw <= h - 4)
+        yi_arr = np.clip(np.round(y_raw).astype(int), 0, h - 1)
+        y_sc = np.where(vy.sum(axis=1) >= 6, (sr[yi_arr] * vy).sum(axis=1) / np.maximum(1.0, vy.sum(axis=1)), -1e6)
+        xmn, xmx = max(0, int(sx0 - 0.08 * sw)), min(w - int(round(gs)), int(sx0 + 0.45 * sw))
+        if xmx <= xmn:
+            continue
+        x_cands = np.arange(xmn, xmx + 1, 1)
+        xi_arr = np.clip(np.round(x_cands[:, None] + ks[None, :] * pitch).astype(int), 0, w - 1)
+        x_sc = sc_p[xi_arr].mean(axis=1)
+        yi, xi = int(np.argmax(y_sc)), int(np.argmax(x_sc))
+        if y_sc[yi] < 0:
+            continue
+        tot = float(y_sc[yi] + x_sc[xi]) - abs(float(pitch) / sw - 0.792) * 8.0
+        if best is None or tot > best[0]:
+            best = (tot, float(x_cands[xi]), float(y_cands[yi]), float(pitch))
+    if best is None or best[0] < 6.0:
+        return None
+    return {"x0": best[1], "y0": best[2], "pitch": best[3], "seam_score": round(best[0], 2)}
+
+
+def _scan_6x6_cells(
+    arr: np.ndarray,
+    anchor: dict[str, float],
+    boxes: list[dict[str, Any]],
+    entities: dict[str, list[str]],
+    unlockable_limit: int | None,
+    hud_rects: list[tuple[float, float, float, float]] | None = None,
+) -> tuple[list[list[dict[str, Any]]], list[dict[str, Any]]]:
+    h, w, _ = arr.shape
+    x0, y0, pitch = anchor["x0"], anchor["y0"], anchor["pitch"]
+    feats: dict[tuple[int, int], dict[str, Any]] = {}
+    for r in range(1, 7):
+        for c in range(1, 7):
+            cx0, cy0 = int(round(x0 + (c - 1) * pitch)), int(round(y0 + (r - 1) * pitch))
+            cx1, cy1 = int(round(x0 + c * pitch)), int(round(y0 + r * pitch))
+            ccx, ccy = (cx0 + cx1) * 0.5 / float(w), (cy0 + cy1) * 0.5 / float(h)
+            in_hud = bool(hud_rects) and any(hx0 <= ccx <= hx1 and hy0 <= ccy <= hy1 for hx0, hy0, hx1, hy1 in hud_rects)
+            band = max(4, int(pitch * 0.08))
+            inner = arr[max(0, cy0 + band):min(h, cy1 - band):3, max(0, cx0 + band):min(w, cx1 - band):3]
+            if inner.size == 0:
+                feats[(r, c)] = {"rect": (cx0, cy0, cx1, cy1), "lum": 0.0, "bright": 0.0, "sat": 0.0, "pb": 0.0, "gb": 0.0, "gi": 0.0, "txt": "", "std": 0.0, "in_hud": in_hud}
+                continue
+            lum = inner.mean(axis=2)
+            sat = (inner.max(axis=2).astype(np.int16) - inner.min(axis=2).astype(np.int16)) > 30
+            gi = (inner[:, :, 1] > 150) & (inner[:, :, 1].astype(np.int16) - inner[:, :, 2].astype(np.int16) > 55)
+            ring = arr[max(0, cy0 + 2):min(h, cy1 - 2):3, max(0, cx0 + 2):min(w, cx1 - 2):3]
+            pb = float(((ring[:, :, 0] > 165) & (ring[:, :, 2] > 150) & (ring[:, :, 0].astype(np.int16) - ring[:, :, 1].astype(np.int16) > 40)).mean()) if ring.size else 0.0
+            gb = float(((ring[:, :, 1] > 155) & (ring[:, :, 1].astype(np.int16) - ring[:, :, 2].astype(np.int16) > 55)).mean()) if ring.size else 0.0
+            txt = "".join(b["clean"] for b in boxes if cx0 / w <= b["rx"] <= cx1 / w and cy0 / h <= b["ry"] <= cy1 / h)
+            feats[(r, c)] = {
+                "rect": (cx0, cy0, cx1, cy1), "lum": float(lum.mean()), "bright": float((lum > 168).mean()),
+                "sat": float(sat.mean()), "gi": float(gi.mean()), "pb": pb, "gb": gb, "txt": txt,
+                "med": float(np.median(lum)), "std": float(lum.std()), "in_hud": in_hud,
+            }
+
+    # Detect 2x2 mecha slots (ignore HUD-occluded cells)
+    cands: list[tuple[float, int, int, int | None, int | None]] = []
+    for r in range(1, 6):
+        for c in range(1, 6):
+            qs = [feats[(r + dr, c + dc)] for dr in (0, 1) for dc in (0, 1)]
+            if any(q["in_hud"] for q in qs):
+                continue
+            ab, mb, asat = sum(q["bright"] for q in qs) / 4.0, min(q["bright"] for q in qs), sum(q["sat"] for q in qs) / 4.0
+            qt = "".join(q["txt"] for q in qs)
+            tl = feats[(r, c)]["txt"]
+            has_anc = bool(re.search(r"SLOT|0[123]|综合战力|战力", qt, re.I))
+            if ab > 0.35 and mb > 0.20 and (has_anc or (sum(q["gb"] for q in qs) > 0.25 and sum(q["gi"] for q in qs) > 0.30)):
+                sm = re.search(r"0([123])", tl) or re.search(r"0([123])", qt)
+                pm = re.search(r"(?:综合战力|战力)\D{0,2}(\d{2,4})", qt) or re.search(r"\b(\d{2,3})\b", feats[(r + 1, c + 1)]["txt"])
+                sc = ab * 2.0 + asat + (3.0 if has_anc else 0.0) + (2.0 if re.search(r"SLOT|0[123]", tl, re.I) else 0.0)
+                cands.append((sc, r, c, int(sm.group(1)) if sm else None, int(pm.group(1)) if pm else None))
+    cands.sort(reverse=True)
+    mechas: list[dict[str, Any]] = []
+    occ: set[tuple[int, int]] = set()
+    used_ids: set[int] = set()
+    for _, r, c, sid, pwr in cands:
+        fp = {(r + dr, c + dc) for dr in (0, 1) for dc in (0, 1)}
+        if fp & occ or len(mechas) >= 3:
+            continue
+        occ.update(fp)
+        if sid is None or sid in used_ids:
+            sid = next((k for k in (1, 2, 3) if k not in used_ids), len(mechas) + 1)
+        used_ids.add(sid)
+        mechas.append({"slot_id": sid, "r": r, "c": c, "power": pwr or 0, "character": ""})
+    mechas.sort(key=lambda m: m["slot_id"])
+
+    # Compute glare-invariant locked-cell luminance baseline from uniform low-sat cells
+    plain_lums = [
+        f["lum"] for rc, f in feats.items()
+        if rc not in occ and not f["in_hud"] and f["sat"] < 0.08 and f["std"] < 34.0 and f["pb"] < 0.08
+    ]
+    locked_med = float(np.median(plain_lums)) if plain_lums else 112.0
+
+    allow_unl = (unlockable_limit is None) or (unlockable_limit > 0)
+    cells: list[list[dict[str, Any]]] = []
+    for r in range(1, 7):
+        row: list[dict[str, Any]] = []
+        for c in range(1, 7):
+            f = feats[(r, c)]
+            cx0, cy0, cx1, cy1 = f["rect"]
+            cell: dict[str, Any] = {"r": r, "c": c, "state": "locked", "type": "locked", "attr": "", "stars": 0, "name": "", "special": False}
+            if (r, c) in occ:
+                ms = next((m for m in mechas if m["r"] <= r <= m["r"] + 1 and m["c"] <= c <= m["c"] + 1), None)
+                cell.update(state="mecha", type="mecha", slot_id=ms["slot_id"] if ms else 0)
+            elif f["in_hud"]:
+                pass  # HUD-occluded cell stays conservatively locked
+            elif allow_unl and (f["pb"] >= 0.08 or "可解锁" in f["txt"]):
+                cell.update(state="unlockable", type="unlockable")
+            elif f["sat"] >= 0.16 and f["std"] >= 36.0:
+                attr = _classify_icon_color(arr, int(cx0 + pitch * 0.62), int(cy0 + pitch * 0.06), int(cx0 + pitch * 0.96), int(cy0 + pitch * 0.38))
+                sm = re.search(r"[★☆*]\s*(\d{1,2})", f["txt"])
+                nm = _resolve_text(re.sub(r"[★☆*]\s*\d+", "", f["txt"]), entities["cards"], CARD_ALIASES, min_ratio=0.72)
+                cell.update(state="card", type="card", attr=attr, stars=int(sm.group(1)) if sm else 0, name=nm)
+            elif f["lum"] > locked_med + 22.0 and f["std"] < 34.0 and f["sat"] < 0.08:
+                cell.update(state="empty", type="empty")
+            row.append(cell)
+        cells.append(row)
+    return cells, mechas
+
+
+def _extract_right_panel_cards(
+    arr: np.ndarray,
+    boxes: list[dict[str, Any]],
+    entities: dict[str, list[str]],
+    is_shop: bool,
+) -> list[dict[str, Any]]:
+    """Extract right-panel 装备心得 cards anchored below the tab header (works on zoomed photos!)."""
+    h, w, _ = arr.shape
+    tab_bs = [b for b in boxes if any(k in b["clean"] for k in ("装备心得", "更换机体"))]
+    rx0_f = max(0.45, min(b["rx0"] for b in tab_bs) - 0.06) if tab_bs else 0.72
+    ry0_f = (max(b["ry1"] for b in tab_bs) + 0.01) if tab_bs else 0.20
+    rx0, ry0, rx1, ry1 = int(w * rx0_f), int(h * ry0_f), w, h
+
+    # Detect white square card tiles dynamically
+    tiles: list[tuple[int, int, int, int]] = []
+    roi = arr[ry0:ry1, rx0:rx1]
+    if roi.size > 0:
+        white = (roi[:, :, 0] > 200) & (roi[:, :, 1] > 200) & (roi[:, :, 2] > 200)
+        cl = np_morph_close(white, 5)
+        _, _, st, _ = np_connected_components(cl, connectivity=8)
+        for bx, by, bw, bh, area in st[1:]:
+            if bw >= w * 0.032 and bh >= w * 0.025 and 0.55 <= bw / float(max(1, bh)) <= 1.65 and area >= bw * bh * 0.30:
+                tiles.append((rx0 + bx, ry0 + by, rx0 + bx + bw, ry0 + by + bh))
+
+    bag: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    skip_words = ("装备心得", "更换机体", "保存并退出", "队列", "待购买", "可解锁")
+    exact_skip = {"购买", "回收", "买入", "刷新"}
+
+    if tiles:
+        tiles.sort(key=lambda t: (round(t[1] / max(1.0, h * 0.08)), t[0]))
+        for ax0, ay0, ax1, ay1 in tiles:
+            tw = max(1, ax1 - ax0)
+            ny0 = min(h - 2, ay0 + int(tw * (0.68 if (ay1 - ay0) >= tw * 0.85 else 0.65)))
+            ny1 = min(h, max(ay1 + int(tw * 0.35), ay0 + int(tw * 1.15)))
+            n_bs = [
+                b for b in boxes
+                if b["rx1"] > (ax0 - 8) / w and b["rx0"] < (ax1 + 8) / w
+                and (ax0 - 16) / w <= b["rx"] <= (ax1 + 16) / w
+                and (ny0 - 8) / h <= b["ry"] <= (ny1 + 12) / h
+                and not any(s in b["clean"] for s in skip_words)
+                and b["clean"] not in exact_skip
+            ]
+            if not n_bs:
+                continue
+            n_bs.sort(key=lambda b: b["rx"])
+            raw = _clean_text("".join(b["clean"] for b in n_bs))
+            if len(raw) < 2 or re.fullmatch(r"[\d\s]+", raw):
+                continue
+            nm = _resolve_text(raw, entities["cards"], CARD_ALIASES, min_ratio=0.72)
+            if nm in seen:
+                continue
+            seen.add(nm)
+            attr = _classify_icon_color(arr, int(ax0 + 0.56 * tw), int(ay0 + 0.01 * tw), ax1, int(ay0 + 0.44 * tw), allow_tint_fallback=True)
+            in_cart = False
+            if is_shop:
+                in_cart = any(
+                    "待购买" in ob["clean"]
+                    and (ax0 - 18) / w <= ob["rx"] <= (ax1 + 18) / w
+                    and (ay0 + int(tw * 0.40)) / h <= ob["ry"] <= (ny1 + 16) / h
+                    for ob in boxes
+                )
+                if not in_cart:
+                    sy_a, sy_b = max(0, ay0 + int(tw * 0.60)), min(h, ay0 + int(tw * 1.00))
+                    sub = arr[sy_a:sy_b, max(0, ax0 + 2):min(w, ax1 - 2)].astype(np.int16)
+                    if sub.size > 0:
+                        lav = (sub[:, :, 2] > 160) & ((sub[:, :, 2] - sub[:, :, 1]) > 25) & (sub[:, :, 0] > sub[:, :, 1]) & ((sub[:, :, 2] - sub[:, :, 0]) > 15)
+                        in_cart = int(lav.sum()) >= max(450, int(tw * tw * 0.06))
+            bag.append({"name": nm, "attr": attr, "stars": 1, "in_cart": in_cart})
+        if bag:
+            return bag
+
+    # OCR-only fallback (still pairs 待购买 directly above card name!)
+    for b in sorted(boxes, key=lambda x: (round(x["ry"], 1), x["rx"])):
+        if b["rx"] < rx0_f or b["ry"] < ry0_f or any(s in b["clean"] for s in skip_words):
+            continue
+        if len(b["clean"]) < 2 or re.fullmatch(r"[\d\sA-Za-z]+", b["clean"]):
+            continue
+        nm = _resolve_text(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.72)
+        if nm in seen:
+            continue
+        seen.add(nm)
+        in_cart = is_shop and any(
+            "待购买" in ob["clean"] and abs(ob["rx"] - b["rx"]) < 0.06 and 0.0 <= (b["ry"] - ob["ry"]) <= 0.08
+            for ob in boxes
+        )
+        bag.append({"name": nm, "attr": "", "stars": 1, "in_cart": in_cart})
+    return bag
+
+
+def _extract_shop_items(arr: np.ndarray, boxes: list[dict[str, Any]], entities: dict[str, list[str]]) -> list[dict[str, Any]]:
+    h, w, _ = arr.shape
+    pt_bs = sorted([b for b in boxes if b["rx"] < 0.34 and 0.25 <= b["ry"] <= 0.90 and re.fullmatch(r"(?:\d+PT|免费)", b["clean"], re.I)], key=lambda b: (round(b["ry"] * 5), b["rx"]))
+    items: list[dict[str, Any]] = []
+    for idx, pb in enumerate(pt_bs, 1):
+        is_free = "免费" in pb["clean"]
+        price = 0 if is_free else int(re.sub(r"\D", "", pb["clean"]) or 0)
+        ncands = [b for b in boxes if abs(b["rx"] - pb["rx"]) < 0.045 and 0.01 < pb["ry"] - b["ry"] < 0.06 and not any(k in b["clean"] for k in ("已有", "PT", "刷新"))]
+        if not ncands:
+            continue
+        ncands.sort(key=lambda b: pb["ry"] - b["ry"])
+        nm = _resolve_text(ncands[0]["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.72)
+        owned = any("已有" in ob["clean"] and abs(ob["rx"] - pb["rx"]) < 0.05 and 0.01 < pb["ry"] - ob["ry"] < 0.09 for ob in boxes)
+        attr = _classify_icon_color(arr, int(w * (pb["rx"] + 0.005)), int(h * max(0.0, pb["ry"] - 0.15)), int(w * min(0.35, pb["rx"] + 0.055)), int(h * max(0.0, pb["ry"] - 0.06)))
+        items.append({"slot": idx, "name": nm, "price": price, "is_free": is_free, "owned": owned, "attr": attr})
+    return items
+
+
+def _extract_protocol_warehouse(
+    boxes: list[dict[str, Any]],
+    full_text: str,
+    entities: dict[str, list[str]],
+) -> dict[str, Any]:
+    """Extract protocol cards/detail view (level, rarity, cost, main & sub skills)."""
+    items: list[dict[str, Any]] = []
+    # Detail page (single protocol with 主要技能 / 补充技能)
+    if "协议详情" in full_text or "主要技能" in full_text:
+        name = ""
+        level = 0
+        for b in boxes:
+            m_lv = re.search(r"LV\.?\s*(\d{1,2})\s*(.+)", b["clean"], re.I)
+            if m_lv and b["rx"] < 0.55:
+                level = int(m_lv.group(1))
+                name = _resolve_text(m_lv.group(2).strip(), entities["protocols"], min_ratio=0.55)
+                break
+        if not name:
+            name = _fuzzy_find(full_text, entities["protocols"], min_ratio=0.6)
+        m_cost = re.search(r"(\d+)\s*P", full_text)
+        rar = "SSR" if "SSR" in full_text.upper() else ("SR" if "SR" in full_text.upper() else ("R" if re.search(r"\bR\b", full_text) else ""))
+        main_skill = ""
+        sub_skills: list[str] = []
+        in_sub = False
+        for b in sorted([x for x in boxes if x["rx"] >= 0.48 and 0.25 <= x["ry"] <= 0.85], key=lambda x: x["ry"]):
+            cl = b["clean"]
+            if "补充技能" in cl:
+                in_sub = True
+                continue
+            if "主要技能" in cl or "星解锁" in cl or "提升" in cl or "EXP" in cl.upper():
+                continue
+            if len(cl) >= 4:
+                if not in_sub and not main_skill:
+                    main_skill = re.sub(r"已掌握$", "", cl).strip()
+                elif in_sub:
+                    sub_skills.append(cl)
+        if name:
+            items.append({
+                "name": name,
+                "level": level,
+                "rarity": rar,
+                "cost": int(m_cost.group(1)) if m_cost else 0,
+                "main_skill": main_skill,
+                "sub_skills": sub_skills,
+            })
+        return {"is_detail": True, "protocols": items}
+
+    # Grid warehouse view (LV.XX Name cards)
+    seen_names: set[str] = set()
+    for b in sorted(boxes, key=lambda x: (round(x["ry"], 1), x["rx"])):
+        m_lv = re.search(r"LV\.?\s*(\d{1,2})\s*([^\s]{2,14})", b["clean"], re.I)
+        if not m_lv:
+            continue
+        lv = int(m_lv.group(1))
+        raw_nm = m_lv.group(2).strip()
+        nm = _resolve_text(raw_nm, entities["protocols"], min_ratio=0.55)
+        if not nm or nm in seen_names:
+            continue
+        seen_names.add(nm)
+        desc_cands = [
+            x for x in boxes
+            if (b["rx0"] - 0.03) <= x["rx0"] <= (b["rx0"] + 0.16)
+            and 0.04 < (x["ry"] - b["ry"]) < 0.18
+            and len(x["clean"]) >= 5 and "详情" not in x["clean"] and "LV." not in x["clean"].upper()
+        ]
+        # Group same-row segments (e.g. "晚上可组织夜聊大会，" + "全员恢复10压…")
+        if desc_cands:
+            desc_cands.sort(key=lambda x: (x["ry"], x["rx0"]))
+            row_y = desc_cands[0]["ry"]
+            same_row = [x for x in desc_cands if abs(x["ry"] - row_y) <= 0.025]
+            same_row.sort(key=lambda x: x["rx0"])
+            eff = "".join(x["clean"] for x in same_row)
+        else:
+            eff = ""
+        items.append({"name": nm, "level": lv, "rarity": "SSR" if "SSR" in full_text.upper() else "", "cost": 0, "main_skill": eff, "sub_skills": []})
+    return {"is_detail": False, "protocols": items}
+
+
+def _extract_core_and_shop(
+    arr: np.ndarray,
+    boxes: list[dict[str, Any]],
+    full_text: str,
+    entities: dict[str, list[str]],
+    is_shop: bool,
+    hud_rects: list[tuple[float, float, float, float]] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    box_name = next((cb for cb in entities["core_boxes"] if cb in full_text), "")
+    if not box_name:
+        box_name = _fuzzy_find(full_text, entities["core_boxes"], CORE_BOX_ALIASES, min_ratio=0.68)
+    m_unl = re.search(r"可解锁格子数\D{0,3}(\d)", full_text)
+    unlockable_k = int(m_unl.group(1)) if m_unl else 0
+    m_stars = re.search(r"[★☆]\s*(\d{1,3})", full_text)
+    stars = int(m_stars.group(1)) if m_stars else 0
+
+    anchor = _find_grid_anchor(arr)
+    grid_locked_ok = anchor is not None
+    cells: list[list[dict[str, Any]]] = []
+    mechas: list[dict[str, Any]] = []
+    if anchor is not None:
+        cells, mechas = _scan_6x6_cells(arr, anchor, boxes, entities, unlockable_k if m_unl else None, hud_rects=hud_rects)
+
+    bag_raw = _extract_right_panel_cards(arr, boxes, entities, is_shop=is_shop)
+    shop_items = _extract_shop_items(arr, boxes, entities) if is_shop else []
+
+    m_lv = re.search(r"心得商店\D{0,4}等级\s*(\d)", full_text)
+    m_ref = re.search(r"刷新次数\D{0,3}(\d)", full_text)
+    m_pt = re.search(r"(\d+)\s*/\s*(\d+)\s*PT", full_text, re.I)
+
+    core_box = {
+        "core_box_name": box_name,
+        "stars": stars,
+        "unlockable_k": unlockable_k,
+        "grid_locked_ok": grid_locked_ok,
+        "cells": cells,
+        "mechas": mechas,
+        "bag_cards": [{"name": b["name"], "attr": b["attr"], "stars": b["stars"]} for b in bag_raw if not b["in_cart"]],
+    }
+    shop = {
+        "shop_level": int(m_lv.group(1)) if m_lv else 0,
+        "refreshes_left": int(m_ref.group(1)) if m_ref else 0,
+        "cart_cost": int(m_pt.group(1)) if m_pt else 0,
+        "total_pt": int(m_pt.group(2)) if m_pt else 0,
+        "items": shop_items,
+        "bag_cards": [{"name": b["name"], "attr": b["attr"], "in_cart": b["in_cart"]} for b in bag_raw],
+        "core_box_name": box_name,
+        "unlockable_k": unlockable_k,
+        "stars": stars,
+    }
+    return core_box, shop
+
+
+# ---------------------------------------------------------------------------
+# Public entrypoint (frozen contract)
+# ---------------------------------------------------------------------------
+
+def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None = None) -> dict[str, Any]:
+    t0 = time.perf_counter()
+    entities = _known_entities(known_entities)
+    rgb, _ = normalize_game_viewport(img)
+    arr = np.asarray(rgb)
+
+    # Single fast PP-OCRv5 pass (max_side=960 keeps SSR badge & small labels crisp)
+    raw_boxes = ocr_detect_and_read(rgb, max_side=960, box_thresh=0.45, min_score=0.45)
+    boxes, hud_rects = _filter_hud_boxes(raw_boxes)
+    full_text = " ".join(b["clean"] for b in boxes)
+
+    scene = _classify_scene(boxes, full_text, entities)
+    top_bar = _parse_top_bar(boxes, full_text)
+    objectives = _parse_objectives(arr, boxes)
+
+    state: dict[str, Any] = {
+        "scene": scene,
+        "elapsed_ms": 0.0,
+        "top_bar": top_bar,
+        "objectives": objectives,
+        "team_board": {"captain": "", "members": [], "team_talents": {}, "captain_buff": {"name": "", "effect": ""}, "passive_record_score": 0, "passive_challenge_level": 0},
+        "team_board_subtab": {"tab": "", "record_score": 0, "challenge_level": 0, "cards": [], "protocols": []},
+        "schedule": {"character": "", "stress_cur": 0, "stress_next": 0, "stress_bar_est": None, "is_preview": False, "will": 0, "logic": 0, "sense": 0, "current_plan": "", "stream_cap_ui": 0, "scheduled_slots": [], "avatar_talents": [], "sub_mode": "overview", "streams": [], "trainings": [], "has_mercenary_opt": False},
+        "shop": {"shop_level": 0, "refreshes_left": 0, "cart_cost": 0, "total_pt": 0, "items": [], "bag_cards": [], "core_box_name": "", "unlockable_k": 0, "stars": 0},
+        "core_box": {"core_box_name": "", "stars": 0, "unlockable_k": 0, "grid_locked_ok": False, "cells": [], "mechas": [], "bag_cards": []},
+        "combat_style": {"character": "", "will": 0, "styles": [], "board_card_attrs": {}},
+        "queue_strategy": {"slots": [], "enemy_members": [], "enemy_first_strategy": "", "intel_lines": []},
+        "protocol_warehouse": {"is_detail": False, "protocols": []},
+    }
+
+    if scene == "TEAM_BOARD":
+        state["team_board"] = _extract_team_board(rgb, boxes, full_text, entities, arr=arr)
+    elif scene == "TEAM_BOARD_SUBTAB":
+        state["team_board_subtab"] = _extract_team_board_subtab(boxes, full_text, entities)
+    elif scene == "PROTOCOL_WAREHOUSE":
+        state["protocol_warehouse"] = _extract_protocol_warehouse(boxes, full_text, entities)
+    elif scene == "CHAR_SCHEDULE":
+        state["schedule"] = _extract_char_schedule(rgb, boxes, full_text, entities, arr=arr)
+    elif scene in ("SHOP_CORE_BOX", "CORE_BOX"):
+        cb, sp = _extract_core_and_shop(arr, boxes, full_text, entities, is_shop=(scene == "SHOP_CORE_BOX"), hud_rects=hud_rects)
+        state["core_box"] = cb
+        state["shop"] = sp
+    elif scene == "COMBAT_STYLE":
+        left_bs = [b for b in boxes if b["rx"] < 0.34]
+        left_txt = " ".join(b["clean"] for b in left_bs)
+        styles = [{"name": s, "active": False, "attr": ""} for s in DEFAULT_STYLES if s in left_txt or s in full_text]
+        m_will = re.search(r"意志\D{0,3}(\d{2,4})", left_txt or full_text)
+        will_val = int(m_will.group(1)) if m_will else 0
+        board_card_attrs: dict[str, int] = {}
+        anchor = _find_grid_anchor(arr)
+        if anchor is not None:
+            cells, _mechas = _scan_6x6_cells(arr, anchor, boxes, entities, None, hud_rects=hud_rects)
+            for row in cells:
+                for cell in row:
+                    a = str(cell.get("attr") or "")
+                    if a in ("破招", "格挡", "会心", "闪避"):
+                        board_card_attrs[a] = board_card_attrs.get(a, 0) + 1
+        state["combat_style"] = {"character": "", "will": will_val, "styles": styles, "board_card_attrs": board_card_attrs}
+    elif scene == "QUEUE_STRATEGY":
+        state["queue_strategy"] = {"slots": [], "enemy_members": [], "enemy_first_strategy": "", "intel_lines": [b["clean"] for b in boxes if len(b["clean"]) >= 6][:6]}
+
+    state["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
+    return state

@@ -1,0 +1,617 @@
+{
+  "version": "1.0.1",
+  "equipped_protocol_skills": [
+    "天师Master",
+    "好好吃饭",
+    "“约会”邀请"
+  ],
+  "char_aliases": {
+    "永维塔菲": "永雏塔菲",
+    "雫": "雫るる",
+    "Lulu": "雫るる",
+    "lulu": "雫るる",
+    "露露": "折原露露",
+    "恬豆": "恬豆发芽了",
+    "东爱璃": "东爱璃Lovely",
+    "白神遥": "白神遥Haruka",
+    "七海": "七海Nana7mi",
+    "雪糕": "雪糕cheese",
+    "宣小纸": "宣小纸不怕火",
+    "早稻": "早稻叽",
+    "伊万": "伊万酱哒油"
+  },
+  "cultivation_rules": {
+    "training_rates": {
+      "体能训练": [66, 24, 22],
+      "策略训练": [23, 52, 19],
+      "表演训练": [20, 18, 39]
+    },
+    "stress_rules": {
+      "stream": 20,
+      "train": 30,
+      "dual": 50,
+      "rest": -30,
+      "date": -20,
+      "emotion_talk": -56,
+      "night_chat_all": -10,
+      "night_chat_lucky": -15,
+      "match_win": -10,
+      "blowout": 100,
+      "ban_days": 2
+    },
+    "grade_tiers": {
+      "E-": 60,
+      "E": 90,
+      "E+": 150,
+      "D-": 210,
+      "D": 240,
+      "D+": 270,
+      "C-": 390,
+      "C": 450
+    },
+    "sense_slot_thresholds": [
+      [12, 480],
+      [13, 560],
+      [14, 680]
+    ]
+  },
+  "streams": [
+    {"title": "弹唱歌会", "req": [1, 1, 0, 1], "fans": 6916, "pts": 219, "common": [0, 25, 0], "extra": [0, 38, 0]},
+    {"title": "弹唱歌会", "req": [1, 1, 0, 1], "fans": 5236, "pts": 178, "common": [0, 22, 0], "extra": [0, 33, 0]},
+    {"title": "外卖判官", "req": [1, 0, 1, 1], "fans": 6076, "pts": 198, "common": [0, 0, 23], "extra": [0, 0, 34]},
+    {"title": "外卖判官", "req": [1, 0, 1, 1], "fans": 5236, "pts": 178, "common": [0, 0, 20], "extra": [0, 0, 29]},
+    {"title": "Boss挑战", "req": [1, 0, 1, 4], "fans": 7854, "pts": 198, "common": [0, 22, 0], "extra": [10, 42, 22]},
+    {"title": "Boss挑战", "req": [1, 0, 3, 2], "fans": 7854, "pts": 198, "common": [0, 0, 20], "extra": [10, 25, 37]},
+    {"title": "练琴回", "req": [1, 0, 0, 0], "fans": 2618, "pts": 79, "common": [12, 0, 10], "extra": [0, 0, 0]},
+    {"title": "练琴回", "req": [1, 0, 0, 0], "fans": 2618, "pts": 79, "common": [0, 11, 10], "extra": [0, 0, 0]},
+    {"title": "主题歌会", "req": [0, 1, 1, 1], "fans": 5236, "pts": 178, "common": [0, 22, 0], "extra": [0, 33, 0]},
+    {"title": "特别演出", "req": [0, 3, 2, 1], "fans": 7854, "pts": 198, "common": [0, 0, 20], "extra": [29, 9, 37]},
+    {"title": "演奏回", "req": [0, 1, 0, 0], "fans": 3080, "pts": 66, "common": [0, 0, 25], "extra": [0, 0, 0], "drop_card": "逻辑防卫"},
+    {"title": "烤棉花糖", "req": [0, 0, 0, 3], "fans": 3780, "pts": 99, "common": [17, 0, 0], "extra": [0, 0, 28], "drop_card": ""},
+    {"title": "清唱专场", "req": [2, 0, 0, 0], "fans": 3850, "pts": 88, "common": [0, 18, 0], "extra": [0, 12, 0], "drop_card": "会心一击"},
+    {"title": "DD歌会", "req": [0, 1, 1, 1], "fans": 6160, "pts": 149, "common": [0, 20, 0], "extra": [0, 29, 0], "drop_card": "锋利逻辑"}
+  ],
+  "characters": {
+    "星瞳": {
+      "talents": {
+        "歌": 1,
+        "舞": 2,
+        "游": 0,
+        "杂": 1
+      },
+      "mechas": [],
+      "captain_buff": {
+        "name": "大厂人脉Lv.1",
+        "trigger": "日程·比赛日商店",
+        "effect": "比赛日商店中额外出现1张免费的高品质心得卡，但队伍直播时粉丝收益降低10%",
+        "arbitrage": "比赛日进商店先白嫖0元免费高品质卡；契合主力/凑50星必留，仅废属性且缺PT买核心卡时去回收卖掉",
+        "modifiers": {
+          "free_high_cards": 1,
+          "stream_fans_pct": -0.10
+        }
+      },
+      "captain_buff_levels": {
+        "1": {
+          "effect": "比赛日商店中额外出现1张免费的高品质心得卡，但队伍直播时粉丝收益降低10%",
+          "modifiers": {
+            "free_high_cards": 1,
+            "stream_fans_pct": -0.10
+          }
+        },
+        "3": {
+          "effect": "比赛日商店中额外出现2张免费的高品质心得卡",
+          "modifiers": {
+            "free_high_cards": 2,
+            "stream_fans_pct": 0.0
+          }
+        }
+      }
+    },
+    "雫るる": {
+      "talents": {},
+      "mechas": []
+    },
+    "七海Nana7mi": {
+      "talents": {
+        "歌": 1,
+        "舞": 0,
+        "游": 2,
+        "杂": 1
+      },
+      "mechas": [
+        "鲨鱼武士",
+        "心之渊",
+        "鲨之海"
+      ],
+      "styles": {
+        "心之渊": "格挡",
+        "鲨之海": "破招"
+      },
+      "will_thresholds": [0, 30, 60, 90, 150, 210, 240, 270, 390, 450, 540, 630, 720, 900, 1100, 1300, 1550, 1800, 2400, 3000],
+      "style_notes": "心之渊(盾/格挡向) vs 鲨之海(剑/破招向); 意志特性树20档阈值"
+    },
+    "永雏塔菲": {
+      "talents": {
+        "歌": 1,
+        "舞": 0,
+        "游": 0,
+        "杂": 1
+      },
+      "mechas": []
+    },
+    "雪糕cheese": {
+      "talents": {
+        "歌": 0,
+        "舞": 0,
+        "游": 1,
+        "杂": 1
+      },
+      "mechas": [
+        "奇思妙手"
+      ],
+      "captain_buff": {
+        "name": "天赋型选手Lv.1",
+        "trigger": "日程·每日获取情报时",
+        "effect": "每天获取情报时，全队获得随机属性，且有概率获得额外1条情报。但全队意志成长降低10%。",
+        "arbitrage": "",
+        "modifiers": {
+          "will_growth_pct": -0.10,
+          "extra_intel_prob": true
+        }
+      },
+      "captain_buff_levels": {
+        "1": {
+          "effect": "每天获取情报时，全队获得随机属性，且有概率获得额外1条情报。但全队意志成长降低10%。",
+          "modifiers": {
+            "will_growth_pct": -0.10,
+            "extra_intel_prob": true
+          }
+        }
+      }
+    },
+    "宣小纸不怕火": {
+      "talents": {
+        "歌": 1,
+        "舞": 1,
+        "游": 0,
+        "杂": 2
+      },
+      "mechas": []
+    },
+    "早稻叽": {
+      "talents": {
+        "歌": 2,
+        "舞": 0,
+        "游": 0,
+        "杂": 0
+      },
+      "mechas": []
+    },
+    "东爱璃Lovely": {
+      "talents": {
+        "歌": 0,
+        "舞": 1,
+        "游": 0,
+        "杂": 1
+      },
+      "mechas": []
+    },
+    "白神遥Haruka": {
+      "talents": {},
+      "mechas": []
+    },
+    "恬豆发芽了": {
+      "talents": {},
+      "mechas": [],
+      "style_notes": "闪避联动核心"
+    },
+    "扇宝": {
+      "talents": {},
+      "mechas": []
+    },
+    "折原露露": {
+      "talents": {},
+      "mechas": []
+    },
+    "伊万酱哒油": {
+      "talents": {},
+      "mechas": []
+    },
+    "嘉然": {
+      "talents": {},
+      "mechas": []
+    },
+    "贝拉": {
+      "talents": {},
+      "mechas": []
+    },
+    "乃琳": {
+      "talents": {},
+      "mechas": []
+    },
+    "沐霂": {
+      "talents": {},
+      "mechas": []
+    },
+    "又一": {
+      "talents": {},
+      "mechas": []
+    },
+    "梨安": {
+      "talents": {},
+      "mechas": []
+    },
+    "阿梓": {
+      "talents": {},
+      "mechas": []
+    },
+    "花花": {
+      "talents": {},
+      "mechas": []
+    },
+    "艾尔莎": {
+      "talents": {},
+      "mechas": []
+    }
+  },
+  "protocols": {
+    "天师Master": {
+      "rarity": "SSR",
+      "level": 13,
+      "stars": 1,
+      "cost": 5,
+      "rule_tag": "直播人数+1",
+      "main_skill": "同时参与直播人数上限+1",
+      "sub_skills": [],
+      "modifiers": {
+        "stream_cap_bonus": 1
+      },
+      "levels": {
+        "13": {
+          "main_skill": "同时参与直播人数上限+1",
+          "modifiers": {"stream_cap_bonus": 1}
+        },
+        "30": {
+          "main_skill": "同时参与直播人数上限+2",
+          "modifiers": {"stream_cap_bonus": 2}
+        }
+      }
+    },
+    "好好吃饭": {
+      "rarity": "SSR",
+      "level": 10,
+      "stars": 1,
+      "cost": 5,
+      "rule_tag": "概率降压10",
+      "main_skill": "每天有概率降低指定队员10压力",
+      "sub_skills": [
+        "队员策略训练收益+13%",
+        "队员直播收益+7%",
+        "开局时，队伍获得76初始积分"
+      ],
+      "modifiers": {
+        "daily_stress_heal": 10,
+        "train_pct": {"策略训练": 0.13},
+        "stream_fans_pct": 0.07,
+        "stream_pt_pct": 0.07,
+        "init_pt": 76
+      },
+      "levels": {
+        "10": {
+          "main_skill": "每天有概率降低指定队员10压力",
+          "sub_skills": [
+            "队员策略训练收益+13%",
+            "队员直播收益+7%",
+            "开局时，队伍获得76初始积分"
+          ],
+          "modifiers": {
+            "daily_stress_heal": 10,
+            "train_pct": {"策略训练": 0.13},
+            "stream_fans_pct": 0.07,
+            "stream_pt_pct": 0.07,
+            "init_pt": 76
+          }
+        }
+      }
+    },
+    "“约会”邀请": {
+      "rarity": "SSR",
+      "level": 12,
+      "stars": 2,
+      "cost": 5,
+      "rule_tag": "额外日程约会",
+      "main_skill": "有概率可安排队员额外日程“约会”",
+      "sub_skills": [],
+      "modifiers": {
+        "has_date": true
+      },
+      "levels": {
+        "12": {
+          "main_skill": "有概率可安排队员额外日程“约会”",
+          "modifiers": {"has_date": true}
+        }
+      }
+    },
+    "宏观调整": {
+      "rarity": "SSR",
+      "level": 13,
+      "stars": 1,
+      "cost": 8,
+      "rule_tag": "全员降压10",
+      "main_skill": "晚上可组织夜聊大会，全员恢复10压力",
+      "sub_skills": [],
+      "modifiers": {
+        "has_night_chat": true
+      },
+      "levels": {
+        "13": {
+          "main_skill": "晚上可组织夜聊大会，全员恢复10压力",
+          "modifiers": {"has_night_chat": true}
+        }
+      }
+    },
+    "雇佣兵": {
+      "rarity": "SSR",
+      "level": 11,
+      "stars": 1,
+      "cost": 5,
+      "rule_tag": "雇佣兵助战",
+      "main_skill": "同行时可选与雇佣兵接头，下个比赛日额外增加1名助战角色",
+      "sub_skills": [],
+      "modifiers": {
+        "has_mercenary": true
+      },
+      "levels": {
+        "11": {
+          "main_skill": "同行时可选与雇佣兵接头，下个比赛日额外增加1名助战角色",
+          "modifiers": {"has_mercenary": true}
+        }
+      }
+    },
+    "轮值队长模式": {
+      "rarity": "SSR",
+      "level": 1,
+      "stars": 1,
+      "cost": 5,
+      "rule_tag": "可换队长",
+      "main_skill": "局内轮换队长机制（制作中/敬请期待）",
+      "sub_skills": [],
+      "modifiers": {
+        "can_swap_captain": true
+      },
+      "levels": {
+        "1": {
+          "main_skill": "局内轮换队长机制（制作中/敬请期待）",
+          "modifiers": {"can_swap_captain": true}
+        }
+      }
+    }
+  },
+  "trophies": {
+    "match_records": {},
+    "glory_proofs": {},
+    "relay_rules": {
+      "same_name_star_up": 1
+    }
+  },
+  "match_day_rules": {
+    "default_card_upgrades": 2
+  },
+  "cards": {
+    "闪闪发光": {
+      "attr": "辐射",
+      "quality": "SSR",
+      "traits": [
+        "辐射"
+      ],
+      "condition": "仅对已解锁格上的心得卡生效；机体格/空格/未解锁格不吃加成",
+      "stars": {
+        "1星": "自身及周围8格心得卡+4星"
+      }
+    },
+    "年功序列": {
+      "attr": "破招",
+      "quality": "等级2",
+      "condition": "相邻角色获得",
+      "stars": {
+        "1星": "破招值+39（每★+1）、攻击+4.3%、抗压+4.3%、连携加成+2.7%、特性年功序列",
+        "2星": "摆放到芯盒中：★+2、相邻有角色：全盘破招卡★+1、全队感知达到600：全盘心得卡★+1、全队感知达到1500：全盘心得卡★+1",
+        "3星": "战斗开始后我方因受伤实际损失的抗压累计每满200点，我方破招值提升1%，最多提升7.8%",
+        "4星": "破招策略对抗胜利后我方因受伤实际损失的抗压累计"
+      }
+    },
+    "无法选中": {
+      "attr": "闪避",
+      "quality": "蓝"
+    },
+    "意志轰炸": {
+      "attr": "破招",
+      "quality": "绿"
+    },
+    "痛击弱点": {
+      "attr": "破招",
+      "quality": "蓝"
+    },
+    "锋利逻辑": {
+      "attr": "破招",
+      "quality": "绿"
+    },
+    "狮子防守": {
+      "attr": "格挡",
+      "quality": "蓝"
+    },
+    "精准格挡": {
+      "attr": "格挡",
+      "quality": "蓝"
+    },
+    "逻辑走位": {
+      "attr": "闪避",
+      "quality": "绿"
+    },
+    "逻辑防卫": {
+      "attr": "格挡",
+      "quality": "绿"
+    },
+    "会心一击": {
+      "attr": "会心",
+      "quality": "蓝"
+    },
+    "意志武器": {
+      "attr": "会心",
+      "quality": "绿"
+    },
+    "限流": {
+      "attr": "破招",
+      "quality": "紫",
+      "traits": [
+        "限流"
+      ],
+      "condition": "战斗开始时",
+      "effect": "大幅降低对手的所有回复效果"
+    },
+    "钢铁意志": {
+      "attr": "格挡",
+      "quality": "绿"
+    },
+    "洞察破绽": {
+      "attr": "破招",
+      "quality": "绿"
+    },
+    "摸头闪避": {
+      "attr": "闪避",
+      "quality": "蓝"
+    },
+    "暴言": {},
+    "高能时刻": {},
+    "联动": {},
+    "意志避险": {}
+  },
+  "core_boxes": {
+    "村好剑": {
+      "max_slots": 3,
+      "preferred_attrs": [
+        "破招"
+      ],
+      "pve_rows": [
+        "#  #  #* #  #  #",
+        "#  #  #  #* #  #",
+        "0* 0  0  0  #* #",
+        "#  #* 0  0  #  #*",
+        "#  #  #* #  #  #",
+        "#  #  #  #* #  #"
+      ],
+      "traits": [
+        {
+          "name": "初心共鸣",
+          "effect": "特殊格心得卡+1星（相邻角色最高意志每提升200点）",
+          "req": "动态成长"
+        },
+        {
+          "name": "游刃有余",
+          "effect": "对抗克制时对抗后提升对应属性值",
+          "req": "芯盒总星数达到50星"
+        },
+        {
+          "name": "百炼成钢",
+          "effect": "2号位角色登场后提升全队驻场增伤",
+          "req": "芯盒中至少有2名角色"
+        }
+      ]
+    },
+    "三角进攻": {
+      "max_slots": 3,
+      "preferred_attrs": [
+        "会心",
+        "闪避"
+      ],
+      "pve_rows": [
+        "#  #* #  #  #* #",
+        "#  #  #* #* #  #",
+        "#  #* 0  0  #* #",
+        "#  #* 0  0  #* #",
+        "#* #  #  #  #  #*",
+        "#  #* #  #  #* #"
+      ],
+      "pvp_rows": [
+        "#  #* #  #  #* #",
+        "#  0  0* #* #  #",
+        "#  0* 0  0  #* #",
+        "#  #* 0  0  0* #",
+        "#* #  #  0  0  #*",
+        "#  #* #  #  #* #"
+      ],
+      "traits": [
+        {
+          "name": "三段论",
+          "effect": "会心卡、闪避卡★+1（芯盒逻辑每提升240点）",
+          "req": "动态成长"
+        },
+        {
+          "name": "三角进攻",
+          "effect": "邻接至少2名角色的心得卡★+10",
+          "req": "芯盒中至少有3名角色"
+        },
+        {
+          "name": "三位一体",
+          "effect": "提升援助增伤",
+          "req": "芯盒中至少有3名角色"
+        }
+      ]
+    },
+    "区域骑士": {
+      "max_slots": 3,
+      "preferred_attrs": [],
+      "pve_rows": [
+        "#  #  #  #  #* #",
+        "#  #* #  #* #  #",
+        "#* #  #  #  #  #*",
+        "#  #* #* 0  0* #",
+        "#* #  #  0  0  #*",
+        "#  #  #* #* #  #"
+      ],
+      "pvp_rows": [
+        "#  #  #  #  #* #",
+        "#  #* #  #* #  #",
+        "#* #  0  0  #  #*",
+        "#  #* 0* 0  0* #",
+        "#* #  #  0  0  0*",
+        "#  #  #* #* 0  0"
+      ],
+      "traits": []
+    },
+    "聚光灯": {
+      "max_slots": 3,
+      "preferred_attrs": [],
+      "pve_rows": [
+        "#  #  #* #  #  #",
+        "#  #  #* #* #  #",
+        "#  #* 0  0  #* #*",
+        "#* #* 0  0  #* #",
+        "#  #  #* #* #  #",
+        "#  #  #  #* #  #"
+      ],
+      "traits": []
+    },
+    "合锋破阵": {
+      "max_slots": 3,
+      "preferred_attrs": [],
+      "pve_rows": [
+        "#  #  #* #* #  #",
+        "#  #  #  #* #  #",
+        "#* #* 0  0  #* #",
+        "#  #* 0  0  #* #*",
+        "#  #  #* #  #  #",
+        "#  #  #* #* #  #"
+      ],
+      "pvp_rows": [
+        "#  #  #* #* #  #",
+        "#  0  0  #* #  #",
+        "#* 0* 0  0  #* #",
+        "#  #* 0  0  0* #*",
+        "#  #  #* 0  0  #",
+        "#  #  #* #* #  #"
+      ],
+      "traits": []
+    }
+  }
+}

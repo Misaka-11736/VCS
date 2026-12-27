@@ -1,0 +1,997 @@
+# -*- coding: utf-8 -*-
+"""VCS v1.0.1 local game knowledge base & current-run persistence (pure stdlib)."""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import re
+import sys
+import tempfile
+from typing import Any
+
+
+def resource_path(rel: str) -> str:
+    """Resolve bundled read-only resource path (PyInstaller _MEIPASS compatible)."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, rel)
+
+
+def app_dir() -> str:
+    """Return writable directory alongside the executable (or script in dev)."""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+APP_VERSION = "1.0.1"
+
+
+def bump_version_base10(ver: str) -> str:
+    """Increment the last segment by 1, rolling over after 9 (1.0.9 -> 1.1.0, 1.9.9 -> 2.0.0)."""
+    parts = [int(p) for p in re.findall(r"\d+", str(ver or "1.0.0"))[:3]]
+    while len(parts) < 3:
+        parts.append(0)
+    a, b, c = parts
+    c += 1
+    if c > 9:
+        c = 0
+        b += 1
+    if b > 9:
+        b = 0
+        a += 1
+    return f"{a}.{b}.{c}"
+
+
+GAMEDATA_PATH = os.path.join(app_dir(), "gamedata.json")
+CURRENT_RUN_PATH = os.path.join(app_dir(), "current_run.json")
+
+RUN_STATE_KEYS = ("leader_skills", "roster_talent", "core_gap", "intel_note")
+ONBOARDING_KEYS = ("team", "record", "relay", "protocol")
+RUN_STATE_META = [
+    ("leader_skills", "队长/协议"),
+    ("roster_talent", "阵容/才艺"),
+    ("core_gap", "芯盒/星数"),
+    ("intel_note", "赛程/敌情"),
+]
+
+TALENT_KEYS = ("歌", "舞", "游", "杂")
+_STAT_KEYS = ("will", "logic", "sense", "stress")
+_INVALID_MEMBER_SUBSTRINGS = (
+    "等级", ".png", ".exe", "..", "．．", "_cg", "限流", "高能时刻",
+    "训练", "直播", "休息", "心得", "商店", "参赛", "中继", "协议",
+    "挑战", "刷新", "回收", "确认", "选择", "队伍", "看板", "情报",
+    "teamboar", "team", "board", "coach", "virtual", "circle", "pack", "relay",
+    "演奏回", "歌会", "专场", "判官", "棉花糖", "练琴", "演出",
+    "粉丝", "积分", "意志", "逻辑", "感知", "上次安排", "总览", "技能", "芯盒", "心盒",
+)
+_INVALID_CARD_NAMES = {
+    "none", "null", "pack unit", "association", "virtual circle",
+    "team board", "coach", "中继空间", "参赛队伍", "参赛记录", "协议",
+}
+_DICT_SECTIONS = (
+    ("characters", "角色"),
+    ("protocols", "协议"),
+    ("cards", "心得卡"),
+    ("core_boxes", "芯盒"),
+)
+
+_DEFAULT_CHAR_ALIASES = {
+    "永维塔菲": "永雏塔菲",
+    "雫": "雫るる",
+    "Lulu": "雫るる",
+    "lulu": "雫るる",
+    "露露": "折原露露",
+    "恬豆": "恬豆发芽了",
+    "东爱璃": "东爱璃Lovely",
+    "白神遥": "白神遥Haruka",
+    "七海": "七海Nana7mi",
+    "雪糕": "雪糕cheese",
+    "宣小纸": "宣小纸不怕火",
+    "早稻": "早稻叽",
+    "伊万": "伊万酱哒油",
+}
+
+DEFAULT_GAMEDATA: dict[str, Any] = {
+    "version": APP_VERSION,
+    "equipped_protocol_skills": ["天师Master", "好好吃饭", "“约会”邀请"],
+    "char_aliases": dict(_DEFAULT_CHAR_ALIASES),
+    "cultivation_rules": {},
+    "streams": [],
+    "characters": {},
+    "protocols": {},
+    "cards": {},
+    "core_boxes": {},
+    "trophies": {"match_records": {}, "glory_proofs": {}, "relay_rules": {"same_name_star_up": 1}},
+    "match_day_rules": {"default_card_upgrades": 2},
+}
+
+
+def _atomic_write_json(path: str, data: Any) -> None:
+    target_dir = os.path.dirname(os.path.abspath(path))
+    os.makedirs(target_dir, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=target_dir)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def _clean_str(val: Any) -> str:
+    if not isinstance(val, str):
+        return ""
+    s = val.strip()
+    return "" if (not s or s.lower() in ("null", "none")) else s
+
+
+def _is_empty(val: Any) -> bool:
+    if val is None:
+        return True
+    if isinstance(val, str):
+        return not val.strip()
+    if isinstance(val, (list, dict, tuple, set)):
+        return len(val) == 0
+    return False
+
+
+def _dedupe_strs(items: Any) -> list[str]:
+    if not isinstance(items, list):
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for it in items:
+        s = _clean_str(it)
+        if s and s not in seen:
+            seen.add(s)
+            out.append(s)
+    return out
+
+
+def resolve_char_alias(name: str, db: dict[str, Any] | None = None) -> str:
+    """Resolve known OCR/short-name aliases to canonical character name."""
+    s = _clean_str(name)
+    if not s:
+        return ""
+    aliases = dict(_DEFAULT_CHAR_ALIASES)
+    if isinstance(db, dict) and isinstance(db.get("char_aliases"), dict):
+        for k, v in db["char_aliases"].items():
+            ks, vs = _clean_str(k), _clean_str(v)
+            if ks and vs:
+                aliases[ks] = vs
+    if s in aliases:
+        return aliases[s]
+    if s.startswith("雫") and len(s) <= 4:
+        return "雫るる"
+    return s
+
+
+def _is_valid_member_name(s: str) -> bool:
+    name = _clean_str(s)
+    if not (2 <= len(name) <= 14):
+        return False
+    if "+" in name or "＋" in name or "/" in name:
+        return False
+    low = name.lower()
+    if any(bad in low for bad in _INVALID_MEMBER_SUBSTRINGS):
+        return False
+    # Reject pure-ASCII OCR watermarks (known aliases like Lulu are already resolved before calling)
+    if re.fullmatch(r"[A-Za-z0-9_.\-\s]+", name):
+        return False
+    return sum(1 for ch in name if ch.isdigit()) < 3
+
+
+def extract_modifiers_from_text(text: str) -> dict[str, Any]:
+    """Parse structured numeric & action modifiers from Chinese protocol/captain text."""
+    s = _clean_str(text)
+    if not s:
+        return {}
+    mods: dict[str, Any] = {}
+    train_pct: dict[str, float] = {}
+    for m in re.finditer(r"(体能|策略|表演)训练收益\s*([+＋\-－])\s*(\d+(?:\.\d+)?)\s*%", s):
+        sign = -1.0 if m.group(2) in ("-", "－") else 1.0
+        train_pct[f"{m.group(1)}训练"] = round(sign * float(m.group(3)) / 100.0, 4)
+    if train_pct:
+        mods["train_pct"] = train_pct
+
+    m_sp = re.search(r"直播(?:粉丝)?收益\s*([+＋\-－])\s*(\d+(?:\.\d+)?)\s*%", s)
+    if m_sp:
+        sign = -1.0 if m_sp.group(1) in ("-", "－") else 1.0
+        val = round(sign * float(m_sp.group(2)) / 100.0, 4)
+        mods["stream_fans_pct"] = val
+        if "粉丝" not in m_sp.group(0):
+            mods["stream_pt_pct"] = val
+
+    m_fdown = re.search(r"粉丝收益(?:降低|减少)\s*(\d+(?:\.\d+)?)\s*%", s)
+    if m_fdown:
+        mods["stream_fans_pct"] = round(-float(m_fdown.group(1)) / 100.0, 4)
+
+    for attr_zh, key in (("意志", "will_growth_pct"), ("逻辑", "logic_growth_pct"), ("感知", "sense_growth_pct")):
+        m_dn = re.search(rf"{attr_zh}成长(?:降低|减少)\s*(\d+(?:\.\d+)?)\s*%", s)
+        if m_dn:
+            mods[key] = round(-float(m_dn.group(1)) / 100.0, 4)
+        m_up = re.search(rf"{attr_zh}成长(?:提升|增加|[+＋])\s*(\d+(?:\.\d+)?)\s*%", s)
+        if m_up:
+            mods[key] = round(float(m_up.group(1)) / 100.0, 4)
+
+    m_ipt = re.search(r"初始积分[^\d]{0,6}(\d+)", s) or re.search(r"(\d+)\s*(?:点)?\s*初始积分", s)
+    if m_ipt:
+        mods["init_pt"] = int(m_ipt.group(1))
+    m_cap = re.search(r"同时参与直播人数上限\s*[+＋]\s*(\d+)", s)
+    if m_cap:
+        mods["stream_cap_bonus"] = int(m_cap.group(1))
+    m_fc = re.search(r"额外出现\s*(\d+)\s*张免费", s)
+    if m_fc:
+        mods["free_high_cards"] = int(m_fc.group(1))
+    m_heal = re.search(r"(?:恢复|降低)[^\d]{0,8}(\d+)\s*压力", s)
+    if m_heal:
+        mods["daily_stress_heal"] = int(m_heal.group(1))
+    if "雇佣兵" in s or "助战" in s:
+        mods["has_mercenary"] = True
+    if "约会" in s:
+        mods["has_date"] = True
+    if "夜聊" in s or "宏观调整" in s:
+        mods["has_night_chat"] = True
+    if "额外1条情报" in s or "额外一条情报" in s:
+        mods["extra_intel_prob"] = True
+    if "轮换队长" in s or "轮值队长" in s:
+        mods["can_swap_captain"] = True
+    return mods
+
+
+def _merge_modifiers(acc: dict[str, Any], incoming: dict[str, Any]) -> None:
+    if not isinstance(incoming, dict):
+        return
+    tp_in = incoming.get("train_pct")
+    if isinstance(tp_in, dict):
+        tp = acc.setdefault("train_pct", {})
+        for tk, tv in tp_in.items():
+            if isinstance(tv, (int, float)) and not isinstance(tv, bool):
+                tp[tk] = round(float(tp.get(tk, 0.0)) + float(tv), 4)
+    for fk in ("stream_fans_pct", "stream_pt_pct", "will_growth_pct", "logic_growth_pct", "sense_growth_pct"):
+        v = incoming.get(fk)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            acc[fk] = round(float(acc.get(fk, 0.0)) + float(v), 4)
+    for ik in ("stream_cap_bonus", "daily_stress_heal", "init_pt", "free_high_cards"):
+        v = incoming.get(ik)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            acc[ik] = int(acc.get(ik, 0)) + int(v)
+    for bk in ("has_mercenary", "has_date", "has_night_chat", "extra_intel_prob", "can_swap_captain"):
+        if incoming.get(bk):
+            acc[bk] = True
+
+
+def compute_active_modifiers(current_run: dict[str, Any], gamedata: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Aggregate exact modifiers from active protocols (level-matched) and active captain buff."""
+    acc: dict[str, Any] = {
+        "train_pct": {"体能训练": 0.0, "策略训练": 0.0, "表演训练": 0.0},
+        "stream_fans_pct": 0.0,
+        "stream_pt_pct": 0.0,
+        "will_growth_pct": 0.0,
+        "logic_growth_pct": 0.0,
+        "sense_growth_pct": 0.0,
+        "stream_cap_bonus": 0,
+        "daily_stress_heal": 0,
+        "init_pt": 0,
+        "free_high_cards": 0,
+        "has_mercenary": False,
+        "has_date": False,
+        "has_night_chat": False,
+        "extra_intel_prob": False,
+        "can_swap_captain": False,
+    }
+    db = gamedata if isinstance(gamedata, dict) else {}
+    run = current_run if isinstance(current_run, dict) else {}
+    protos_db = db.get("protocols") if isinstance(db.get("protocols"), dict) else {}
+    chars_db = db.get("characters") if isinstance(db.get("characters"), dict) else {}
+
+    pdet = run.get("protocol_details") if isinstance(run.get("protocol_details"), dict) else {}
+    rprotos = run.get("run_protocols") if isinstance(run.get("run_protocols"), list) else []
+    active_pnames = _dedupe_strs(rprotos) if rprotos else _dedupe_strs(db.get("equipped_protocol_skills") or [])
+
+    for pn in active_pnames:
+        det = pdet.get(pn) if isinstance(pdet.get(pn), dict) else {}
+        db_entry = protos_db.get(pn) if isinstance(protos_db.get(pn), dict) else {}
+        lv = det.get("level") if isinstance(det.get("level"), int) and det.get("level") > 0 else 0
+        lv_entry = (db_entry.get("levels") or {}).get(str(lv)) if (lv and isinstance(db_entry.get("levels"), dict)) else None
+        if isinstance(lv_entry, dict) and isinstance(lv_entry.get("modifiers"), dict):
+            _merge_modifiers(acc, lv_entry["modifiers"])
+        elif isinstance(db_entry.get("modifiers"), dict):
+            _merge_modifiers(acc, db_entry["modifiers"])
+        elif det.get("effect"):
+            _merge_modifiers(acc, extract_modifiers_from_text(str(det["effect"])))
+        else:
+            txt = " ".join([_clean_str(db_entry.get("main_skill"))] + [str(x) for x in (db_entry.get("sub_skills") or [])])
+            _merge_modifiers(acc, extract_modifiers_from_text(txt))
+
+    cap = resolve_char_alias(_clean_str(run.get("captain")), db)
+    cb_run = run.get("captain_buff") if isinstance(run.get("captain_buff"), dict) else {}
+    cb_name = _clean_str(cb_run.get("name"))
+    cb_eff = _clean_str(cb_run.get("effect"))
+    m_lv = re.search(r"Lv\.?\s*(\d+)", cb_name, re.I)
+    cap_lv = m_lv.group(1) if m_lv else ""
+
+    ch_entry = chars_db.get(cap) if (cap and isinstance(chars_db.get(cap), dict)) else {}
+    cb_levels = ch_entry.get("captain_buff_levels") if isinstance(ch_entry.get("captain_buff_levels"), dict) else {}
+    cb_db = ch_entry.get("captain_buff") if isinstance(ch_entry.get("captain_buff"), dict) else {}
+    if cap_lv and isinstance(cb_levels.get(cap_lv), dict) and isinstance(cb_levels[cap_lv].get("modifiers"), dict):
+        _merge_modifiers(acc, cb_levels[cap_lv]["modifiers"])
+    elif cb_eff:
+        parsed_cb = extract_modifiers_from_text(cb_eff)
+        if parsed_cb:
+            _merge_modifiers(acc, parsed_cb)
+        elif isinstance(cb_db.get("modifiers"), dict):
+            _merge_modifiers(acc, cb_db["modifiers"])
+    elif isinstance(cb_db.get("modifiers"), dict):
+        _merge_modifiers(acc, cb_db["modifiers"])
+    return acc
+
+
+def _clean_train_rates(raw: Any) -> dict[str, list[int]]:
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, list[int]] = {}
+    for k in ("体能训练", "策略训练", "表演训练"):
+        vec = raw.get(k)
+        if isinstance(vec, (list, tuple)) and len(vec) >= 3:
+            vals = [int(round(x)) for x in vec[:3] if isinstance(x, (int, float)) and not isinstance(x, bool) and 1 <= x <= 500]
+            if len(vals) == 3:
+                out[k] = vals
+    return out
+
+
+def _clean_members(items: Any, db: dict[str, Any] | None = None) -> list[str]:
+    if not isinstance(items, list):
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for it in items:
+        s = resolve_char_alias(_clean_str(it), db)
+        if not s:
+            continue
+        if (re.fullmatch(r"队员\d", s) or _is_valid_member_name(s)) and s not in seen:
+            seen.add(s)
+            out.append(s)
+    return out
+
+
+def _clean_talent_dict(raw: Any) -> dict[str, int]:
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, int] = {}
+    for k in TALENT_KEYS:
+        v = raw.get(k)
+        if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 30:
+            out[k] = v
+    return out
+
+
+def _clean_member_talents(raw: Any, db: dict[str, Any] | None = None) -> dict[str, dict[str, int]]:
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, dict[str, int]] = {}
+    for raw_name, raw_t in raw.items():
+        name = resolve_char_alias(_clean_str(raw_name), db)
+        if not name or not (re.fullmatch(r"队员\d", name) or _is_valid_member_name(name)):
+            continue
+        cleaned = _clean_talent_dict(raw_t)
+        if cleaned:
+            out[name] = cleaned
+    return out
+
+
+def _clean_member_stats(raw: Any, db: dict[str, Any] | None = None) -> dict[str, dict[str, int]]:
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, dict[str, int]] = {}
+    for raw_name, raw_s in raw.items():
+        name = resolve_char_alias(_clean_str(raw_name), db)
+        if not name or not (re.fullmatch(r"队员\d", name) or _is_valid_member_name(name)):
+            continue
+        if not isinstance(raw_s, dict):
+            continue
+        cleaned: dict[str, int] = {}
+        for k in _STAT_KEYS:
+            v = raw_s.get(k)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                cleaned[k] = int(round(v))
+        if cleaned:
+            out[name] = cleaned
+    return out
+
+
+def _clean_relay_cards(raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[str, int]] = set()
+    for it in raw:
+        if isinstance(it, dict):
+            name = _clean_str(it.get("name"))
+            lvl = it.get("level")
+            level = int(lvl) if isinstance(lvl, (int, float)) and not isinstance(lvl, bool) else 0
+        elif isinstance(it, str):
+            name, level = _clean_str(it), 0
+        else:
+            continue
+        if not name or name.lower() in _INVALID_CARD_NAMES:
+            continue
+        if re.fullmatch(r"等级\s*\d+", name) or re.fullmatch(r"[\d\W_]+", name):
+            continue
+        key = (name, level)
+        if key not in seen:
+            seen.add(key)
+            entry: dict[str, Any] = {"name": name}
+            if level > 0:
+                entry["level"] = level
+            out.append(entry)
+    return out
+
+
+def _parse_protocol_effects(
+    protocol_details: dict[str, dict[str, Any]],
+    base_effects: dict[str, Any] | None = None,
+    protocol_names: list[str] | None = None,
+) -> dict[str, Any]:
+    eff = {
+        "stream_cap_bonus": 0,
+        "daily_stress_heal": 0,
+        "has_mercenary": False,
+        "has_date": False,
+        "has_night_chat": False,
+    }
+    if isinstance(base_effects, dict):
+        if isinstance(base_effects.get("stream_cap_bonus"), int):
+            eff["stream_cap_bonus"] = max(0, base_effects["stream_cap_bonus"])
+        if isinstance(base_effects.get("daily_stress_heal"), int):
+            eff["daily_stress_heal"] = max(0, base_effects["daily_stress_heal"])
+        eff["has_mercenary"] = bool(base_effects.get("has_mercenary"))
+        eff["has_date"] = bool(base_effects.get("has_date"))
+        eff["has_night_chat"] = bool(base_effects.get("has_night_chat"))
+
+    entries: list[tuple[str, str]] = [
+        (pname, _clean_str(info.get("effect")) if isinstance(info, dict) else "")
+        for pname, info in protocol_details.items()
+    ]
+    if isinstance(protocol_names, list):
+        for pname in protocol_names:
+            ps = _clean_str(pname)
+            if ps and ps not in protocol_details:
+                entries.append((ps, ""))
+
+    for pname, effect_txt in entries:
+        text = f"{pname} {effect_txt}"
+        m_cap = re.search(r"同时参与直播人数上限\s*\+\s*(\d+)", text)
+        if m_cap:
+            eff["stream_cap_bonus"] = max(eff["stream_cap_bonus"], int(m_cap.group(1)))
+        elif "天师Master" in pname and eff["stream_cap_bonus"] == 0:
+            eff["stream_cap_bonus"] = 1
+        m_heal = re.search(r"(?:恢复|降低)[^\d]{0,8}(\d+)\s*压力", text)
+        if m_heal:
+            eff["daily_stress_heal"] = max(eff["daily_stress_heal"], int(m_heal.group(1)))
+        elif "好好吃饭" in pname:
+            eff["daily_stress_heal"] = max(eff["daily_stress_heal"], 10)
+        if "雇佣兵" in text or "助战" in text:
+            eff["has_mercenary"] = True
+        if "约会" in text:
+            eff["has_date"] = True
+        if "宏观调整" in pname or "夜聊" in text:
+            eff["has_night_chat"] = True
+    return eff
+
+
+def _clean_objectives(raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for it in raw:
+        if not isinstance(it, dict):
+            continue
+        txt = _clean_str(it.get("text"))
+        if not txt or txt in seen:
+            continue
+        seen.add(txt)
+        out.append({"text": txt, "done": bool(it.get("done"))})
+    return out
+
+
+def _empty_run() -> dict[str, Any]:
+    return {
+        "captain": "",
+        "captain_buff": {"name": "", "effect": ""},
+        "members": [],
+        "member_stats": {},
+        "member_train_rates": {},
+        "member_talents": {},
+        "team_talents": {},
+        "lineup_slots": {},
+        "run_protocols": [],
+        "protocol_details": {},
+        "protocol_effects": {
+            "stream_cap_bonus": 0,
+            "daily_stress_heal": 0,
+            "has_mercenary": False,
+            "has_date": False,
+            "has_night_chat": False,
+        },
+        "days_left": 0,
+        "card_upgrades": {"used": 0, "max": 0},
+        "objectives": [],
+        "relay_cards": [],
+        "owned_cards": [],
+        "record_score": 0,
+        "challenge_level": 0,
+        "core_box_name": "",
+        "stars": 0,
+        "onboarding": {k: False for k in ONBOARDING_KEYS},
+        "run_state": {k: "" for k in RUN_STATE_KEYS},
+        "resources": {},
+        "enemy_intel": {},
+    }
+
+
+def _normalize_run(raw: Any, db: dict[str, Any] | None = None) -> dict[str, Any]:
+    run = _empty_run()
+    if not isinstance(raw, dict):
+        return run
+
+    cap = resolve_char_alias(_clean_str(raw.get("captain")), db)
+    run["captain"] = cap if _is_valid_member_name(cap) else ""
+    cb = raw.get("captain_buff")
+    if isinstance(cb, dict):
+        run["captain_buff"] = {"name": _clean_str(cb.get("name")), "effect": _clean_str(cb.get("effect"))}
+    run["members"] = _clean_members(raw.get("members"), db)
+    run["member_stats"] = _clean_member_stats(raw.get("member_stats"), db)
+    mtr = raw.get("member_train_rates")
+    if isinstance(mtr, dict):
+        cleaned_mtr: dict[str, dict[str, list[int]]] = {}
+        for rk, rv in mtr.items():
+            rn = resolve_char_alias(_clean_str(rk), db)
+            ct = _clean_train_rates(rv)
+            if rn and ct and _is_valid_member_name(rn):
+                cleaned_mtr[rn] = ct
+        run["member_train_rates"] = cleaned_mtr
+    run["member_talents"] = _clean_member_talents(raw.get("member_talents"), db)
+    run["team_talents"] = _clean_talent_dict(raw.get("team_talents"))
+    slots = raw.get("lineup_slots")
+    if isinstance(slots, dict):
+        run["lineup_slots"] = {
+            str(k).strip(): resolve_char_alias(_clean_str(v), db)
+            for k, v in slots.items()
+            if str(k).strip() and _clean_str(v)
+        }
+    run["run_protocols"] = _dedupe_strs(raw.get("run_protocols"))
+    pdet = raw.get("protocol_details")
+    if isinstance(pdet, dict):
+        cleaned_pdet: dict[str, dict[str, Any]] = {}
+        for pk, pv in pdet.items():
+            pn = _clean_str(pk)
+            if not pn or not isinstance(pv, dict):
+                continue
+            lvl = pv.get("level")
+            cleaned_pdet[pn] = {
+                "level": int(lvl) if isinstance(lvl, (int, float)) and not isinstance(lvl, bool) else 0,
+                "rarity": _clean_str(pv.get("rarity")),
+                "effect": _clean_str(pv.get("effect")),
+            }
+        run["protocol_details"] = cleaned_pdet
+    run["protocol_effects"] = _parse_protocol_effects(
+        run["protocol_details"], raw.get("protocol_effects"), run["run_protocols"]
+    )
+    dl = raw.get("days_left")
+    run["days_left"] = int(dl) if isinstance(dl, (int, float)) and not isinstance(dl, bool) and dl >= 0 else 0
+    cu = raw.get("card_upgrades")
+    if isinstance(cu, dict):
+        used_v = cu.get("used")
+        max_v = cu.get("max")
+        run["card_upgrades"] = {
+            "used": int(used_v) if isinstance(used_v, (int, float)) and not isinstance(used_v, bool) and used_v >= 0 else 0,
+            "max": int(max_v) if isinstance(max_v, (int, float)) and not isinstance(max_v, bool) and max_v >= 0 else 0,
+        }
+    run["objectives"] = _clean_objectives(raw.get("objectives"))
+    run["relay_cards"] = _clean_relay_cards(raw.get("relay_cards"))
+    if isinstance(raw.get("owned_cards"), list):
+        run["owned_cards"] = [copy.deepcopy(c) for c in raw["owned_cards"] if isinstance(c, dict) and _clean_str(c.get("name"))]
+    for ik in ("record_score", "challenge_level", "stars"):
+        iv = raw.get(ik)
+        run[ik] = int(iv) if isinstance(iv, (int, float)) and not isinstance(iv, bool) and iv >= 0 else 0
+    # Accept legacy core_box key seamlessly
+    run["core_box_name"] = _clean_str(raw.get("core_box_name") or raw.get("core_box"))
+    ob = raw.get("onboarding")
+    if isinstance(ob, dict):
+        for k in ONBOARDING_KEYS:
+            run["onboarding"][k] = bool(ob.get(k) is True)
+    # Accept legacy pills key seamlessly
+    rs = raw.get("run_state") if isinstance(raw.get("run_state"), dict) else raw.get("pills")
+    if isinstance(rs, dict):
+        for k in RUN_STATE_KEYS:
+            run["run_state"][k] = _clean_str(rs.get(k))
+    if isinstance(raw.get("resources"), dict):
+        run["resources"] = copy.deepcopy(raw["resources"])
+    if isinstance(raw.get("enemy_intel"), dict):
+        run["enemy_intel"] = copy.deepcopy(raw["enemy_intel"])
+    return run
+
+
+def _deep_merge_dict(target: dict[str, Any], patch: dict[str, Any]) -> None:
+    for k, v in patch.items():
+        if _is_empty(v):
+            continue
+        if isinstance(v, dict):
+            ex = target.get(k)
+            if isinstance(ex, dict):
+                _deep_merge_dict(ex, v)
+            else:
+                cleaned: dict[str, Any] = {}
+                _deep_merge_dict(cleaned, v)
+                if cleaned:
+                    target[k] = cleaned
+        elif isinstance(v, list):
+            ex = target.get(k)
+            merged = list(ex) if isinstance(ex, list) else []
+            for item in v:
+                if not _is_empty(item) and item not in merged:
+                    merged.append(copy.deepcopy(item))
+            if merged:
+                target[k] = merged
+        else:
+            target[k] = _clean_str(v) if isinstance(v, str) else copy.deepcopy(v)
+
+
+def load_gamedata() -> dict[str, Any]:
+    """Load gamedata.json, seeding from bundled copy if absent."""
+    if not os.path.exists(GAMEDATA_PATH):
+        bundled = resource_path("gamedata.json")
+        if os.path.abspath(bundled) != os.path.abspath(GAMEDATA_PATH) and os.path.exists(bundled):
+            try:
+                with open(bundled, "r", encoding="utf-8") as f:
+                    seeded = json.load(f)
+                if isinstance(seeded, dict):
+                    save_gamedata(seeded)
+            except (OSError, json.JSONDecodeError):
+                save_gamedata(copy.deepcopy(DEFAULT_GAMEDATA))
+        else:
+            save_gamedata(copy.deepcopy(DEFAULT_GAMEDATA))
+    try:
+        with open(GAMEDATA_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            data = copy.deepcopy(DEFAULT_GAMEDATA)
+    except (OSError, json.JSONDecodeError):
+        data = copy.deepcopy(DEFAULT_GAMEDATA)
+    for key, default_val in DEFAULT_GAMEDATA.items():
+        if key not in data or not isinstance(data[key], type(default_val)):
+            data[key] = copy.deepcopy(default_val)
+    return data
+
+
+def save_gamedata(db: dict[str, Any]) -> None:
+    """Atomically write gamedata.json."""
+    _atomic_write_json(GAMEDATA_PATH, db)
+
+
+def upsert_gamedata(patch: dict[str, Any]) -> list[str]:
+    """Deep-merge new factual entries into gamedata.json; return changed labels."""
+    if not isinstance(patch, dict):
+        return []
+    db = load_gamedata()
+    labels: list[str] = []
+    for section_key, section_label in _DICT_SECTIONS:
+        incoming = patch.get(section_key)
+        if not isinstance(incoming, dict):
+            continue
+        target = db.setdefault(section_key, {})
+        for raw_name, raw_entry in incoming.items():
+            name = resolve_char_alias(raw_name, db) if section_key == "characters" else _clean_str(raw_name)
+            if not name or not isinstance(raw_entry, dict) or _is_empty(raw_entry):
+                continue
+            had = name in target and isinstance(target[name], dict)
+            entry = copy.deepcopy(target[name]) if had else {}
+            before = copy.deepcopy(entry)
+            _deep_merge_dict(entry, raw_entry)
+            if not had or entry != before:
+                target[name] = entry
+                labels.append(f"{section_label}:{name}")
+    if labels:
+        save_gamedata(db)
+    return labels
+
+
+def load_current_run() -> dict[str, Any]:
+    """Load current_run.json (normalized empty default if missing/invalid)."""
+    if not os.path.exists(CURRENT_RUN_PATH):
+        return _empty_run()
+    try:
+        with open(CURRENT_RUN_PATH, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return _empty_run()
+    return _normalize_run(raw)
+
+
+def save_current_run(run: dict[str, Any]) -> None:
+    """Atomically write current_run.json."""
+    _atomic_write_json(CURRENT_RUN_PATH, _normalize_run(run))
+
+
+def reset_current_run() -> dict[str, Any]:
+    """Reset ONLY current_run.json; never touch gamedata.json."""
+    fresh = _empty_run()
+    save_current_run(fresh)
+    return fresh
+
+
+def compute_team_talents(
+    members: list[str],
+    db: dict[str, Any],
+    member_talents: dict[str, dict[str, int]] | None = None,
+    direct_team_talents: dict[str, int] | None = None,
+) -> str:
+    """Format 歌X舞Y游Z杂W summary, preferring direct team_talents or live member_talents."""
+    direct = _clean_talent_dict(direct_team_talents)
+    if direct and len(direct) == 4:
+        summary = "".join(f"{k}{direct[k]}" for k in TALENT_KEYS)
+        gaps = [k for k in TALENT_KEYS if direct[k] == 0]
+        return f"{summary} 缺{'/'.join(gaps)}" if gaps else summary
+    if not isinstance(members, list) or not members:
+        return ""
+    chars = db.get("characters", {}) if isinstance(db, dict) else {}
+    live_map = _clean_member_talents(member_talents, db)
+    totals = {k: 0 for k in TALENT_KEYS}
+    has_any = False
+    for m in _clean_members(members, db):
+        t = live_map.get(m) or (chars.get(m, {}).get("talents") if isinstance(chars.get(m), dict) else None)
+        if not isinstance(t, dict) or not t:
+            continue
+        for k in TALENT_KEYS:
+            v = t.get(k)
+            if isinstance(v, int) and not isinstance(v, bool):
+                totals[k] += v
+                has_any = True
+    if not has_any:
+        return ""
+    summary = "".join(f"{k}{totals[k]}" for k in TALENT_KEYS)
+    gaps = [k for k in TALENT_KEYS if totals[k] == 0]
+    return f"{summary} 缺{'/'.join(gaps)}" if gaps else summary
+
+
+def get_stream_max_people(current_run: dict[str, Any], gamedata: dict[str, Any] | None = None) -> int:
+    """Return legal max simultaneous stream participants (1 + protocol stream_cap_bonus)."""
+    bonus = 0
+    if isinstance(current_run, dict):
+        eff = current_run.get("protocol_effects")
+        if isinstance(eff, dict) and isinstance(eff.get("stream_cap_bonus"), int):
+            bonus = max(bonus, eff["stream_cap_bonus"])
+        pdet = current_run.get("protocol_details")
+        if isinstance(pdet, dict):
+            parsed = _parse_protocol_effects(pdet)
+            bonus = max(bonus, parsed["stream_cap_bonus"])
+        rprotos = current_run.get("run_protocols")
+        if isinstance(rprotos, list) and any("天师Master" in str(p) for p in rprotos) and bonus == 0:
+            bonus = 1
+    if bonus == 0 and isinstance(gamedata, dict):
+        eq = gamedata.get("equipped_protocol_skills")
+        if isinstance(eq, list) and any("天师Master" in str(p) for p in eq):
+            bonus = 1
+    return 1 + max(0, bonus)
+
+
+def get_display_pills(run: dict[str, Any], db: dict[str, Any]) -> dict[str, str]:
+    """Return 4 concise display strings for HUD 2x2 run_state drawer."""
+    norm = _normalize_run(run, db)
+    pills = dict(norm["run_state"])
+    cap = norm["captain"]
+    if not pills["leader_skills"]:
+        bn = norm["captain_buff"].get("name", "")
+        if not bn and cap and isinstance(db.get("characters", {}).get(cap), dict):
+            cb = db["characters"][cap].get("captain_buff")
+            if isinstance(cb, dict):
+                bn = _clean_str(cb.get("name"))
+        max_p = get_stream_max_people(norm, db)
+        proto_tag = f"同播{max_p}人" if max_p > 1 else ""
+        if cap:
+            bits = [f"★{cap}"] + ([bn] if bn else []) + ([proto_tag] if proto_tag else [])
+            pills["leader_skills"] = " | ".join(bits)
+        elif norm["run_protocols"]:
+            pills["leader_skills"] = "·".join(norm["run_protocols"][:3])
+    if not pills["roster_talent"] and norm["members"]:
+        t_str = compute_team_talents(norm["members"], db, norm["member_talents"], norm["team_talents"])
+        pills["roster_talent"] = t_str if t_str else "·".join(norm["members"][:4])
+    if not pills["core_gap"] and norm["core_box_name"]:
+        s = norm["core_box_name"]
+        if norm["stars"] > 0:
+            s += f" ★{norm['stars']}"
+        pills["core_gap"] = s
+    if not pills["intel_note"] and norm["record_score"] > 0:
+        pills["intel_note"] = f"记录分{norm['record_score']}"
+    return pills
+
+
+def apply_run_patch(
+    run: dict[str, Any],
+    run_patch: dict[str, Any] | None,
+    state_patch: dict[str, Any] | None,
+    db: dict[str, Any],
+) -> bool:
+    """Merge run_patch & state_patch into run (handles team_board & subtabs cleanly); persist if changed."""
+    before = copy.deepcopy(_normalize_run(run, db))
+    norm = _normalize_run(run, db)
+
+    if isinstance(run_patch, dict):
+        # 1. team_board direct update
+        tb = run_patch.get("team_board") if isinstance(run_patch.get("team_board"), dict) else None
+        if tb is not None:
+            norm["onboarding"]["team"] = True
+            cap = resolve_char_alias(_clean_str(tb.get("captain")), db)
+            if cap and _is_valid_member_name(cap):
+                norm["captain"] = cap
+            cb = tb.get("captain_buff")
+            if isinstance(cb, dict):
+                bn, be = _clean_str(cb.get("name")), _clean_str(cb.get("effect"))
+                if bn:
+                    norm["captain_buff"]["name"] = bn
+                if be:
+                    norm["captain_buff"]["effect"] = be
+            members_in = tb.get("members")
+            if isinstance(members_in, list) and members_in:
+                names: list[str] = []
+                for idx, m in enumerate(members_in):
+                    if isinstance(m, dict):
+                        nm = resolve_char_alias(_clean_str(m.get("name")), db) or f"队员{idx + 1}"
+                        names.append(nm)
+                        st = {k: int(round(m[k])) for k in _STAT_KEYS if isinstance(m.get(k), (int, float)) and not isinstance(m.get(k), bool)}
+                        if st:
+                            norm["member_stats"].setdefault(nm, {}).update(st)
+                        tal = _clean_talent_dict(m.get("talents"))
+                        if tal:
+                            norm["member_talents"].setdefault(nm, {}).update(tal)
+                        if m.get("is_captain") and _is_valid_member_name(nm):
+                            norm["captain"] = nm
+                    elif isinstance(m, str) and _clean_str(m):
+                        names.append(resolve_char_alias(_clean_str(m), db))
+                cleaned_m = _clean_members(names, db)
+                if cleaned_m:
+                    norm["members"] = cleaned_m
+            tt = _clean_talent_dict(tb.get("team_talents"))
+            if tt:
+                norm["team_talents"] = tt
+            # Passively record score/level WITHOUT flipping onboarding["record"]
+            prs = tb.get("passive_record_score")
+            if isinstance(prs, (int, float)) and not isinstance(prs, bool) and prs > 0:
+                norm["record_score"] = int(prs)
+            pcl = tb.get("passive_challenge_level")
+            if isinstance(pcl, (int, float)) and not isinstance(pcl, bool) and pcl > 0:
+                norm["challenge_level"] = int(pcl)
+
+        # 2. team_board_subtab strict per-tab handling
+        st_sub = run_patch.get("team_board_subtab") if isinstance(run_patch.get("team_board_subtab"), dict) else None
+        if st_sub is not None:
+            tab = _clean_str(st_sub.get("tab")).lower()
+            if tab == "protocol":
+                norm["onboarding"]["protocol"] = True
+                protos = st_sub.get("protocols")
+                if isinstance(protos, list):
+                    pnames: list[str] = []
+                    for p in protos:
+                        if not isinstance(p, dict):
+                            continue
+                        pn = _clean_str(p.get("name"))
+                        if not pn or pn.lower() in _INVALID_CARD_NAMES:
+                            continue
+                        pnames.append(pn)
+                        lvl = p.get("level")
+                        norm["protocol_details"][pn] = {
+                            "level": int(lvl) if isinstance(lvl, (int, float)) and not isinstance(lvl, bool) else 0,
+                            "rarity": _clean_str(p.get("rarity")),
+                            "effect": _clean_str(p.get("effect")),
+                        }
+                    if pnames:
+                        norm["run_protocols"] = _dedupe_strs(norm["run_protocols"] + pnames)
+                    norm["protocol_effects"] = _parse_protocol_effects(
+                        norm["protocol_details"], norm["protocol_effects"], norm["run_protocols"]
+                    )
+            elif tab == "relay":
+                norm["onboarding"]["relay"] = True
+                norm["relay_cards"] = _clean_relay_cards(st_sub.get("cards"))
+            elif tab == "record":
+                norm["onboarding"]["record"] = True
+                rs = st_sub.get("record_score")
+                if isinstance(rs, (int, float)) and not isinstance(rs, bool) and rs > 0:
+                    norm["record_score"] = int(rs)
+            elif tab == "level":
+                cl = st_sub.get("challenge_level")
+                if isinstance(cl, (int, float)) and not isinstance(cl, bool) and cl > 0:
+                    norm["challenge_level"] = int(cl)
+
+        # 3. Direct flat keys (used by quick-edit & other scenes)
+        cap = resolve_char_alias(_clean_str(run_patch.get("captain")), db)
+        if cap and _is_valid_member_name(cap):
+            norm["captain"] = cap
+        cbn = _clean_str(run_patch.get("core_box_name") or run_patch.get("core_box"))
+        if cbn:
+            norm["core_box_name"] = cbn
+        if isinstance(run_patch.get("stars"), (int, float)) and not isinstance(run_patch.get("stars"), bool) and run_patch["stars"] > 0:
+            norm["stars"] = int(run_patch["stars"])
+        if isinstance(run_patch.get("members"), list) and run_patch["members"]:
+            cm = _clean_members(run_patch["members"], db)
+            if cm:
+                norm["members"] = cm[:5] if run_patch.get("replace_members") else _clean_members(norm["members"] + cm, db)
+        if isinstance(run_patch.get("run_protocols"), list) and run_patch["run_protocols"]:
+            norm["run_protocols"] = _dedupe_strs(norm["run_protocols"] + run_patch["run_protocols"])
+            norm["protocol_effects"] = _parse_protocol_effects(
+                norm["protocol_details"], norm["protocol_effects"], norm["run_protocols"]
+            )
+        if isinstance(run_patch.get("member_stats"), dict):
+            for nm, sv in _clean_member_stats(run_patch["member_stats"], db).items():
+                norm["member_stats"].setdefault(nm, {}).update(sv)
+        if isinstance(run_patch.get("member_train_rates"), dict):
+            for rk, rv in run_patch["member_train_rates"].items():
+                rn = resolve_char_alias(_clean_str(rk), db)
+                ct = _clean_train_rates(rv)
+                if rn and ct and _is_valid_member_name(rn):
+                    norm["member_train_rates"].setdefault(rn, {}).update(ct)
+        cu_in = run_patch.get("card_upgrades")
+        if isinstance(cu_in, dict) and isinstance(cu_in.get("max"), (int, float)) and cu_in["max"] > 0:
+            norm["card_upgrades"] = {
+                "used": int(cu_in.get("used") or 0),
+                "max": int(cu_in["max"]),
+            }
+        if isinstance(run_patch.get("member_talents"), dict):
+            for nm, tv in _clean_member_talents(run_patch["member_talents"], db).items():
+                norm["member_talents"].setdefault(nm, {}).update(tv)
+        # Backfill missing member talents from 4-entry avatar_talents WITHOUT overwriting verified TEAM_BOARD talents
+        av_t = run_patch.get("avatar_talents")
+        if isinstance(av_t, list) and len(av_t) == 4 and len(norm["members"]) == 4:
+            for nm, raw_t in zip(norm["members"], av_t):
+                cleaned_t = _clean_talent_dict(raw_t)
+                if not cleaned_t:
+                    continue
+                existing = norm["member_talents"].setdefault(nm, {})
+                for tk, tv in cleaned_t.items():
+                    if tk not in existing:
+                        existing[tk] = tv
+        # Persist days_left (direct or from top_bar) & objectives
+        dl_raw = run_patch.get("days_left")
+        if not isinstance(dl_raw, (int, float)) or isinstance(dl_raw, bool) or dl_raw <= 0:
+            tb_in = run_patch.get("top_bar")
+            if isinstance(tb_in, dict):
+                dl_raw = tb_in.get("days_left")
+        if isinstance(dl_raw, (int, float)) and not isinstance(dl_raw, bool) and dl_raw > 0:
+            norm["days_left"] = int(dl_raw)
+        if "objectives" in run_patch:
+            cleaned_objs = _clean_objectives(run_patch.get("objectives"))
+            if cleaned_objs:
+                norm["objectives"] = cleaned_objs
+        if isinstance(run_patch.get("owned_cards"), list):
+            norm["owned_cards"] = [copy.deepcopy(c) for c in run_patch["owned_cards"] if isinstance(c, dict) and _clean_str(c.get("name"))]
+        if isinstance(run_patch.get("resources"), dict):
+            norm["resources"].update(copy.deepcopy(run_patch["resources"]))
+        if isinstance(run_patch.get("enemy_intel"), dict):
+            _deep_merge_dict(norm["enemy_intel"], run_patch["enemy_intel"])
+        if isinstance(run_patch.get("onboarding"), dict):
+            for k in ONBOARDING_KEYS:
+                if run_patch["onboarding"].get(k) is True:
+                    norm["onboarding"][k] = True
+
+    if isinstance(state_patch, dict):
+        for k in RUN_STATE_KEYS:
+            val = _clean_str(state_patch.get(k))
+            if val:
+                norm["run_state"][k] = val
+
+    changed = norm != before
+    run.clear()
+    run.update(norm)
+    if changed:
+        save_current_run(norm)
+    return changed
