@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.1 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
+"""VCS v1.0.2 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
 
 Pure-local offline vision extractor built solely on onnxruntime, NumPy, and Pillow.
 Designed for both clean screenshots and real laptop photos (16:9, 16:10, 21:9,
@@ -41,17 +41,23 @@ DEFAULT_CARDS: tuple[str, ...] = (
     "闪闪发光", "年功序列", "无法选中", "意志轰炸", "痛击弱点", "锋利逻辑",
     "狮子防守", "精准格挡", "逻辑走位", "逻辑防卫", "会心一击", "意志武器",
     "钢铁意志", "洞察破绽", "大厂人脉", "意志避险", "高能时刻", "摸头闪避",
-    "暴言", "心眼", "钓鱼", "联动", "限流",
+    "暴言", "心眼", "钓鱼", "联动", "限流", "大发明家", "讨口子王", "抱头蹲防", "鲸落", "直觉闪身",
 )
-DEFAULT_CORE_BOXES: tuple[str, ...] = ("三角进攻", "村好剑", "合锋破阵")
-DEFAULT_STYLES: tuple[str, ...] = ("心之渊", "鲨之海")
+DEFAULT_CORE_BOXES: tuple[str, ...] = ("三角进攻", "村好剑", "合锋破阵", "区域骑士", "聚光灯")
+DEFAULT_STYLES: tuple[str, ...] = ("心之渊", "鲨之海", "七杀", "破军", "铃音", "电音", "雏之翼", "菲之剑")
 DEFAULT_STREAMS: tuple[str, ...] = (
     "弹唱歌会", "外卖判官", "Boss挑战", "练琴回", "主题歌会", "特别演出",
     "演奏回", "烤棉花糖", "清唱专场", "DD歌会", "游戏直播", "杂谈回", "歌回", "舞蹈回",
+    "天台歌会", "女团团综", "速通挑战", "比赛解说", "灯光秀",
 )
 DEFAULT_TRAININGS: tuple[str, ...] = ("体能训练", "策略训练", "表演训练")
 DEFAULT_PROTOCOLS: tuple[str, ...] = (
-    "天师Master", "好好吃饭", "“约会”邀请", "宏观调整", "雇佣兵", "轮值队长模式",
+    "好好吃饭", "奇迹杯", "宏观调整", "天师Master", "“约会”邀请", "雇佣兵",
+    "特饮配方", "轮值队长模式", "拜把子", "感情漩涡", "难忘假日", "星想事成", "灵感爆发",
+    "大发明家", "讨口子王", "妙手回春", "悟道", "管不到我", "睡过头了对不起", "露出狍形",
+    "命运转盘", "小保底", "黑暗决斗", "专注模式", "摸鱼技巧", "当场逮捕", "神之一手",
+    "反方向的钟", "白手起家", "你不准说话", "一次买够", "平地摔", "史低促销", "合宿集训",
+    "状态绝佳", "黑幕", "准点下班", "懒人懒福", "小众服饰店", "处处D", "耻辱下播",
 )
 
 CHAR_ALIASES: dict[str, str] = {
@@ -626,6 +632,8 @@ def _classify_scene(boxes: list[dict[str, Any]], full_text: str, entities: dict[
         if any(k in full_text for k in ("待购买", "买入", "回收")):
             return "SHOP_CORE_BOX"
         return "CORE_BOX"
+    if (re.search(r"R[0O]UND\s*\.?\s*[123]", full_text, re.I) and any(k in full_text for k in ("爆点", "POSITION", "RATING", "破招", "格挡", "会心", "闪避"))):
+        return "QUEUE_STRATEGY"
     if any(k in full_text for k in ("队列", "敌方阵容", "上场策略", "对手情报")) and "保存并退出" not in full_text:
         return "QUEUE_STRATEGY"
     if any(k in full_text for k in ("比赛结算", "本场mvp", "挑战成功", "挑战失败")):
@@ -862,12 +870,20 @@ def _locate_card_columns(
             return out_cols
 
     if len(cols) >= 2:
+        # Dynamic 2-3 member roster check: only extrapolate to 4 columns if a 4-card pitch spans the board or 3+ badge anchors exist
         lefts = [max(0.01, c["rx0"] - 0.018) for c in cols]
         raw_diffs = [b - a for a, b in zip(lefts, lefts[1:]) if 0.11 <= b - a <= 0.26]
         if raw_diffs:
             step = float(np.median(raw_diffs))
             starts = _extrapolate_4_card_starts(lefts, step, x_max=0.79)
             base_ry = float(np.median([c["ry"] for c in cols]))
+            # Keep exact count if fewer than 4 physical "意志" stat blocks exist
+            will_cnt = len([b for b in boxes if b["rx"] <= 0.78 and 0.18 <= b["ry"] <= 0.995 and "意志" in b["clean"]])
+            if len(cols) in (2, 3) and will_cnt == len(cols):
+                return [
+                    (lefts[i], lefts[i + 1] if i + 1 < len(cols) else min(0.79, lefts[i] + step), cols[i]["_nm"], cols[i]["ry"])
+                    for i in range(len(cols))
+                ]
             out_cols = []
             for i in range(4):
                 x0 = starts[i]
@@ -1965,12 +1981,19 @@ def _extract_right_panel_cards(
 
 def _extract_shop_items(arr: np.ndarray, boxes: list[dict[str, Any]], entities: dict[str, list[str]]) -> list[dict[str, Any]]:
     h, w, _ = arr.shape
-    pt_bs = sorted([b for b in boxes if b["rx"] < 0.34 and 0.25 <= b["ry"] <= 0.90 and re.fullmatch(r"(?:\d+PT|免费)", b["clean"], re.I)], key=lambda b: (round(b["ry"] * 5), b["rx"]))
+    pt_bs = sorted(
+        [
+            b for b in boxes
+            if b["rx"] < 0.34 and 0.25 <= b["ry"] <= 0.90
+            and ("免费" in b["clean"] or bool(re.fullmatch(r"\d+\s*PT", b["clean"], re.I)))
+        ],
+        key=lambda b: (round(b["ry"] * 5), b["rx"]),
+    )
     items: list[dict[str, Any]] = []
     for idx, pb in enumerate(pt_bs, 1):
         is_free = "免费" in pb["clean"]
         price = 0 if is_free else int(re.sub(r"\D", "", pb["clean"]) or 0)
-        ncands = [b for b in boxes if abs(b["rx"] - pb["rx"]) < 0.045 and 0.01 < pb["ry"] - b["ry"] < 0.06 and not any(k in b["clean"] for k in ("已有", "PT", "刷新"))]
+        ncands = [b for b in boxes if abs(b["rx"] - pb["rx"]) < 0.055 and 0.008 < pb["ry"] - b["ry"] < 0.07 and not any(k in b["clean"] for k in ("已有", "PT", "刷新", "免费", "大厂人脉"))]
         if not ncands:
             continue
         ncands.sort(key=lambda b: pb["ry"] - b["ry"])
@@ -2175,7 +2198,29 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
                         board_card_attrs[a] = board_card_attrs.get(a, 0) + 1
         state["combat_style"] = {"character": "", "will": will_val, "styles": styles, "board_card_attrs": board_card_attrs}
     elif scene == "QUEUE_STRATEGY":
-        state["queue_strategy"] = {"slots": [], "enemy_members": [], "enemy_first_strategy": "", "intel_lines": [b["clean"] for b in boxes if len(b["clean"]) >= 6][:6]}
+        m_rnd = re.search(r"R[0O]UND\s*\.?\s*([123])", full_text, re.I)
+        round_label = f"ROUND.{m_rnd.group(1)}" if m_rnd else ""
+        m_burst = re.search(r"爆点\s*[:：]?\s*(振奋|强攻|质疑)", full_text)
+        burst_rule = m_burst.group(1) if m_burst else ""
+        left_strats = [b["clean"] for b in boxes if 0.32 <= b["rx"] < 0.50 and 0.38 <= b["ry"] <= 0.65 and b["clean"] in ("破招", "格挡", "会心", "闪避")]
+        right_strats = [b["clean"] for b in boxes if 0.50 < b["rx"] <= 0.68 and 0.38 <= b["ry"] <= 0.65 and b["clean"] in ("破招", "格挡", "会心", "闪避")]
+        if not left_strats:
+            left_strats = [b["clean"] for b in boxes if b["rx"] < 0.48 and b["clean"] in ("破招", "格挡", "会心", "闪避")]
+        if not right_strats:
+            right_strats = [b["clean"] for b in boxes if b["rx"] > 0.52 and b["clean"] in ("破招", "格挡", "会心", "闪避")]
+        our_nums = [int(m.group(0)) for b in boxes if 0.32 <= b["rx"] < 0.50 and 0.24 <= b["ry"] <= 0.45 for m in re.finditer(r"\b\d{2,4}\b", b["clean"])]
+        en_nums = [int(m.group(0)) for b in boxes if 0.50 < b["rx"] <= 0.68 and 0.24 <= b["ry"] <= 0.45 for m in re.finditer(r"\b\d{2,4}\b", b["clean"])]
+        state["queue_strategy"] = {
+            "round_label": round_label,
+            "burst_rule": burst_rule,
+            "our_strategy": left_strats[0] if left_strats else "",
+            "enemy_first_strategy": right_strats[0] if right_strats else "",
+            "our_rating": max(our_nums) if our_nums else 0,
+            "enemy_rating": max(en_nums) if en_nums else 0,
+            "slots": [],
+            "enemy_members": [],
+            "intel_lines": [b["clean"] for b in boxes if len(b["clean"]) >= 6][:6],
+        }
 
     state["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
     return state

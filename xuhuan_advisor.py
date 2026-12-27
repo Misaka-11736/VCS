@@ -1,4 +1,4 @@
-"""VCS v1.0.1 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
+"""VCS v1.0.2 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
 
 Read-only capture + PP-OCRv5 mobile ONNX + BV1P7SgzLEnS-inspired Core Box solver.
 Zero network calls, zero memory reads, zero input simulation.

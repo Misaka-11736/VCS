@@ -1,5 +1,5 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.2",
   "equipped_protocol_skills": [
     "天师Master",
     "好好吃饭",
@@ -22,19 +22,32 @@
   },
   "cultivation_rules": {
     "training_rates": {
-      "体能训练": [66, 24, 22],
-      "策略训练": [23, 52, 19],
-      "表演训练": [20, 18, 39]
+      "体能训练": [
+        50,
+        16,
+        16
+      ],
+      "策略训练": [
+        20,
+        39,
+        16
+      ],
+      "表演训练": [
+        20,
+        16,
+        40
+      ]
     },
+    "great_success_primary_bonus_pct": 0.5,
     "stress_rules": {
       "stream": 20,
       "train": 30,
       "dual": 50,
       "rest": -30,
-      "date": -20,
-      "emotion_talk": -56,
+      "date": -15,
+      "emotion_talk": -50,
       "night_chat_all": -10,
-      "night_chat_lucky": -15,
+      "night_chat_lucky": -20,
       "match_win": -10,
       "blowout": 100,
       "ban_days": 2
@@ -50,26 +63,429 @@
       "C": 450
     },
     "sense_slot_thresholds": [
-      [12, 480],
-      [13, 560],
-      [14, 680]
+      [
+        12,
+        480
+      ],
+      [
+        13,
+        560
+      ],
+      [
+        14,
+        680
+      ]
     ]
   },
   "streams": [
-    {"title": "弹唱歌会", "req": [1, 1, 0, 1], "fans": 6916, "pts": 219, "common": [0, 25, 0], "extra": [0, 38, 0]},
-    {"title": "弹唱歌会", "req": [1, 1, 0, 1], "fans": 5236, "pts": 178, "common": [0, 22, 0], "extra": [0, 33, 0]},
-    {"title": "外卖判官", "req": [1, 0, 1, 1], "fans": 6076, "pts": 198, "common": [0, 0, 23], "extra": [0, 0, 34]},
-    {"title": "外卖判官", "req": [1, 0, 1, 1], "fans": 5236, "pts": 178, "common": [0, 0, 20], "extra": [0, 0, 29]},
-    {"title": "Boss挑战", "req": [1, 0, 1, 4], "fans": 7854, "pts": 198, "common": [0, 22, 0], "extra": [10, 42, 22]},
-    {"title": "Boss挑战", "req": [1, 0, 3, 2], "fans": 7854, "pts": 198, "common": [0, 0, 20], "extra": [10, 25, 37]},
-    {"title": "练琴回", "req": [1, 0, 0, 0], "fans": 2618, "pts": 79, "common": [12, 0, 10], "extra": [0, 0, 0]},
-    {"title": "练琴回", "req": [1, 0, 0, 0], "fans": 2618, "pts": 79, "common": [0, 11, 10], "extra": [0, 0, 0]},
-    {"title": "主题歌会", "req": [0, 1, 1, 1], "fans": 5236, "pts": 178, "common": [0, 22, 0], "extra": [0, 33, 0]},
-    {"title": "特别演出", "req": [0, 3, 2, 1], "fans": 7854, "pts": 198, "common": [0, 0, 20], "extra": [29, 9, 37]},
-    {"title": "演奏回", "req": [0, 1, 0, 0], "fans": 3080, "pts": 66, "common": [0, 0, 25], "extra": [0, 0, 0], "drop_card": "逻辑防卫"},
-    {"title": "烤棉花糖", "req": [0, 0, 0, 3], "fans": 3780, "pts": 99, "common": [17, 0, 0], "extra": [0, 0, 28], "drop_card": ""},
-    {"title": "清唱专场", "req": [2, 0, 0, 0], "fans": 3850, "pts": 88, "common": [0, 18, 0], "extra": [0, 12, 0], "drop_card": "会心一击"},
-    {"title": "DD歌会", "req": [0, 1, 1, 1], "fans": 6160, "pts": 149, "common": [0, 20, 0], "extra": [0, 29, 0], "drop_card": "锋利逻辑"}
+    {
+      "title": "弹唱歌会",
+      "req": [
+        1,
+        1,
+        0,
+        1
+      ],
+      "fans": 6916,
+      "pts": 219,
+      "common": [
+        0,
+        25,
+        0
+      ],
+      "extra": [
+        0,
+        38,
+        0
+      ]
+    },
+    {
+      "title": "弹唱歌会",
+      "req": [
+        1,
+        1,
+        0,
+        1
+      ],
+      "fans": 5236,
+      "pts": 178,
+      "common": [
+        0,
+        22,
+        0
+      ],
+      "extra": [
+        0,
+        33,
+        0
+      ]
+    },
+    {
+      "title": "外卖判官",
+      "req": [
+        1,
+        0,
+        1,
+        1
+      ],
+      "fans": 6076,
+      "pts": 198,
+      "common": [
+        0,
+        0,
+        23
+      ],
+      "extra": [
+        0,
+        0,
+        34
+      ]
+    },
+    {
+      "title": "外卖判官",
+      "req": [
+        1,
+        0,
+        1,
+        1
+      ],
+      "fans": 5236,
+      "pts": 178,
+      "common": [
+        0,
+        0,
+        20
+      ],
+      "extra": [
+        0,
+        0,
+        29
+      ]
+    },
+    {
+      "title": "Boss挑战",
+      "req": [
+        1,
+        0,
+        1,
+        4
+      ],
+      "fans": 7854,
+      "pts": 198,
+      "common": [
+        0,
+        22,
+        0
+      ],
+      "extra": [
+        10,
+        42,
+        22
+      ]
+    },
+    {
+      "title": "Boss挑战",
+      "req": [
+        1,
+        0,
+        3,
+        2
+      ],
+      "fans": 7854,
+      "pts": 198,
+      "common": [
+        0,
+        0,
+        20
+      ],
+      "extra": [
+        10,
+        25,
+        37
+      ]
+    },
+    {
+      "title": "练琴回",
+      "req": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "fans": 2618,
+      "pts": 79,
+      "common": [
+        12,
+        0,
+        10
+      ],
+      "extra": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "title": "练琴回",
+      "req": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "fans": 2618,
+      "pts": 79,
+      "common": [
+        0,
+        11,
+        10
+      ],
+      "extra": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "title": "主题歌会",
+      "req": [
+        0,
+        1,
+        1,
+        1
+      ],
+      "fans": 5236,
+      "pts": 178,
+      "common": [
+        0,
+        22,
+        0
+      ],
+      "extra": [
+        0,
+        33,
+        0
+      ]
+    },
+    {
+      "title": "特别演出",
+      "req": [
+        0,
+        3,
+        2,
+        1
+      ],
+      "fans": 7854,
+      "pts": 198,
+      "common": [
+        0,
+        0,
+        20
+      ],
+      "extra": [
+        29,
+        9,
+        37
+      ]
+    },
+    {
+      "title": "演奏回",
+      "req": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "fans": 3080,
+      "pts": 66,
+      "common": [
+        0,
+        0,
+        25
+      ],
+      "extra": [
+        0,
+        0,
+        0
+      ],
+      "drop_card": "逻辑防卫"
+    },
+    {
+      "title": "烤棉花糖",
+      "req": [
+        0,
+        0,
+        0,
+        3
+      ],
+      "fans": 3780,
+      "pts": 99,
+      "common": [
+        17,
+        0,
+        0
+      ],
+      "extra": [
+        0,
+        0,
+        28
+      ],
+      "drop_card": ""
+    },
+    {
+      "title": "清唱专场",
+      "req": [
+        2,
+        0,
+        0,
+        0
+      ],
+      "fans": 3850,
+      "pts": 88,
+      "common": [
+        0,
+        18,
+        0
+      ],
+      "extra": [
+        0,
+        12,
+        0
+      ],
+      "drop_card": "会心一击"
+    },
+    {
+      "title": "DD歌会",
+      "req": [
+        0,
+        1,
+        1,
+        1
+      ],
+      "fans": 6160,
+      "pts": 149,
+      "common": [
+        0,
+        20,
+        0
+      ],
+      "extra": [
+        0,
+        29,
+        0
+      ],
+      "drop_card": "锋利逻辑"
+    },
+    {
+      "title": "天台歌会",
+      "req": [
+        0,
+        2,
+        0,
+        1
+      ],
+      "fans": 6440,
+      "pts": 153,
+      "common": [
+        0,
+        0,
+        23
+      ],
+      "extra": [
+        0,
+        0,
+        35
+      ],
+      "drop_card": "痛击弱点"
+    },
+    {
+      "title": "女团团综",
+      "req": [
+        0,
+        2,
+        2,
+        1
+      ],
+      "fans": 18060,
+      "pts": 320,
+      "common": [
+        0,
+        0,
+        23
+      ],
+      "extra": [
+        0,
+        0,
+        35
+      ],
+      "drop_card": ""
+    },
+    {
+      "title": "速通挑战",
+      "req": [
+        0,
+        0,
+        2,
+        0
+      ],
+      "fans": 3220,
+      "pts": 68,
+      "common": [
+        0,
+        23,
+        0
+      ],
+      "extra": [
+        0,
+        34,
+        0
+      ],
+      "drop_card": ""
+    },
+    {
+      "title": "比赛解说",
+      "req": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "fans": 9660,
+      "pts": 170,
+      "common": [
+        25,
+        0,
+        0
+      ],
+      "extra": [
+        48,
+        9,
+        26
+      ],
+      "drop_card": "会心一击"
+    },
+    {
+      "title": "灯光秀",
+      "req": [
+        0,
+        2,
+        1,
+        0
+      ],
+      "fans": 12000,
+      "pts": 220,
+      "common": [
+        0,
+        0,
+        20
+      ],
+      "extra": [
+        0,
+        0,
+        30
+      ],
+      "drop_card": ""
+    }
   ],
   "characters": {
     "星瞳": {
@@ -84,10 +500,10 @@
         "name": "大厂人脉Lv.1",
         "trigger": "日程·比赛日商店",
         "effect": "比赛日商店中额外出现1张免费的高品质心得卡，但队伍直播时粉丝收益降低10%",
-        "arbitrage": "比赛日进商店先白嫖0元免费高品质卡；契合主力/凑50星必留，仅废属性且缺PT买核心卡时去回收卖掉",
+        "arbitrage": "比赛日先领0PT【大厂人脉免费】卡；仅将无用废卡拖至左侧回收换+30PT（有用核心卡直接装盒别卖）",
         "modifiers": {
           "free_high_cards": 1,
-          "stream_fans_pct": -0.10
+          "stream_fans_pct": -0.1
         }
       },
       "captain_buff_levels": {
@@ -95,7 +511,14 @@
           "effect": "比赛日商店中额外出现1张免费的高品质心得卡，但队伍直播时粉丝收益降低10%",
           "modifiers": {
             "free_high_cards": 1,
-            "stream_fans_pct": -0.10
+            "stream_fans_pct": -0.1
+          }
+        },
+        "2": {
+          "effect": "比赛日商店中额外出现2张免费的高品质心得卡，但队伍直播时粉丝收益降低5%",
+          "modifiers": {
+            "free_high_cards": 2,
+            "stream_fans_pct": -0.05
           }
         },
         "3": {
@@ -105,11 +528,50 @@
             "stream_fans_pct": 0.0
           }
         }
+      },
+      "styles": {
+        "七杀": "破招",
+        "破军": "闪避"
+      },
+      "style_list": [
+        {
+          "name": "七杀",
+          "attr": "破招"
+        },
+        {
+          "name": "破军",
+          "attr": "闪避"
+        }
+      ],
+      "passive": {
+        "专业团队": "初始自带50积分"
+      },
+      "story_status": {
+        "精诚合作": "星瞳处于1号位时永雏塔菲登场能量-200（离开1号位移除）"
       }
     },
     "雫るる": {
-      "talents": {},
-      "mechas": []
+      "talents": {
+        "歌": 1,
+        "舞": 1,
+        "游": 2,
+        "杂": 1
+      },
+      "mechas": [],
+      "styles": {
+        "铃音": "格挡",
+        "电音": "闪避"
+      },
+      "style_list": [
+        {
+          "name": "铃音",
+          "attr": "格挡"
+        },
+        {
+          "name": "电音",
+          "attr": "闪避"
+        }
+      ]
     },
     "七海Nana7mi": {
       "talents": {
@@ -127,17 +589,63 @@
         "心之渊": "格挡",
         "鲨之海": "破招"
       },
-      "will_thresholds": [0, 30, 60, 90, 150, 210, 240, 270, 390, 450, 540, 630, 720, 900, 1100, 1300, 1550, 1800, 2400, 3000],
-      "style_notes": "心之渊(盾/格挡向) vs 鲨之海(剑/破招向); 意志特性树20档阈值"
+      "will_thresholds": [
+        0,
+        30,
+        60,
+        90,
+        150,
+        210,
+        240,
+        270,
+        390,
+        450,
+        540,
+        630,
+        720,
+        900,
+        1100,
+        1300,
+        1550,
+        1800,
+        2400,
+        3000
+      ],
+      "style_notes": "心之渊(盾/格挡向) vs 鲨之海(剑/破招向); 意志特性树20档阈值",
+      "style_list": [
+        {
+          "name": "心之渊",
+          "attr": "格挡"
+        },
+        {
+          "name": "鲨之海",
+          "attr": "破招"
+        }
+      ],
+      "breakthrough_note": "命运突破：舞 0→1，初始意志+20/逻辑+10/感知+8，状态升至Lv.2"
     },
     "永雏塔菲": {
       "talents": {
         "歌": 1,
         "舞": 0,
-        "游": 0,
+        "游": 3,
         "杂": 1
       },
-      "mechas": []
+      "mechas": [],
+      "styles": {
+        "雏之翼": "会心",
+        "菲之剑": "破招"
+      },
+      "style_list": [
+        {
+          "name": "雏之翼",
+          "attr": "会心"
+        },
+        {
+          "name": "菲之剑",
+          "attr": "破招"
+        }
+      ]
     },
     "雪糕cheese": {
       "talents": {
@@ -155,7 +663,7 @@
         "effect": "每天获取情报时，全队获得随机属性，且有概率获得额外1条情报。但全队意志成长降低10%。",
         "arbitrage": "",
         "modifiers": {
-          "will_growth_pct": -0.10,
+          "will_growth_pct": -0.1,
           "extra_intel_prob": true
         }
       },
@@ -163,7 +671,7 @@
         "1": {
           "effect": "每天获取情报时，全队获得随机属性，且有概率获得额外1条情报。但全队意志成长降低10%。",
           "modifiers": {
-            "will_growth_pct": -0.10,
+            "will_growth_pct": -0.1,
             "extra_intel_prob": true
           }
         }
@@ -255,46 +763,46 @@
     }
   },
   "protocols": {
-    "天师Master": {
-      "rarity": "SSR",
-      "level": 13,
-      "stars": 1,
-      "cost": 5,
-      "rule_tag": "直播人数+1",
-      "main_skill": "同时参与直播人数上限+1",
-      "sub_skills": [],
-      "modifiers": {
-        "stream_cap_bonus": 1
-      },
-      "levels": {
-        "13": {
-          "main_skill": "同时参与直播人数上限+1",
-          "modifiers": {"stream_cap_bonus": 1}
-        },
-        "30": {
-          "main_skill": "同时参与直播人数上限+2",
-          "modifiers": {"stream_cap_bonus": 2}
-        }
-      }
-    },
     "好好吃饭": {
       "rarity": "SSR",
-      "level": 10,
+      "owned": true,
+      "level": 19,
       "stars": 1,
       "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
       "rule_tag": "概率降压10",
       "main_skill": "每天有概率降低指定队员10压力",
       "sub_skills": [
-        "队员策略训练收益+13%",
-        "队员直播收益+7%",
-        "开局时，队伍获得76初始积分"
+        "队员策略训练收益+18%",
+        "队员直播收益+9%",
+        "开局时，队伍获得110初始积分"
       ],
+      "main_modifiers": {
+        "daily_stress_heal": 10
+      },
+      "sub_modifiers": {
+        "train_pct": {
+          "策略训练": 0.18
+        },
+        "stream_fans_pct": 0.09,
+        "stream_pt_pct": 0.09,
+        "init_pt": 110
+      },
       "modifiers": {
         "daily_stress_heal": 10,
-        "train_pct": {"策略训练": 0.13},
-        "stream_fans_pct": 0.07,
-        "stream_pt_pct": 0.07,
-        "init_pt": 76
+        "train_pct": {
+          "策略训练": 0.18
+        },
+        "stream_fans_pct": 0.09,
+        "stream_pt_pct": 0.09,
+        "init_pt": 110
       },
       "levels": {
         "10": {
@@ -306,83 +814,1524 @@
           ],
           "modifiers": {
             "daily_stress_heal": 10,
-            "train_pct": {"策略训练": 0.13},
+            "train_pct": {
+              "策略训练": 0.13
+            },
             "stream_fans_pct": 0.07,
             "stream_pt_pct": 0.07,
             "init_pt": 76
+          }
+        },
+        "19": {
+          "main_skill": "每天有概率降低指定队员10压力",
+          "sub_skills": [
+            "队员策略训练收益+18%",
+            "队员直播收益+9%",
+            "开局时，队伍获得110初始积分"
+          ],
+          "modifiers": {
+            "daily_stress_heal": 10,
+            "train_pct": {
+              "策略训练": 0.18
+            },
+            "stream_fans_pct": 0.09,
+            "stream_pt_pct": 0.09,
+            "init_pt": 110
+          }
+        }
+      }
+    },
+    "奇迹杯": {
+      "rarity": "SSR",
+      "owned": true,
+      "level": 15,
+      "stars": 1,
+      "cost": 10,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "晚间奇迹杯BO3",
+      "main_skill": "解锁夜晚可挑战的“奇迹杯”赛事（赢+350PT/+10500粉/全员-10压，替代晚间情绪管理）",
+      "sub_skills": [
+        "队员体能训练收益+16%",
+        "队员情绪管理时恢复的压力额外提升4",
+        "队员直播收益+8%"
+      ],
+      "main_modifiers": {
+        "has_miracle_cup": true
+      },
+      "sub_modifiers": {
+        "train_pct": {
+          "体能训练": 0.16
+        },
+        "emotion_talk_bonus": 4,
+        "stream_fans_pct": 0.08,
+        "stream_pt_pct": 0.08
+      },
+      "modifiers": {
+        "has_miracle_cup": true,
+        "train_pct": {
+          "体能训练": 0.16
+        },
+        "emotion_talk_bonus": 4,
+        "stream_fans_pct": 0.08,
+        "stream_pt_pct": 0.08
+      },
+      "levels": {
+        "15": {
+          "main_skill": "解锁夜晚可挑战的“奇迹杯”赛事",
+          "sub_skills": [
+            "队员体能训练收益+16%",
+            "队员情绪管理时恢复的压力额外提升4",
+            "队员直播收益+8%"
+          ],
+          "modifiers": {
+            "has_miracle_cup": true,
+            "train_pct": {
+              "体能训练": 0.16
+            },
+            "emotion_talk_bonus": 4,
+            "stream_fans_pct": 0.08,
+            "stream_pt_pct": 0.08
+          }
+        }
+      }
+    },
+    "宏观调整": {
+      "rarity": "SSR",
+      "owned": true,
+      "level": 14,
+      "stars": 1,
+      "cost": 8,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "夜聊全员-10(1人-20)",
+      "main_skill": "晚上可组织夜聊大会，全员恢复10压力；其中1个队友额外恢复10压力",
+      "sub_skills": [
+        "队员体能训练收益+13%",
+        "开局时，全员逻辑增加31点",
+        "队员策略训练收益+16%"
+      ],
+      "main_modifiers": {
+        "has_night_chat": true,
+        "night_chat_lucky_extra": 10
+      },
+      "sub_modifiers": {
+        "train_pct": {
+          "体能训练": 0.13,
+          "策略训练": 0.16
+        }
+      },
+      "modifiers": {
+        "has_night_chat": true,
+        "night_chat_lucky_extra": 10,
+        "train_pct": {
+          "体能训练": 0.13,
+          "策略训练": 0.16
+        }
+      },
+      "levels": {
+        "14": {
+          "main_skill": "晚上可组织夜聊大会，全员恢复10压力；其中1个队友额外恢复10压力",
+          "sub_skills": [
+            "队员体能训练收益+13%",
+            "开局时，全员逻辑增加31点",
+            "队员策略训练收益+16%"
+          ],
+          "modifiers": {
+            "has_night_chat": true,
+            "night_chat_lucky_extra": 10,
+            "train_pct": {
+              "体能训练": 0.13,
+              "策略训练": 0.16
+            }
+          }
+        }
+      }
+    },
+    "天师Master": {
+      "rarity": "SSR",
+      "owned": true,
+      "level": 13,
+      "stars": 1,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "直播人数+1",
+      "main_skill": "同时参与直播人数上限+1",
+      "sub_skills": [
+        "开局时，全员逻辑增加25点",
+        "队员直播收益+8%",
+        "队员训练效果斐然概率+7%",
+        "队员情绪管理时恢复的压力额外提升3",
+        "开局时，队伍获得76初始积分"
+      ],
+      "main_modifiers": {
+        "stream_cap_bonus": 1
+      },
+      "sub_modifiers": {
+        "stream_fans_pct": 0.08,
+        "stream_pt_pct": 0.08
+      },
+      "modifiers": {
+        "stream_cap_bonus": 1,
+        "stream_fans_pct": 0.08,
+        "stream_pt_pct": 0.08
+      },
+      "levels": {
+        "13": {
+          "main_skill": "同时参与直播人数上限+1",
+          "sub_skills": [
+            "开局时，全员逻辑增加25点",
+            "队员直播收益+8%",
+            "队员训练效果斐然概率+7%"
+          ],
+          "modifiers": {
+            "stream_cap_bonus": 1,
+            "stream_fans_pct": 0.08,
+            "stream_pt_pct": 0.08
+          }
+        },
+        "30": {
+          "main_skill": "同时参与直播人数上限+2",
+          "modifiers": {
+            "stream_cap_bonus": 2
           }
         }
       }
     },
     "“约会”邀请": {
       "rarity": "SSR",
+      "owned": true,
       "level": 12,
-      "stars": 2,
+      "stars": 1,
       "cost": 5,
-      "rule_tag": "额外日程约会",
-      "main_skill": "有概率可安排队员额外日程“约会”",
-      "sub_skills": [],
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "额外约会-15压",
+      "main_skill": "有概率可安排队员额外日程“约会”（不占晚间情绪管理，恢复15压力）",
+      "sub_skills": [
+        "队员体能训练收益+13%",
+        "开局时，全员逻辑增加25点",
+        "队员情绪管理时恢复的压力额外提升3",
+        "队员直播收益+7%",
+        "队员策略训练收益+13%"
+      ],
+      "main_modifiers": {
+        "has_date": true,
+        "date_stress_heal": 15
+      },
+      "sub_modifiers": {
+        "train_pct": {
+          "体能训练": 0.13
+        },
+        "emotion_talk_bonus": 3
+      },
       "modifiers": {
-        "has_date": true
+        "has_date": true,
+        "date_stress_heal": 15,
+        "train_pct": {
+          "体能训练": 0.13
+        },
+        "emotion_talk_bonus": 3
       },
       "levels": {
         "12": {
           "main_skill": "有概率可安排队员额外日程“约会”",
-          "modifiers": {"has_date": true}
-        }
-      }
-    },
-    "宏观调整": {
-      "rarity": "SSR",
-      "level": 13,
-      "stars": 1,
-      "cost": 8,
-      "rule_tag": "全员降压10",
-      "main_skill": "晚上可组织夜聊大会，全员恢复10压力",
-      "sub_skills": [],
-      "modifiers": {
-        "has_night_chat": true
-      },
-      "levels": {
-        "13": {
-          "main_skill": "晚上可组织夜聊大会，全员恢复10压力",
-          "modifiers": {"has_night_chat": true}
+          "sub_skills": [
+            "队员体能训练收益+13%",
+            "开局时，全员逻辑增加25点",
+            "队员情绪管理时恢复的压力额外提升3"
+          ],
+          "modifiers": {
+            "has_date": true,
+            "date_stress_heal": 15,
+            "train_pct": {
+              "体能训练": 0.13
+            },
+            "emotion_talk_bonus": 3
+          }
         }
       }
     },
     "雇佣兵": {
       "rarity": "SSR",
-      "level": 11,
+      "owned": true,
+      "level": 12,
       "stars": 1,
-      "cost": 5,
-      "rule_tag": "雇佣兵助战",
-      "main_skill": "同行时可选与雇佣兵接头，下个比赛日额外增加1名助战角色",
-      "sub_skills": [],
-      "modifiers": {
+      "cost": 6,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "助战雇佣兵",
+      "main_skill": "可选择雇佣兵选手出战，但雇佣兵无论是否上场都会在比赛后离开",
+      "sub_skills": [
+        "队员情绪管理时恢复的压力额外提升3",
+        "队员策略训练收益+13%",
+        "队员训练效果斐然概率+7%"
+      ],
+      "main_modifiers": {
         "has_mercenary": true
       },
+      "sub_modifiers": {
+        "emotion_talk_bonus": 3,
+        "train_pct": {
+          "策略训练": 0.13
+        }
+      },
+      "modifiers": {
+        "has_mercenary": true,
+        "emotion_talk_bonus": 3,
+        "train_pct": {
+          "策略训练": 0.13
+        }
+      },
       "levels": {
-        "11": {
-          "main_skill": "同行时可选与雇佣兵接头，下个比赛日额外增加1名助战角色",
-          "modifiers": {"has_mercenary": true}
+        "12": {
+          "main_skill": "可选择雇佣兵选手出战，但雇佣兵无论是否上场都会在比赛后离开",
+          "sub_skills": [
+            "队员情绪管理时恢复的压力额外提升3",
+            "队员策略训练收益+13%",
+            "队员训练效果斐然概率+7%"
+          ],
+          "modifiers": {
+            "has_mercenary": true,
+            "emotion_talk_bonus": 3,
+            "train_pct": {
+              "策略训练": 0.13
+            }
+          }
+        }
+      }
+    },
+    "特饮配方": {
+      "rarity": "SSR",
+      "owned": true,
+      "level": 1,
+      "stars": 1,
+      "cost": 6,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "开局聚光灯芯盒",
+      "main_skill": "开局获得芯盒：聚光灯",
+      "sub_skills": [
+        "队员表演训练收益+4%",
+        "队员训练效果斐然概率+1%",
+        "开局时，全员逻辑增加2点",
+        "队员直播收益+1%",
+        "队员体能训练收益+1%"
+      ],
+      "main_modifiers": {
+        "grant_core_box": "聚光灯"
+      },
+      "sub_modifiers": {
+        "train_pct": {
+          "表演训练": 0.04
+        }
+      },
+      "modifiers": {
+        "train_pct": {
+          "表演训练": 0.04
+        }
+      },
+      "levels": {
+        "1": {
+          "main_active": false,
+          "modifiers": {
+            "train_pct": {
+              "表演训练": 0.04
+            }
+          }
         }
       }
     },
     "轮值队长模式": {
       "rarity": "SSR",
+      "owned": true,
       "level": 1,
       "stars": 1,
       "cost": 5,
-      "rule_tag": "可换队长",
-      "main_skill": "局内轮换队长机制（制作中/敬请期待）",
-      "sub_skills": [],
-      "modifiers": {
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "赛后可换队长",
+      "main_skill": "每场比赛结束后都可以自由更换队长",
+      "sub_skills": [
+        "队员直播火热概率+2%",
+        "开局时，队伍获得600初始粉丝",
+        "队员训练效果斐然概率+1%",
+        "队员情绪管理时恢复的压力额外提升1",
+        "队员体能训练收益+1%"
+      ],
+      "main_modifiers": {
         "can_swap_captain": true
+      },
+      "sub_modifiers": {},
+      "modifiers": {},
+      "levels": {
+        "1": {
+          "main_active": false,
+          "modifiers": {}
+        }
+      }
+    },
+    "拜把子": {
+      "rarity": "SR",
+      "owned": true,
+      "level": 11,
+      "stars": 1,
+      "cost": 6,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "直播外援",
+      "main_skill": "有概率出现直播外援，协助队伍完成直播",
+      "sub_skills": [
+        "队员直播收益+7%",
+        "队员表演训练收益+13%",
+        "开局时，全员意志增加25点",
+        "队员直播火热概率+7%",
+        "开局时，队伍获得76初始积分"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "stream_fans_pct": 0.07,
+        "stream_pt_pct": 0.07,
+        "train_pct": {
+          "表演训练": 0.13
+        }
+      },
+      "modifiers": {
+        "stream_fans_pct": 0.07,
+        "stream_pt_pct": 0.07,
+        "train_pct": {
+          "表演训练": 0.13
+        }
+      },
+      "levels": {
+        "11": {
+          "main_active": true,
+          "modifiers": {
+            "stream_fans_pct": 0.07,
+            "stream_pt_pct": 0.07,
+            "train_pct": {
+              "表演训练": 0.13
+            }
+          }
+        }
+      }
+    },
+    "感情漩涡": {
+      "rarity": "R",
+      "owned": true,
+      "level": 9,
+      "stars": 1,
+      "cost": 4,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "高压事件(10级生效)",
+      "main_skill": "选手压力达到80时，有概率和本轮相关事件触发",
+      "sub_skills": [
+        "队员直播收益+5%",
+        "队员训练效果斐然概率+5%",
+        "开局时，队伍获得582初始粉丝",
+        "开局时，全员意志增加19点",
+        "队员情绪管理时恢复的压力额外提升1"
+      ],
+      "main_modifiers": {
+        "has_pressure_event": true
+      },
+      "sub_modifiers": {
+        "stream_fans_pct": 0.05,
+        "stream_pt_pct": 0.05
+      },
+      "modifiers": {
+        "stream_fans_pct": 0.05,
+        "stream_pt_pct": 0.05
+      },
+      "levels": {
+        "9": {
+          "main_active": false,
+          "sub_skills": [
+            "队员直播收益+5%",
+            "队员训练效果斐然概率+5%",
+            "开局时，队伍获得582初始粉丝"
+          ],
+          "modifiers": {
+            "stream_fans_pct": 0.05,
+            "stream_pt_pct": 0.05
+          }
+        }
+      }
+    },
+    "难忘假日": {
+      "rarity": "R",
+      "owned": true,
+      "level": 1,
+      "stars": 1,
+      "cost": 6,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "心得升级次数+1",
+      "main_skill": "心得卡可升级次数增加1",
+      "sub_skills": [
+        "队员训练效果斐然概率+2%",
+        "队员直播收益+1%",
+        "队员策略训练收益+1%"
+      ],
+      "main_modifiers": {
+        "card_upgrade_cap_bonus": 1
+      },
+      "sub_modifiers": {
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01,
+        "train_pct": {
+          "策略训练": 0.01
+        }
+      },
+      "modifiers": {
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01,
+        "train_pct": {
+          "策略训练": 0.01
+        }
       },
       "levels": {
         "1": {
-          "main_skill": "局内轮换队长机制（制作中/敬请期待）",
-          "modifiers": {"can_swap_captain": true}
+          "main_active": false,
+          "modifiers": {
+            "stream_fans_pct": 0.01,
+            "stream_pt_pct": 0.01,
+            "train_pct": {
+              "策略训练": 0.01
+            }
+          }
+        }
+      }
+    },
+    "星想事成": {
+      "rarity": "SR",
+      "owned": true,
+      "level": 1,
+      "stars": 1,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "同训/同播+10%",
+      "main_skill": "多人参加同一训练或同一直播时，有概率+10%收益",
+      "sub_skills": [
+        "队员直播收益+2%",
+        "队员体能训练收益+1%",
+        "开局时，队伍获得6初始积分"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "stream_fans_pct": 0.02,
+        "stream_pt_pct": 0.02,
+        "train_pct": {
+          "体能训练": 0.01
+        },
+        "init_pt": 6
+      },
+      "modifiers": {
+        "stream_fans_pct": 0.02,
+        "stream_pt_pct": 0.02,
+        "train_pct": {
+          "体能训练": 0.01
+        },
+        "init_pt": 6
+      },
+      "levels": {
+        "1": {
+          "main_active": false,
+          "modifiers": {
+            "stream_fans_pct": 0.02,
+            "stream_pt_pct": 0.02,
+            "train_pct": {
+              "体能训练": 0.01
+            },
+            "init_pt": 6
+          }
+        }
+      }
+    },
+    "灵感爆发": {
+      "rarity": "SR",
+      "owned": true,
+      "level": 1,
+      "stars": 1,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "开轮随机增益",
+      "main_skill": "队员在每轮养成开始时获得一次随机灵感增益",
+      "sub_skills": [
+        "开局时，队伍获得2340初始粉丝",
+        "队员直播收益+1%",
+        "开局时，全员逻辑增加2点",
+        "队员直播火热概率+1%",
+        "队员情绪管理时恢复的压力额外提升1"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01
+      },
+      "modifiers": {
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01
+      },
+      "levels": {
+        "1": {
+          "main_active": false,
+          "modifiers": {
+            "stream_fans_pct": 0.01,
+            "stream_pt_pct": 0.01
+          }
+        }
+      }
+    },
+    "大发明家": {
+      "rarity": "SSR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "开局Lv3大发明家",
+      "main_skill": "开局获得3级心得卡：大发明家",
+      "sub_skills": [
+        "开局时，队伍获得6初始积分",
+        "队员直播收益+2%",
+        "开局时，全员感知增加2点"
+      ],
+      "main_modifiers": {
+        "grant_card": "大发明家"
+      },
+      "sub_modifiers": {
+        "init_pt": 6,
+        "stream_fans_pct": 0.02,
+        "stream_pt_pct": 0.02
+      }
+    },
+    "讨口子王": {
+      "rarity": "SSR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 8,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "开局Lv3讨口子王",
+      "main_skill": "开局获得3级心得卡：讨口子王",
+      "sub_skills": [
+        "队员体能训练收益+4%",
+        "队员直播收益+1%",
+        "队员策略训练收益+1%",
+        "开局时，全员意志增加2点",
+        "开局时，队伍获得6初始积分"
+      ],
+      "main_modifiers": {
+        "grant_card": "讨口子王"
+      },
+      "sub_modifiers": {
+        "train_pct": {
+          "体能训练": 0.04,
+          "策略训练": 0.01
+        },
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01
+      }
+    },
+    "妙手回春": {
+      "rarity": "SSR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "情绪管理消负面",
+      "main_skill": "情绪管理有概率消除负面状态",
+      "sub_skills": [
+        "队员情绪管理时恢复的压力额外提升1",
+        "开局时，全员逻辑增加8点",
+        "队员直播收益+1%",
+        "开局时，全员意志增加2点",
+        "开局时，队伍获得600初始粉丝"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "emotion_talk_bonus": 1,
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01
+      }
+    },
+    "悟道": {
+      "rarity": "SSR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "心力交瘁概率恢复",
+      "main_skill": "队员触发心力交瘁时有较低概率恢复",
+      "sub_skills": [
+        "开局时，全员感知增加2点",
+        "开局时，全员意志增加8点",
+        "队员直播收益+1%",
+        "队员策略训练收益+1%",
+        "队员表演训练收益+1%"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01,
+        "train_pct": {
+          "策略训练": 0.01,
+          "表演训练": 0.01
+        }
+      }
+    },
+    "管不到我": {
+      "rarity": "SSR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "自主日程提收益",
+      "main_skill": "队员有概率不听安排自主选择日程，收益提升",
+      "sub_skills": [
+        "队员体能训练收益+1%",
+        "开局时，全员意志增加2点",
+        "队员策略训练收益+4%",
+        "开局时，全员感知增加2点"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "train_pct": {
+          "体能训练": 0.01,
+          "策略训练": 0.04
+        }
+      }
+    },
+    "睡过头了对不起": {
+      "rarity": "SR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 4,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "高压睡过头回压",
+      "main_skill": "队员压力较高时，有概率睡过头，恢复大量压力，但是错过日程安排",
+      "sub_skills": [
+        "队员直播收益+2%",
+        "队员情绪管理时恢复的压力额外提升1",
+        "开局时，全员感知增加2点"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "stream_fans_pct": 0.02,
+        "stream_pt_pct": 0.02,
+        "emotion_talk_bonus": 1
+      }
+    },
+    "露出狍形": {
+      "rarity": "SSR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 6,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "比赛日打气",
+      "main_skill": "比赛日可以选择一名队员进行打气",
+      "sub_skills": [
+        "队员体能训练收益+1%",
+        "队员直播火热概率+1%",
+        "队员直播收益+2%",
+        "开局时，全员意志增加2点",
+        "开局时，全员逻辑增加2点"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "train_pct": {
+          "体能训练": 0.01
+        },
+        "stream_fans_pct": 0.02,
+        "stream_pt_pct": 0.02
+      }
+    },
+    "命运转盘": {
+      "rarity": "SSR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "换训-5压/同训+15压",
+      "main_skill": "队员训练与上一次种类不同时压力-5；相同则压力+15",
+      "sub_skills": [
+        "开局时，全员感知增加2点",
+        "队员直播收益+1%",
+        "队员训练效果斐然概率+2%",
+        "开局时，队伍获得600初始粉丝",
+        "队员表演训练收益+1%"
+      ],
+      "main_modifiers": {
+        "diff_last_train_stress_delta": -5,
+        "same_last_train_stress_delta": 15
+      },
+      "sub_modifiers": {
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01,
+        "train_pct": {
+          "表演训练": 0.01
+        }
+      }
+    },
+    "小保底": {
+      "rarity": "SSR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "败局补偿50PT+2500粉",
+      "main_skill": "战斗失败时获得50积分、2500粉丝",
+      "sub_skills": [
+        "队员体能训练收益+1%",
+        "开局时，全员感知增加2点",
+        "开局时，队伍获得2340初始粉丝",
+        "队员直播收益+1%",
+        "队员表演训练收益+1%"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "train_pct": {
+          "体能训练": 0.01,
+          "表演训练": 0.01
+        },
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01
+      }
+    },
+    "黑暗决斗": {
+      "rarity": "SSR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 6,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "胜+10% / 败-10%",
+      "main_skill": "比赛胜利时，积分+10%、粉丝+10%；失败时，积分-10%、粉丝-10%",
+      "sub_skills": [
+        "开局时，全员意志增加2点",
+        "开局时，队伍获得2340初始粉丝",
+        "队员体能训练收益+1%"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "train_pct": {
+          "体能训练": 0.01
+        }
+      }
+    },
+    "专注模式": {
+      "rarity": "SSR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 7,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "训练+15%/压+5",
+      "main_skill": "全员训练收益+15%，但训练压力+5",
+      "sub_skills": [
+        "开局时，全员意志增加2点",
+        "队员训练效果斐然概率+1%",
+        "开局时，全员逻辑增加8点"
+      ],
+      "main_modifiers": {
+        "train_all_pct": 0.15,
+        "train_stress_delta": 5
+      },
+      "sub_modifiers": {}
+    },
+    "摸鱼技巧": {
+      "rarity": "SSR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "训练压-10/收益-30%",
+      "main_skill": "全员训练压力-10，但训练收益-30%",
+      "sub_skills": [
+        "开局时，全员意志增加2点",
+        "队员表演训练收益+1%",
+        "队员直播收益+1%"
+      ],
+      "main_modifiers": {
+        "train_all_pct": -0.3,
+        "train_stress_delta": -10
+      },
+      "sub_modifiers": {
+        "train_pct": {
+          "表演训练": 0.01
+        },
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01
+      }
+    },
+    "当场逮捕": {
+      "rarity": "SR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 10,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "胜局额外随机卡",
+      "main_skill": "比赛胜利时，额外获得1张随机心得卡",
+      "sub_skills": [
+        "开局时，全员感知增加8点",
+        "开局时，队伍获得600初始粉丝",
+        "队员直播收益+1%",
+        "开局时，队伍获得6初始积分"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01,
+        "init_pt": 6
+      }
+    },
+    "神之一手": {
+      "rarity": "R",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 4,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "过天额外1情报",
+      "main_skill": "过天时获得额外1条情报",
+      "sub_skills": [
+        "队员直播收益+1%",
+        "队员表演训练收益+4%",
+        "队员体能训练收益+1%"
+      ],
+      "main_modifiers": {
+        "extra_intel_prob": true
+      },
+      "sub_modifiers": {
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01,
+        "train_pct": {
+          "表演训练": 0.04,
+          "体能训练": 0.01
+        }
+      }
+    },
+    "反方向的钟": {
+      "rarity": "SR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "败局1次回溯",
+      "main_skill": "对战失败后，可获得1次回溯机会",
+      "sub_skills": [
+        "队员训练效果斐然概率+1%",
+        "队员直播收益+2%",
+        "队员情绪管理时恢复的压力额外提升1",
+        "开局时，全员意志增加2点",
+        "队员表演训练收益+1%"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "stream_fans_pct": 0.02,
+        "stream_pt_pct": 0.02,
+        "emotion_talk_bonus": 1,
+        "train_pct": {
+          "表演训练": 0.01
+        }
+      }
+    },
+    "白手起家": {
+      "rarity": "SR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "开局+100PT",
+      "main_skill": "开局获得100积分",
+      "sub_skills": [
+        "队员直播火热概率+1%",
+        "开局时，全员意志增加8点",
+        "队员策略训练收益+1%",
+        "开局时，队伍获得6初始积分"
+      ],
+      "main_modifiers": {
+        "init_pt": 100
+      },
+      "sub_modifiers": {
+        "train_pct": {
+          "策略训练": 0.01
+        },
+        "init_pt": 6
+      }
+    },
+    "你不准说话": {
+      "rarity": "SR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "开局随机稀有卡",
+      "main_skill": "开局随机获得1张稀有心得卡",
+      "sub_skills": [
+        "队员直播收益+2%",
+        "队员情绪管理时恢复的压力额外提升1",
+        "开局时，队伍获得6初始积分"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "stream_fans_pct": 0.02,
+        "stream_pt_pct": 0.02,
+        "emotion_talk_bonus": 1,
+        "init_pt": 6
+      }
+    },
+    "一次买够": {
+      "rarity": "SR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 7,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "批量购卡8~95折",
+      "main_skill": "单次购买2/3/4/5张心得卡时，费用分别-5%/-10%/-15%/-20%",
+      "sub_skills": [
+        "队员策略训练收益+1%",
+        "队员表演训练收益+1%",
+        "队员直播火热概率+2%"
+      ],
+      "main_modifiers": {
+        "cart_bulk_discount": true,
+        "cart_discount_tiers": {
+          "2": 0.05,
+          "3": 0.1,
+          "4": 0.15,
+          "5": 0.2
+        }
+      },
+      "sub_modifiers": {
+        "train_pct": {
+          "策略训练": 0.01,
+          "表演训练": 0.01
+        }
+      }
+    },
+    "平地摔": {
+      "rarity": "SR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 7,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "同行直训/直逼",
+      "main_skill": "与选手同行时，有概率使其直播或训练效果提升",
+      "sub_skills": [
+        "开局时，全员逻辑增加2点",
+        "队员表演训练收益+1%",
+        "队员情绪管理时恢复的压力额外提升1",
+        "开局时，队伍获得6初始积分",
+        "队员直播火热概率+1%"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "train_pct": {
+          "表演训练": 0.01
+        },
+        "emotion_talk_bonus": 1,
+        "init_pt": 6
+      }
+    },
+    "史低促销": {
+      "rarity": "SR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 7,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "胜后升级折扣",
+      "main_skill": "比赛胜利后，下个比赛日前1次心得卡升级享受折扣",
+      "sub_skills": [
+        "队员直播收益+1%",
+        "开局时，全员感知增加8点",
+        "队员策略训练收益+1%",
+        "开局时，队伍获得600初始粉丝",
+        "队员训练效果斐然概率+1%"
+      ],
+      "main_modifiers": {
+        "card_upgrade_discount": true
+      },
+      "sub_modifiers": {
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01,
+        "train_pct": {
+          "策略训练": 0.01
+        }
+      }
+    },
+    "合宿集训": {
+      "rarity": "SR",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 6,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "多人同训+10%",
+      "main_skill": "多人参加同一种训练时，有概率触发收益提升+10%，同行队员越多概率越高",
+      "sub_skills": [
+        "队员直播火热概率+2%",
+        "开局时，全员感知增加2点",
+        "队员策略训练收益+1%"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "train_pct": {
+          "策略训练": 0.01
+        }
+      }
+    },
+    "状态绝佳": {
+      "rarity": "R",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "情绪管理获干劲",
+      "main_skill": "情绪管理有概率使队员获得【干劲十足】",
+      "sub_skills": [
+        "队员训练效果斐然概率+2%",
+        "开局时，队伍获得600初始粉丝",
+        "队员直播收益+1%",
+        "开局时，队伍获得6初始积分",
+        "队员策略训练收益+1%"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01,
+        "init_pt": 6,
+        "train_pct": {
+          "策略训练": 0.01
+        }
+      }
+    },
+    "黑幕": {
+      "rarity": "R",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 4,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "商店额外刷新+5",
+      "main_skill": "比赛日可额外刷新5次商店",
+      "sub_skills": [
+        "开局时，队伍获得23初始积分",
+        "队员表演训练收益+1%",
+        "开局时，全员感知增加2点",
+        "队员训练效果斐然概率+1%",
+        "队员体能训练收益+1%"
+      ],
+      "main_modifiers": {
+        "shop_refresh_bonus": 5
+      },
+      "sub_modifiers": {
+        "init_pt": 23,
+        "train_pct": {
+          "表演训练": 0.01,
+          "体能训练": 0.01
+        }
+      }
+    },
+    "准点下班": {
+      "rarity": "R",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "多人同休加成",
+      "main_skill": "多人一起安排休息时，角色有概率获得额外收益",
+      "sub_skills": [
+        "开局时，队伍获得600初始粉丝",
+        "队员表演训练收益+1%",
+        "队员策略训练收益+4%",
+        "队员直播收益+1%",
+        "开局时，队伍获得6初始积分"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "train_pct": {
+          "表演训练": 0.01,
+          "策略训练": 0.04
+        },
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01,
+        "init_pt": 6
+      }
+    },
+    "懒人懒福": {
+      "rarity": "R",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 4,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "前3次升级-5%",
+      "main_skill": "前3次心得卡升级费用-5%",
+      "sub_skills": [
+        "队员策略训练收益+1%",
+        "队员直播收益+1%",
+        "队员情绪管理时恢复的压力额外提升1",
+        "队员训练效果斐然概率+1%",
+        "开局时，全员逻辑增加2点"
+      ],
+      "main_modifiers": {
+        "card_upgrade_discount": true
+      },
+      "sub_modifiers": {
+        "train_pct": {
+          "策略训练": 0.01
+        },
+        "stream_fans_pct": 0.01,
+        "stream_pt_pct": 0.01,
+        "emotion_talk_bonus": 1
+      }
+    },
+    "小众服饰店": {
+      "rarity": "R",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 6,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "商店初始等级+1",
+      "main_skill": "提升商店初始等级+1",
+      "sub_skills": [],
+      "main_modifiers": {
+        "init_shop_level_bonus": 1
+      },
+      "sub_modifiers": {}
+    },
+    "处处D": {
+      "rarity": "R",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 4,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "每轮默契+10",
+      "main_skill": "每轮联赛结算时，角色的默契度额外增加10",
+      "sub_skills": [
+        "开局时，全员逻辑增加2点",
+        "队员表演训练收益+1%",
+        "队员体能训练收益+1%"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "train_pct": {
+          "表演训练": 0.01,
+          "体能训练": 0.01
+        }
+      }
+    },
+    "耻辱下播": {
+      "rarity": "R",
+      "owned": false,
+      "level": 0,
+      "stars": 0,
+      "cost": 5,
+      "main_unlock_level": 10,
+      "sub_skill_unlock_stars": [
+        1,
+        1,
+        1,
+        2,
+        4
+      ],
+      "rule_tag": "单人播/训概率+10%",
+      "main_skill": "单人参加直播或训练时，有概率+10%收益",
+      "sub_skills": [
+        "开局时，全员感知增加8点",
+        "开局时，全员逻辑增加2点",
+        "队员表演训练收益+1%"
+      ],
+      "main_modifiers": {},
+      "sub_modifiers": {
+        "train_pct": {
+          "表演训练": 0.01
         }
       }
     }
@@ -395,7 +2344,14 @@
     }
   },
   "match_day_rules": {
-    "default_card_upgrades": 2
+    "default_card_upgrades": 1,
+    "upgrade_costs_by_target_level": {
+      "2": 100,
+      "3": 200
+    },
+    "recycle_pt": 30,
+    "shop_level_caps_card_level": true,
+    "note": "心得升级消耗PT且受商店等级上限限制（商店等级N=心得卡最高升至N级）"
   },
   "cards": {
     "闪闪发光": {
@@ -484,7 +2440,31 @@
     "暴言": {},
     "高能时刻": {},
     "联动": {},
-    "意志避险": {}
+    "意志避险": {},
+    "大发明家": {
+      "attr": "会心",
+      "base_stars": 3,
+      "synergy": "row_crit_and_adj_fighter",
+      "effect": "基础3★；每名相邻角色、每张同行其他会心卡各+2★；芯盒逻辑每满450+1★。特性：每回合首次会心回复0.15点行动值（对抗胜利后0.30点）"
+    },
+    "讨口子王": {
+      "attr": "闪避",
+      "base_stars": 3,
+      "synergy": "adj_dodge_and_sense",
+      "effect": "基础3★；本卡+3★，相邻有闪避卡再+3★；相邻角色最高感知每满250+1★。特性：每回合首次闪避后2、3号位回复连携值"
+    },
+    "抱头蹲防": {
+      "attr": "格挡"
+    },
+    "鲸落": {
+      "attr": ""
+    },
+    "钓鱼": {
+      "attr": "闪避"
+    },
+    "直觉闪身": {
+      "attr": "闪避"
+    }
   },
   "core_boxes": {
     "村好剑": {
@@ -580,7 +2560,7 @@
       "traits": []
     },
     "聚光灯": {
-      "max_slots": 3,
+      "max_slots": 1,
       "preferred_attrs": [],
       "pve_rows": [
         "#  #  #* #  #  #",
@@ -590,7 +2570,23 @@
         "#  #  #* #* #  #",
         "#  #  #  #* #  #"
       ],
-      "traits": []
+      "traits": [
+        {
+          "name": "星光引力",
+          "effect": "角色意志每提升200点，与该角色相邻的心得卡+1☆；攻击+1/☆、抗压+15/☆、同接+30/☆(1~50☆)/+60/☆(51☆+)",
+          "req": "动态成长"
+        },
+        {
+          "name": "独领风华",
+          "effect": "角色攻击+1/☆、抗压+15/☆",
+          "req": "芯盒中恰好有1名角色时生效"
+        },
+        {
+          "name": "万众加护",
+          "effect": "角色驻场增伤+0.1%/☆",
+          "req": "芯盒中恰好有1名角色时生效"
+        }
+      ]
     },
     "合锋破阵": {
       "max_slots": 3,

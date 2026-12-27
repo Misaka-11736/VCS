@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.1 deterministic local tactical solver (pure stdlib, < 15 ms)."""
+"""VCS v1.0.2 deterministic local tactical solver (pure stdlib, < 15 ms)."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from schedule_solver import solve_schedule_plan
 from store import (
     ONBOARDING_KEYS,
     TALENT_KEYS,
+    compute_active_modifiers,
     compute_team_talents,
     extract_modifiers_from_text,
     get_stream_max_people,
@@ -35,8 +36,14 @@ COUNTER_BEATS: dict[str, str] = {
 COUNTERED_BY: dict[str, str] = {v: k for k, v in COUNTER_BEATS.items()}
 
 STYLE_TO_ATTR: dict[str, str] = {
+    "七杀": "破招",
+    "破军": "闪避",
     "心之渊": "格挡",
     "鲨之海": "破招",
+    "铃音": "格挡",
+    "电音": "闪避",
+    "雏之翼": "会心",
+    "菲之剑": "破招",
 }
 
 _ATTR_WORDS = ("破招", "格挡", "会心", "闪避", "辐射")
@@ -513,15 +520,15 @@ def _solve_shop(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0:
         def _sell_prio(c: dict[str, Any]) -> tuple[int, str]:
             nm = _s(c["name"])
             attr = _card_attr(nm, c.get("attr"), db)
-            if nm in ("闪闪发光", "年功序列"):
+            if nm in ("闪闪发光", "年功序列", "大发明家", "讨口子王"):
                 return (2, nm)
             return (1 if (attr and attr in pref) else 0, nm)
         victim = _s(min(idle_bag, key=_sell_prio)["name"])
-        sell_line = f"【卖】差{gap_pt}PT，若不减购可回收背包闲卡【{victim}】"
+        sell_line = f"【卖】差{gap_pt}PT，若不减购可将无用废卡【{victim}】拖左侧回收(+30PT)，核心卡别卖"
     elif over_budget:
-        sell_line = f"【卖】差{gap_pt}PT，当前无闲置背包卡可卖，必须减购"
+        sell_line = f"【卖】差{gap_pt}PT，当前无闲置废卡可回收，必须减购"
     else:
-        sell_line = "【卖】无需卖卡（PT充足）"
+        sell_line = "【卖】有用核心卡别卖（仅无用废卡拖左侧回收+30PT/张）"
 
     # Line 3: 【放】 — only emit coordinates when full 6x6 grid is verified!
     cb_state = _d(ss.get("core_box"))
@@ -541,8 +548,19 @@ def _solve_shop(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0:
         place_line = f"【放】当前非完整6×6盘面，先退回完整芯盒页再看落格坐标{hint}"
 
     lines = [buy_line, sell_line, place_line]
+    mods = compute_active_modifiers(run, db)
+    extra_notes: list[str] = []
     if box_name and pref:
-        lines.append(f"【芯盒】{box_name} 推荐属性: {'/'.join(pref)} | 商店余PT {total_pt}")
+        extra_notes.append(f"{box_name}推荐:{'/'.join(pref)}")
+    if mods.get("cart_bulk_discount"):
+        extra_notes.append("一次买够:2~5张享95%~80%折")
+    rem_pt = total_pt - cart_cost
+    if rem_pt >= 100:
+        sh_lv = _i(sh.get("shop_level"))
+        cap_txt = f"上限={sh_lv}级" if sh_lv > 0 else "上限=商店等级"
+        extra_notes.append(f"余{rem_pt}PT可点【心得升级】(耗60~200PT,{cap_txt})")
+    if extra_notes:
+        lines.append("【提示】" + " | ".join(extra_notes))
 
     run_patch: dict[str, Any] = {}
     if box_name:
@@ -665,9 +683,19 @@ def _solve_combat_style(ss: dict[str, Any], db: dict[str, Any], run: dict[str, A
 def _solve_queue_strategy(ss: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:
     qs = _d(ss.get("queue_strategy"))
     ef = _norm_attr(qs.get("enemy_first_strategy"))
-    lines = ["【克制环】破招 > 格挡 > 会心 > 闪避 > 破招"]
+    of = _norm_attr(qs.get("our_strategy"))
+    rnd = _s(qs.get("round_label"))
+    burst = _s(qs.get("burst_rule"))
+    or_v, er_v = _i(qs.get("our_rating")), _i(qs.get("enemy_rating"))
+    hdr = f"【{rnd} · 爆点:{burst}】" if (rnd and burst) else (f"【{rnd}】" if rnd else "【克制环】")
+    lines = [f"{hdr}破招 > 格挡 > 会心 > 闪避 > 破招"]
     if ef and ef in COUNTERED_BY:
-        lines.append(f"【首发克制】敌方首发【{ef}】 ➔ 我方首发必选【{COUNTERED_BY[ef]}】")
+        need = COUNTERED_BY[ef]
+        rt_txt = f" ({or_v} VS {er_v})" if (or_v > 0 and er_v > 0) else ""
+        if of == need:
+            lines.append(f"【首发克制】已用【{of}】完克敌方【{ef}】{rt_txt}，直接开战！")
+        else:
+            lines.append(f"【首发克制】敌方【{ef}】 ➔ 我方切【{need}】克制碾压{rt_txt} (可点左上返回→编辑芯盒)")
     else:
         lines.append("【首发克制】未识敌方首发，优先保留主力克制策略")
     slots = _l(qs.get("slots"))
@@ -680,7 +708,7 @@ def _solve_queue_strategy(ss: dict[str, Any], run: dict[str, Any], t0: float) ->
             info.append(f"{nm}(已用:{used})" if used else nm)
         lines.append("【顺位】" + "  ".join(info))
     state_patch = {"intel_note": f"敌首发{ef}→克制{COUNTERED_BY[ef]}"} if ef in COUNTERED_BY else {}
-    return _out("QUEUE_STRATEGY", "队列策略 · 克制", lines, t0, state_patch=state_patch)
+    return _out("QUEUE_STRATEGY", f"{rnd or '队列策略'} · 克制", lines, t0, state_patch=state_patch)
 
 
 def _solve_companion(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:

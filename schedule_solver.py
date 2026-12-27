@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.1 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
+"""VCS v1.0.2 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from store import TALENT_KEYS, _is_valid_member_name, compute_active_modifiers, 
 
 _TRAIN_KINDS = ("体能训练", "策略训练", "表演训练")
 _TRAIN_SHORT = ("体", "策", "表")
-_DEF_RATES: tuple[tuple[int, int, int], ...] = ((66, 24, 22), (23, 52, 19), (20, 18, 39))
-_DEF_STRESS = {"stream": 20, "train": 30, "rest": -30, "emotion_talk": -56, "night_chat_all": -10, "blowout": 100}
+_DEF_RATES: tuple[tuple[int, int, int], ...] = ((50, 16, 16), (20, 39, 16), (20, 16, 40))
+_DEF_STRESS = {"stream": 20, "train": 30, "rest": -30, "emotion_talk": -50, "night_chat_all": -10, "blowout": 100}
 _DEF_GRADES = {"E-": 60, "E": 90, "E+": 150, "D-": 210, "D": 240, "D+": 270, "C-": 390, "C": 450}
 _DEF_SLOTS: tuple[tuple[int, int], ...] = ((12, 480), (13, 560), (14, 680))
 _CARD_SENSE_GATES: tuple[int, ...] = (600, 1500)
@@ -229,15 +229,20 @@ def solve_schedule_plan(
     gl = max(0.2, 1.0 + float(mods.get("logic_growth_pct") or 0.0))
     gs = max(0.2, 1.0 + float(mods.get("sense_growth_pct") or 0.0))
     tp_map = _d(mods.get("train_pct"))
+    train_all_pct = float(mods.get("train_all_pct") or 0.0)
     eff_rates: list[tuple[int, int, int]] = []
     for ki, rk in enumerate(rates):
-        mult = max(0.2, 1.0 + float(tp_map.get(_TRAIN_KINDS[ki]) or 0.0))
+        mult = max(0.2, 1.0 + float(tp_map.get(_TRAIN_KINDS[ki]) or 0.0) + train_all_pct)
         eff_rates.append((int(round(rk[0] * mult * gw)), int(round(rk[1] * mult * gl)), int(round(rk[2] * mult * gs))))
     rates = eff_rates
     stream_fans_mult = max(0.2, 1.0 + float(mods.get("stream_fans_pct") or 0.0))
     stream_pt_mult = max(0.2, 1.0 + float(mods.get("stream_pt_pct") or 0.0))
-    stream_d, train_d, rest_d = max(0, sr["stream"]), max(0, sr["train"]), abs(sr["rest"])
-    blowout, talk_d, night_d = sr["blowout"], abs(sr["emotion_talk"]), abs(sr["night_chat_all"])
+    stream_d = max(0, sr["stream"])
+    train_d = max(5, sr["train"] + int(mods.get("train_stress_delta") or 0))
+    rest_d = abs(sr["rest"])
+    blowout = sr["blowout"]
+    talk_d = abs(sr["emotion_talk"]) + int(mods.get("emotion_talk_bonus") or 0)
+    night_d = abs(sr["night_chat_all"])
 
     raw_char = resolve_char_alias(_s(sch.get("character")), db)
     char_name = raw_char if _is_valid_member_name(raw_char) else ""
@@ -280,7 +285,7 @@ def solve_schedule_plan(
             _i(sch.get("sense")) if (idx == active_idx and _i(sch.get("sense")) > 0) else _i(ms.get("sense")),
         ])
         mt = _d(m_tals.get(nm)) or _d(_d(chars_db.get(nm)).get("talents"))
-        if len(mt) < 4 and len(av_tals) == 4 and n == 4 and isinstance(av_tals[idx], dict):
+        if len(mt) < 4 and n >= 2 and len(av_tals) == n and isinstance(av_tals[idx], dict):
             mt = {**av_tals[idx], **mt}
         talents.append([_i(mt.get(k)) for k in TALENT_KEYS])
 
@@ -315,7 +320,7 @@ def solve_schedule_plan(
         run_patch["days_left"] = _i(top_bar.get("days_left"))
     if _l(ss.get("objectives")):
         run_patch["objectives"] = _l(ss.get("objectives"))
-    if len(av_tals) == 4:
+    if 2 <= len(av_tals) <= 4:
         run_patch["avatar_talents"] = av_tals
 
     title_hdr = "比赛日整备" if is_match_day else "日程规划"
@@ -456,7 +461,11 @@ def solve_schedule_plan(
     mode_tag = "终日压榨" if final_round else ("激进" if overdrive else "稳健")
     lines.append(f"【排班】({mode_tag}·余{days_left}天){prev_tag} " + " / ".join(parts))
 
-    eve_txt = f"晚间:夜聊全员-{night_d}" if has_night_chat else f"晚间:情绪管理→{_short(members[best['th']])}-{talk_d}({best['dp'][best['th']]}→{best['ep'][best['th']]})"
+    eve_txt = f"晚间:夜聊全员-{night_d}(1人-{night_d + 10})" if has_night_chat else f"晚间:情绪管理→{_short(members[best['th']])}-{talk_d}({best['dp'][best['th']]}→{best['ep'][best['th']]})"
+    if mods.get("has_miracle_cup") and not final_round:
+        eve_txt += " (或战【奇迹杯】赢+350PT/+10.5k粉/全员-10压)"
+    elif mods.get("has_date") and max(best["dp"]) >= 55:
+        eve_txt += " (若有【约会】可先白嫖-15压)"
     op: list[str] = []
     if has_sense and next_slot_pair:
         sl_lbl, sl_th = next_slot_pair
@@ -472,7 +481,7 @@ def solve_schedule_plan(
         cu_eff = _d(run_patch.get("card_upgrades")) or _d(run.get("card_upgrades"))
         u_used, u_max = _i(cu_eff.get("used")), _i(cu_eff.get("max"))
         if u_max > 0 and u_used < u_max:
-            lines.append(f"【心得升级】尚余 {u_max - u_used}/{u_max} 次升星额度，进赛前优先升主力相邻核心卡")
+            lines.append(f"【心得升级】尚余 {u_max - u_used}/{u_max} 次额度(耗60~200PT·上限=商店等级)，优先升主力相邻核心卡")
         cap_nm = resolve_char_alias(_s(run.get("captain")), db)
         cap_arb = _s(_d(_d(_d(db.get("characters")).get(cap_nm)).get("captain_buff")).get("arbitrage"))
         if cap_arb and int(mods.get("free_high_cards") or 0) > 0:

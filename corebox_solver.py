@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.1 Core Box 6x6 solver (Fighter-Anchor-First + BV1P7SgzLEnS upgrades)."""
+"""VCS v1.0.2 Core Box 6x6 solver (Fighter-Anchor-First + Spotlight 1-slot + row/adj synergy)."""
 
 from __future__ import annotations
 
@@ -578,12 +578,20 @@ def _assign_fighters_and_cards(
     blk_values.sort(reverse=True)
 
     # Order members by will + logic descending so main carry gets best slot 01
+    # Honor 精诚合作 (星瞳 slot-1 lock) when explicitly active in current_run
     members = list(current_run.get("members") or []) if isinstance(current_run, dict) else []
     mstats = current_run.get("member_stats") if isinstance(current_run, dict) and isinstance(current_run.get("member_stats"), dict) else {}
     def _carry_score(name: str) -> int:
         st = mstats.get(name, {}) if isinstance(mstats.get(name), dict) else {}
         return int(st.get("will") or 0) + int(st.get("logic") or 0)
     ranked_members = sorted(members, key=_carry_score, reverse=True)
+    lock_xt = bool(current_run.get("slot1_lock_xingtong")) or (
+        "精诚合作" in str(current_run.get("intel_note") or "")
+        or "精诚合作" in str(current_run.get("story_status") or "")
+    )
+    if lock_xt and "星瞳" in ranked_members:
+        ranked_members.remove("星瞳")
+        ranked_members.insert(0, "星瞳")
 
     fighter_placements: list[dict[str, Any]] = []
     for slot_i, (_, bi_pos) in enumerate(blk_values):
@@ -627,19 +635,22 @@ def _assign_fighters_and_cards(
             attr = str(c.get("attr") or db_entry.get("attr") or "")
             avail_cards.append({"name": cn, "attr": attr})
 
-    # Sort cards: 闪闪发光 first, then 年功序列, then preferred-attr cards, then others
+    # Sort cards: 闪闪发光 first, then 年功序列, then 大发明家/讨口子王, then preferred-attr cards, then others
     def _card_prio(c: dict[str, Any]) -> tuple[int, str]:
         nm, attr = c["name"], c["attr"]
         if nm == "闪闪发光":
             return (0, nm)
         if nm == "年功序列":
             return (1, nm)
-        if attr and attr in preferred_attrs:
+        if nm in ("大发明家", "讨口子王"):
             return (2, nm)
-        return (3, nm)
+        if attr and attr in preferred_attrs:
+            return (3, nm)
+        return (4, nm)
     avail_cards.sort(key=_card_prio)
 
     used_cells: set[int] = set()
+    placed_by_attr: dict[str, list[int]] = {}
     card_placements: list[dict[str, Any]] = []
     for c in avail_cards:
         free = [s for s in card_slots if s[0] not in used_cells]
@@ -650,6 +661,16 @@ def _assign_fighters_and_cards(
         if nm == "闪闪发光":
             best = max(free, key=lambda s: (s[3], s[1], 1 if s[2] else 0))
             reason = f"3×3覆盖{best[3]}张邻卡"
+        elif nm == "大发明家":
+            crit_rows = {idx // W for idx in placed_by_attr.get("会心", [])}
+            best = max(free, key=lambda s: (s[1] + (1 if (s[0] // W) in crit_rows else 0), s[1], 1 if s[2] else 0, s[3]))
+            reason = "同行会心+邻角色" if (best[0] // W) in crit_rows else "邻角色吃+2★"
+        elif nm == "讨口子王":
+            dodge_mask = 0
+            for didx in placed_by_attr.get("闪避", []):
+                dodge_mask |= _ADJ[didx]
+            best = max(free, key=lambda s: (1 if (dodge_mask & (1 << s[0])) else 0, s[1], 1 if s[2] else 0, s[3]))
+            reason = "邻闪避卡+3★" if (dodge_mask & (1 << best[0])) else "贴高感知角色"
         elif nm == "年功序列" or ("三角进攻" in box_name and any(s[1] >= 2 for s in free)):
             best = max(free, key=lambda s: (s[1] >= 2, s[1], 1 if s[2] else 0, s[3]))
             reason = "邻接≥2人吃+10★" if best[1] >= 2 else ("特殊格" if best[2] else "贴角色")
@@ -662,6 +683,8 @@ def _assign_fighters_and_cards(
         else:
             best = max(free, key=lambda s: (s[1], 1 if s[2] else 0, s[3]))
         used_cells.add(best[0])
+        if attr:
+            placed_by_attr.setdefault(attr, []).append(best[0])
         card_placements.append({
             "name": nm,
             "r": best[0] // W + 1,
@@ -731,7 +754,9 @@ def solve_core_box(
     special_mask = (live_special | init_special) if grid_ok else init_special
     k_val = int(cb.get("unlockable_k") or 0)
     members = run.get("members") if isinstance(run.get("members"), list) else []
-    target_b = min(3, max(1, len(members) if members else 3))
+    cb_entry = ((db.get("core_boxes") or {}).get(box_name) or {}) if isinstance(db.get("core_boxes"), dict) else {}
+    max_slots = int(cb_entry.get("max_slots") or (1 if "聚光灯" in box_name else 3))
+    target_b = min(max_slots, max(1, len(members) if members else max_slots))
 
     live_sol = _solve_from_mask(base_mask, k_val, target_b, special_mask, box_name)
     chosen_sol = live_sol

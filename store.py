@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.1 local game knowledge base & current-run persistence (pure stdlib)."""
+"""VCS v1.0.2 local game knowledge base & current-run persistence (pure stdlib)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def app_dir() -> str:
     return os.path.dirname(os.path.abspath(__file__))
 
 
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.0.2"
 
 
 def bump_version_base10(ver: str) -> str:
@@ -257,15 +257,15 @@ def _merge_modifiers(acc: dict[str, Any], incoming: dict[str, Any]) -> None:
         for tk, tv in tp_in.items():
             if isinstance(tv, (int, float)) and not isinstance(tv, bool):
                 tp[tk] = round(float(tp.get(tk, 0.0)) + float(tv), 4)
-    for fk in ("stream_fans_pct", "stream_pt_pct", "will_growth_pct", "logic_growth_pct", "sense_growth_pct"):
+    for fk in ("stream_fans_pct", "stream_pt_pct", "will_growth_pct", "logic_growth_pct", "sense_growth_pct", "train_all_pct"):
         v = incoming.get(fk)
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             acc[fk] = round(float(acc.get(fk, 0.0)) + float(v), 4)
-    for ik in ("stream_cap_bonus", "daily_stress_heal", "init_pt", "free_high_cards"):
+    for ik in ("stream_cap_bonus", "daily_stress_heal", "init_pt", "free_high_cards", "train_stress_delta", "emotion_talk_bonus", "card_upgrade_cap_bonus", "date_stress_heal"):
         v = incoming.get(ik)
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             acc[ik] = int(acc.get(ik, 0)) + int(v)
-    for bk in ("has_mercenary", "has_date", "has_night_chat", "extra_intel_prob", "can_swap_captain"):
+    for bk in ("has_mercenary", "has_date", "has_night_chat", "extra_intel_prob", "can_swap_captain", "has_miracle_cup", "cart_bulk_discount"):
         if incoming.get(bk):
             acc[bk] = True
 
@@ -274,6 +274,11 @@ def compute_active_modifiers(current_run: dict[str, Any], gamedata: dict[str, An
     """Aggregate exact modifiers from active protocols (level-matched) and active captain buff."""
     acc: dict[str, Any] = {
         "train_pct": {"体能训练": 0.0, "策略训练": 0.0, "表演训练": 0.0},
+        "train_all_pct": 0.0,
+        "train_stress_delta": 0,
+        "emotion_talk_bonus": 0,
+        "date_stress_heal": 0,
+        "card_upgrade_cap_bonus": 0,
         "stream_fans_pct": 0.0,
         "stream_pt_pct": 0.0,
         "will_growth_pct": 0.0,
@@ -286,6 +291,8 @@ def compute_active_modifiers(current_run: dict[str, Any], gamedata: dict[str, An
         "has_mercenary": False,
         "has_date": False,
         "has_night_chat": False,
+        "has_miracle_cup": False,
+        "cart_bulk_discount": False,
         "extra_intel_prob": False,
         "can_swap_captain": False,
     }
@@ -302,11 +309,29 @@ def compute_active_modifiers(current_run: dict[str, Any], gamedata: dict[str, An
         det = pdet.get(pn) if isinstance(pdet.get(pn), dict) else {}
         db_entry = protos_db.get(pn) if isinstance(protos_db.get(pn), dict) else {}
         lv = det.get("level") if isinstance(det.get("level"), int) and det.get("level") > 0 else 0
+        unlock_lv = int(db_entry.get("main_unlock_level") or 10)
         lv_entry = (db_entry.get("levels") or {}).get(str(lv)) if (lv and isinstance(db_entry.get("levels"), dict)) else None
+        if 1 <= lv < unlock_lv:
+            # LV.1~9: main skill is NOT unlocked yet; only sub-skills apply
+            if isinstance(lv_entry, dict) and isinstance(lv_entry.get("modifiers"), dict):
+                _merge_modifiers(acc, lv_entry["modifiers"])
+            elif isinstance(db_entry.get("sub_modifiers"), dict):
+                _merge_modifiers(acc, db_entry["sub_modifiers"])
+            elif db_entry.get("sub_skills"):
+                _merge_modifiers(acc, extract_modifiers_from_text(" ".join(str(x) for x in db_entry["sub_skills"])))
+            continue
         if isinstance(lv_entry, dict) and isinstance(lv_entry.get("modifiers"), dict):
             _merge_modifiers(acc, lv_entry["modifiers"])
-        elif isinstance(db_entry.get("modifiers"), dict):
+        elif isinstance(db_entry.get("modifiers"), dict) and db_entry.get("modifiers"):
             _merge_modifiers(acc, db_entry["modifiers"])
+            if isinstance(db_entry.get("main_modifiers"), dict):
+                # Merge any missing main flags (e.g. owned=False entries where modifiers may be omitted)
+                for mk, mv in db_entry["main_modifiers"].items():
+                    if mk not in db_entry["modifiers"]:
+                        _merge_modifiers(acc, {mk: mv})
+        elif isinstance(db_entry.get("main_modifiers"), dict) or isinstance(db_entry.get("sub_modifiers"), dict):
+            _merge_modifiers(acc, db_entry.get("main_modifiers") or {})
+            _merge_modifiers(acc, db_entry.get("sub_modifiers") or {})
         elif det.get("effect"):
             _merge_modifiers(acc, extract_modifiers_from_text(str(det["effect"])))
         else:
