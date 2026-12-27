@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.2 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
+"""VCS v1.0.3 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
 
 from __future__ import annotations
 
@@ -257,7 +257,9 @@ def solve_schedule_plan(
     overdrive = mode in ("overdrive", "aggressive")
     day_cap = (blowout - 1) if (overdrive or final_round) else 85
 
-    max_p = max(get_stream_max_people(run, db), 1 + int(mods.get("stream_cap_bonus") or 0))
+    ui_cap = _i(sch.get("stream_cap_ui"))
+    calc_cap = max(get_stream_max_people(run, db), 2 + int(mods.get("stream_cap_bonus") or 0))
+    max_p = max(ui_cap, calc_cap) if 1 <= ui_cap <= 4 else calc_cap
     has_night_chat = bool(mods.get("has_night_chat")) or bool(_d(run.get("protocol_effects")).get("has_night_chat")) or any("宏观调整" in str(p) for p in _l(run.get("run_protocols")))
 
     members: list[str] = []

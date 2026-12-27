@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.2 local game knowledge base & current-run persistence (pure stdlib)."""
+"""VCS v1.0.3 local game knowledge base & current-run persistence (pure stdlib)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def app_dir() -> str:
     return os.path.dirname(os.path.abspath(__file__))
 
 
-APP_VERSION = "1.0.2"
+APP_VERSION = "1.0.3"
 
 
 def bump_version_base10(ver: str) -> str:
@@ -791,7 +791,7 @@ def compute_team_talents(
 
 
 def get_stream_max_people(current_run: dict[str, Any], gamedata: dict[str, Any] | None = None) -> int:
-    """Return legal max simultaneous stream participants (1 + protocol stream_cap_bonus)."""
+    """Return legal max simultaneous stream participants (base 2 + protocol stream_cap_bonus)."""
     bonus = 0
     if isinstance(current_run, dict):
         eff = current_run.get("protocol_effects")
@@ -808,7 +808,7 @@ def get_stream_max_people(current_run: dict[str, Any], gamedata: dict[str, Any] 
         eq = gamedata.get("equipped_protocol_skills")
         if isinstance(eq, list) and any("天师Master" in str(p) for p in eq):
             bonus = 1
-    return 1 + max(0, bonus)
+    return 2 + max(0, bonus)
 
 
 def get_display_pills(run: dict[str, Any], db: dict[str, Any]) -> dict[str, str]:

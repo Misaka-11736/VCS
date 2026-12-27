@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.2 deterministic local tactical solver (pure stdlib, < 15 ms)."""
+"""VCS v1.0.3 deterministic local tactical solver (pure stdlib, < 15 ms)."""
 
 from __future__ import annotations
 
@@ -44,6 +44,8 @@ STYLE_TO_ATTR: dict[str, str] = {
     "电音": "闪避",
     "雏之翼": "会心",
     "菲之剑": "破招",
+    "砥牙": "承伤",
+    "武牙": "破招",
 }
 
 _ATTR_WORDS = ("破招", "格挡", "会心", "闪避", "辐射")
@@ -422,7 +424,7 @@ def _solve_subtab(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t
             if eff:
                 tag += f" ({eff})"
             parts.append(tag)
-        max_p = 1 + cap_bonus
+        max_p = 2 + cap_bonus
         if parts:
             lines.append("【已激活协议】" + "；".join(parts))
             if cap_bonus > 0:
@@ -664,15 +666,19 @@ def _solve_combat_style(ss: dict[str, Any], db: dict[str, Any], run: dict[str, A
     board_attrs = _d(cs.get("board_card_attrs"))
     styles = [_d(s) for s in _l(cs.get("styles")) if isinstance(s, dict) and _s(s.get("name"))]
 
+    names_set = {_s(s["name"]) for s in styles}
     best_name = ""
     best_sc = -1
-    for st in styles:
-        nm = _s(st["name"])
-        attr = _norm_attr(st.get("attr")) or STYLE_TO_ATTR.get(nm, "")
-        sc = _i(board_attrs.get(attr)) * 10 + (20 if attr in pref else 0)
-        if sc > best_sc:
-            best_sc = sc
-            best_name = f"{nm}({attr})" if attr else nm
+    if "砥牙" in names_set and "武牙" in names_set:
+        best_name = "砥牙(3号位承伤分担1号位50%抗压) 或 武牙(输出补破招)"
+    else:
+        for st in styles:
+            nm = _s(st["name"])
+            attr = _norm_attr(st.get("attr")) or STYLE_TO_ATTR.get(nm, "")
+            sc = _i(board_attrs.get(attr)) * 10 + (20 if attr in pref else 0)
+            if sc > best_sc:
+                best_sc = sc
+                best_name = f"{nm}({attr})" if attr else nm
     lines = [
         f"【流派】{_short(char_name) or '当前角色'} | {will_str}",
         f"【推荐】{best_name or '按芯盒主力属性选对应盾/剑流派'}",
@@ -724,6 +730,34 @@ def _solve_companion(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any]
     return _out("COMPANION_PICK", "同行选择", lines, t0)
 
 
+def _solve_card_upgrade(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:
+    cu = _d(ss.get("card_upgrade"))
+    sh_lv = _i(cu.get("shop_level")) or _i(_d(ss.get("top_bar")).get("shop_level"))
+    lim = _i(cu.get("limit_level")) or sh_lv
+    pt = _i(cu.get("pt")) or _i(_d(ss.get("top_bar")).get("pt"))
+    pref = _preferred_attrs(_s(run.get("core_box_name")), db)
+    cards = [_d(c) for c in _l(cu.get("cards")) if isinstance(c, dict) and _s(c.get("name"))]
+    cands = [c for c in cards if (lim == 0 or _i(c.get("level"), 0) == 0 or _i(c.get("level"), 0) < lim)]
+    univ = {"闪闪发光", "年功序列", "大发明家", "讨口子王", "高能时刻"}
+    def _prio(c: dict[str, Any]) -> tuple[int, int, str]:
+        nm = _s(c["name"])
+        attr = _card_attr(nm, c.get("attr"), db)
+        if nm in univ:
+            return (0, _i(c.get("level"), 1), nm)
+        if attr and attr in pref:
+            return (1, _i(c.get("level"), 1), nm)
+        return (2, _i(c.get("level"), 1), nm)
+    cands.sort(key=_prio)
+    cap_str = f"{lim}级" if lim > 0 else "商店等级"
+    lines = [f"【升级限制】商店等级 {sh_lv or '?'} ➔ 心得卡最高升至 {cap_str} (耗60~200PT/次 · 余{pt}PT)"]
+    if cands:
+        top_txt = "、".join(f"【{_s(c['name'])}】" + (f"(Lv.{_i(c['level'])})" if _i(c.get("level")) > 0 else "") for c in cands[:3])
+        lines.append(f"【优先升星】{top_txt}（先升主力相邻核心卡）")
+    else:
+        lines.append("【优先升星】当前可见卡已达升级上限，先提升商店等级或回商店买核心卡")
+    return _out("CARD_UPGRADE", f"心得升级 · 上限{cap_str}", lines, t0)
+
+
 def _solve_settlement(ss: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:
     tb = _d(ss.get("top_bar"))
     lines = [
@@ -760,6 +794,8 @@ def solve_tactics(
         return _solve_schedule(ss, db, run, mode, t0)
     if scene == "SHOP_CORE_BOX":
         return _solve_shop(ss, db, run, t0)
+    if scene == "CARD_UPGRADE":
+        return _solve_card_upgrade(ss, db, run, t0)
     if scene == "CORE_BOX":
         return _solve_core_box_scene(ss, db, run, mode, t0)
     if scene == "COMBAT_STYLE":

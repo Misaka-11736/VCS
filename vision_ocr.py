@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.2 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
+"""VCS v1.0.3 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
 
 Pure-local offline vision extractor built solely on onnxruntime, NumPy, and Pillow.
 Designed for both clean screenshots and real laptop photos (16:9, 16:10, 21:9,
@@ -42,9 +42,10 @@ DEFAULT_CARDS: tuple[str, ...] = (
     "狮子防守", "精准格挡", "逻辑走位", "逻辑防卫", "会心一击", "意志武器",
     "钢铁意志", "洞察破绽", "大厂人脉", "意志避险", "高能时刻", "摸头闪避",
     "暴言", "心眼", "钓鱼", "联动", "限流", "大发明家", "讨口子王", "抱头蹲防", "鲸落", "直觉闪身",
+    "磨刀石", "洞察要害",
 )
 DEFAULT_CORE_BOXES: tuple[str, ...] = ("三角进攻", "村好剑", "合锋破阵", "区域骑士", "聚光灯")
-DEFAULT_STYLES: tuple[str, ...] = ("心之渊", "鲨之海", "七杀", "破军", "铃音", "电音", "雏之翼", "菲之剑")
+DEFAULT_STYLES: tuple[str, ...] = ("心之渊", "鲨之海", "七杀", "破军", "铃音", "电音", "雏之翼", "菲之剑", "砥牙", "武牙")
 DEFAULT_STREAMS: tuple[str, ...] = (
     "弹唱歌会", "外卖判官", "Boss挑战", "练琴回", "主题歌会", "特别演出",
     "演奏回", "烤棉花糖", "清唱专场", "DD歌会", "游戏直播", "杂谈回", "歌回", "舞蹈回",
@@ -642,6 +643,8 @@ def _classify_scene(boxes: list[dict[str, Any]], full_text: str, entities: dict[
         return "COMPANION_PICK"
     if not is_tb and any(b["ry"] < 0.16 and "协议" in b["clean"] for b in boxes):
         return "PROTOCOL_WAREHOUSE"
+    if any(k in full_text for k in ("升级效果预览", "心得卡升级限制")):
+        return "CARD_UPGRADE"
     if any(k in full_text for k in ("进入比赛", "前往比赛", "购买心得", "心得升级", "MATCHDAY")) or ("比赛日" in full_text and not is_tb_header):
         return "MATCH_DAY_BASE"
     if any(k in full_text for k in ("准备出发", "选择日程", "开始日程")) and not is_tb:
@@ -665,17 +668,39 @@ def _classify_scene(boxes: list[dict[str, Any]], full_text: str, entities: dict[
 # Shared top bar & objectives
 # ---------------------------------------------------------------------------
 
+def _parse_star_badge(boxes: list[dict[str, Any]], full_text: str) -> int:
+    """Parse CoreBox total star badge, normalizing OCR tail glitches like ☆14日 -> 140."""
+    hdr = sorted(
+        [b for b in boxes if b["ry"] < 0.20 and 0.20 <= b["rx"] <= 0.55],
+        key=lambda b: (b["ry"], b["rx"]),
+    )
+    for b in hdr:
+        m = re.search(r"[★☆食]\s*([0-9][0-9日口Oo]{0,2})", b["clean"])
+        if m:
+            norm = m.group(1).translate(str.maketrans("日口Oo", "0000"))
+            if norm.isdigit():
+                val = int(norm)
+                if 1 <= val <= 999:
+                    return val
+    m2 = re.search(r"[★☆]\s*([0-9][0-9日口Oo]{0,2})", full_text)
+    if m2:
+        norm = m2.group(1).translate(str.maketrans("日口Oo", "0000"))
+        if norm.isdigit():
+            return int(norm)
+    return 0
+
+
 def _parse_top_bar(boxes: list[dict[str, Any]], full_text: str) -> dict[str, Any]:
     top = [b for b in boxes if b["ry"] <= 0.24]
     top_text = " ".join(b["clean"] for b in top)
-    m_stars = re.search(r"[★☆]\s*(\d{1,3})", full_text)
+    stars_val = _parse_star_badge(boxes, full_text)
     m_fans = re.search(r"(\d+(?:\.\d+)?)\s*[Kk]", top_text)
     m_pt = re.search(r"(?:UN|U)?(\d{2,5})\s*PT", top_text, re.I) or re.search(r"\d+\s*/\s*(\d{2,5})\s*PT", full_text, re.I)
-    m_days = re.search(r"距.*?(\d+)\s*天", full_text)
+    m_days = re.search(r"(?:剩余养成日|距[^\d]{0,6})\s*(\d+)\s*天", full_text)
     m_upg = re.search(r"已升级次数\D{0,4}(\d+)\s*/\s*(\d+)", full_text)
     m_shlv = re.search(r"商店等级\D{0,3}(\d+)", full_text)
     return {
-        "stars": int(m_stars.group(1)) if m_stars else 0,
+        "stars": stars_val,
         "fans_k": float(m_fans.group(1)) if m_fans else 0.0,
         "pt": int(m_pt.group(1)) if m_pt else 0,
         "date": "",
@@ -1415,6 +1440,41 @@ def _extract_schedule_avatar_talents(arr: np.ndarray) -> list[dict[str, int]]:
     return [dict(zip(_TALENT_ORDER, row)) for row in grid]
 
 
+def _scan_req_row_icons(arr: np.ndarray, x0_px: int, x1_px: int, y0_px: int, y1_px: int) -> list[tuple[float, str, float]]:
+    """Detect white talent glyph icons (歌/舞/游/杂) along a 直播要求 row left-to-right."""
+    h, w, _ = arr.shape
+    x0, x1 = max(0, x0_px), min(w, x1_px)
+    y0, y1 = max(0, y0_px), min(h, y1_px)
+    if x1 <= x0 + 8 or y1 <= y0 + 8:
+        return []
+    crop = arr[y0:y1, x0:x1]
+    R = crop[:, :, 0].astype(np.int16)
+    G = crop[:, :, 1].astype(np.int16)
+    B = crop[:, :, 2].astype(np.int16)
+    mx = np.maximum(np.maximum(R, G), B)
+    mn = np.minimum(np.minimum(R, G), B)
+    white = (R > 195) & (G > 195) & (B > 195) & ((mx - mn) < 45)
+    cl = np_morph_close(white, 3)
+    bn, _, bst, _ = np_connected_components(cl, connectivity=8)
+    bh_row = y1 - y0
+    min_area = max(35, int(bh_row * bh_row * 0.12))
+    icons: list[tuple[float, str, float]] = []
+    for i in range(1, bn):
+        bx, by, bw, bh_c, area = bst[i]
+        if area < min_area or bw > bh_row * 1.35:
+            continue
+        sub = white[by:by + bh_c, bx:bx + bw].astype(np.uint8)
+        lbl, sc = _classify_talent_glyph(sub)
+        if sc >= 0.72:
+            rx_c = (x0 + bx + bw * 0.5) / float(w)
+            if icons and (rx_c - icons[-1][0]) < 0.022:
+                if sc > icons[-1][2]:
+                    icons[-1] = (rx_c, lbl, sc)
+            else:
+                icons.append((rx_c, lbl, sc))
+    return icons
+
+
 def _extract_char_schedule(
     rgb: Image.Image,
     boxes: list[dict[str, Any]],
@@ -1426,15 +1486,50 @@ def _extract_char_schedule(
         arr = np.asarray(rgb)
     h, w, _ = arr.shape
     known_chars = entities["characters"]
+    stress_box = next((b for b in boxes if b["rx"] < 0.35 and 0.16 <= b["ry"] <= 0.38 and re.search(r"\d{1,3}\s*/\s*100", b["clean"])), None)
     char_name = ""
-    for b in sorted(boxes, key=lambda x: x["ry"]):
-        if b["rx"] < 0.35 and 0.08 <= b["ry"] <= 0.32:
-            nm = _match_character_name(b["clean"], known_chars)
-            if nm and not any(k in nm for k in ("总览", "技能", "芯盒", "心盒")):
-                char_name = nm
-                break
-
-    stress_box = next((b for b in boxes if b["rx"] < 0.35 and 0.18 <= b["ry"] <= 0.36 and re.search(r"\d{1,3}\s*/\s*100", b["clean"])), None)
+    name_cands = [b for b in boxes if b["rx"] < 0.35 and 0.08 <= b["ry"] <= 0.32 and not re.search(r"\d{1,3}\s*/\s*100", b["clean"])]
+    known_hits = []
+    for b in name_cands:
+        kn = _fuzzy_find(b["clean"], known_chars, CHAR_ALIASES, min_ratio=0.62)
+        if kn and not any(k in kn for k in ("总览", "技能", "芯盒", "心盒")):
+            known_hits.append((b, kn))
+    if known_hits:
+        if stress_box is not None:
+            known_hits.sort(key=lambda pair: abs(stress_box["ry"] - pair[0]["ry"]))
+        else:
+            known_hits.sort(key=lambda pair: pair[0]["ry"])
+        char_name = known_hits[0][1]
+    elif stress_box is not None:
+        # Never invent garbage unknown names like "啤里" from bright backgrounds;
+        # first try high-contrast direct line OCR crop directly above stress_box.
+        cy1 = max(2, int(h * (stress_box["ry0"] - 0.002)))
+        cy0 = max(0, int(h * (stress_box["ry0"] - 0.072)))
+        cx0 = max(0, int(w * 0.008))
+        cx1 = min(w, int(w * 0.22))
+        if cy1 > cy0 + 8 and cx1 > cx0 + 16:
+            crop_nm = rgb.crop((cx0, cy0, cx1, cy1))
+            rec_nm, rec_sc = ocr_rec_line(crop_nm)
+            kn_crop = _fuzzy_find(rec_nm, known_chars, CHAR_ALIASES, min_ratio=0.58)
+            if kn_crop and not any(k in kn_crop for k in ("总览", "技能", "芯盒", "心盒")):
+                char_name = kn_crop
+            elif rec_sc >= 0.85:
+                # Try dark-enhanced copy (boost subtle white text on bright window blinds)
+                g_arr = np.asarray(crop_nm.convert("L"), dtype=np.float32)
+                if g_arr.mean() > 165:
+                    inv = Image.fromarray(np.clip((g_arr - 210.0) * 5.0 + 128.0, 0, 255).astype(np.uint8)).convert("RGB")
+                    rec2, _ = ocr_rec_line(inv)
+                    kn2 = _fuzzy_find(rec2, known_chars, CHAR_ALIASES, min_ratio=0.55)
+                    if kn2 and not any(k in kn2 for k in ("总览", "技能", "芯盒", "心盒")):
+                        char_name = kn2
+        if not char_name:
+            for b in sorted(name_cands, key=lambda x: abs(stress_box["ry"] - x["ry"])):
+                dy = stress_box["ry"] - b["ry"]
+                if 0.012 <= dy <= 0.095 and b["rx0"] < 0.12:
+                    kn = _fuzzy_find(b["clean"], known_chars, CHAR_ALIASES, min_ratio=0.62)
+                    if kn and not any(k in kn for k in ("总览", "技能", "芯盒", "心盒")):
+                        char_name = kn
+                        break
     m_stress = re.search(r"(\d{1,3})\s*/\s*100(?:\s*[>→一\-]+\s*(\d{1,3})\s*/\s*100)?", full_text)
     stress_cur = int(m_stress.group(1)) if m_stress else 0
     stress_next = int(m_stress.group(2)) if (m_stress and m_stress.group(2)) else stress_cur
@@ -1479,7 +1574,7 @@ def _extract_char_schedule(
     )
     is_preview = bool(has_arrow_preview or green_preview)
 
-    m_cap = re.search(r"直播\s*[≤<sS]\s*(\d)", full_text)
+    m_cap = re.search(r"直播\D{0,4}[≤<≦]\s*([1-4])", full_text)
     stream_cap_ui = int(m_cap.group(1)) if m_cap else 0
 
     # Locate stream cards using BOTH "直播要求" OCR boxes AND paired green-tab anchors (Δx = 254 * s)
@@ -1576,9 +1671,20 @@ def _extract_char_schedule(
         reqs: dict[str, str] = {}
         unmet = 0
         req_pitch_fallback = (92.0 * s) / float(w)
+        scan_x0 = int(((rb["rx1"] - 0.004) if rb is not None else (ca["req_x0"] + 0.048)) * w)
+        scan_bh = max(16, int(((rb["ry1"] - rb["ry0"]) * h * 1.15) if rb is not None else (28 * s)))
+        row_icons = _scan_req_row_icons(
+            arr,
+            scan_x0,
+            int(cx1 * w),
+            int(req_ry * h - scan_bh * 0.55),
+            int(req_ry * h + scan_bh * 0.55),
+        )
         for ti, (cur_n, tot_n, tok_rx0, tok_ry0, tok_ry1, can_probe_icon) in enumerate(req_tokens[:4]):
             icon_lbl, icon_sc = ("", 0.0)
-            if can_probe_icon:
+            if len(row_icons) >= len(req_tokens) and ti < len(row_icons):
+                icon_lbl, icon_sc = row_icons[ti][1], row_icons[ti][2]
+            elif can_probe_icon:
                 # If OCR packed the badge icon glyph into tok_rx0 (e.g. "A03"), probe both left & slightly inside
                 icon_lbl, icon_sc = _detect_icon_talent_left_of(rgb, tok_rx0, tok_ry0, tok_ry1)
                 if icon_sc < 0.52 and ti > 0:
@@ -1605,7 +1711,7 @@ def _extract_char_schedule(
         for cb in card_band:
             txt = cb["clean"]
             # Check host / participant bonus rows first
-            m_role = re.search(r"(主持[人入]|参与[者老省])\s*(意志|逻辑|感知)(?:\s*[+＋]\s*(\d{1,3}))?", txt)
+            m_role = re.search(r"(主持[人入]?|参与[者老省]?)\s*(意志|逻辑|感知)(?:\s*[+＋]\s*(\d{1,3}))?", txt)
             if m_role:
                 role_s, attr_s, val_s = m_role.group(1), m_role.group(2), m_role.group(3)
                 val_n = int(val_s) if val_s else 0
@@ -1632,7 +1738,7 @@ def _extract_char_schedule(
                     # Exclude small stat-bonus +N values that belong to a 参与者/主持人 label on the same row
                     has_role_left = any(
                         abs(ob["ry"] - cb["ry"]) < 0.022 and 0.0 < (cb["rx"] - ob["rx"]) < 0.12
-                        and re.search(r"(?:主持[人入]|参与[者老省])", ob["clean"])
+                        and re.search(r"(?:主持[人入]?|参与[者老省]?)", ob["clean"])
                         for ob in card_band
                     )
                     if not has_role_left:
@@ -1915,7 +2021,10 @@ def _extract_right_panel_cards(
 
     bag: list[dict[str, Any]] = []
     seen: set[str] = set()
-    skip_words = ("装备心得", "更换机体", "保存并退出", "队列", "待购买", "可解锁")
+    skip_words = (
+        "装备心得", "更换机体", "保存并退出", "队列", "待购买", "可解锁",
+        "通过", "或者", "前往", "获得", "拖动", "即可", "上场", "心得商店", "刷新", "列表",
+    )
     exact_skip = {"购买", "回收", "买入", "刷新"}
 
     if tiles:
@@ -1936,7 +2045,7 @@ def _extract_right_panel_cards(
                 continue
             n_bs.sort(key=lambda b: b["rx"])
             raw = _clean_text("".join(b["clean"] for b in n_bs))
-            if len(raw) < 2 or re.fullmatch(r"[\d\s]+", raw):
+            if not (2 <= len(raw) <= 7) or re.fullmatch(r"[\d\s]+", raw) or any(s in raw for s in skip_words):
                 continue
             nm = _resolve_text(raw, entities["cards"], CARD_ALIASES, min_ratio=0.72)
             if nm in seen:
@@ -1961,14 +2070,14 @@ def _extract_right_panel_cards(
         if bag:
             return bag
 
-    # OCR-only fallback (still pairs 待购买 directly above card name!)
+    # OCR-only fallback (strictly requires known card name — rejects empty-panel placeholder sentences!)
     for b in sorted(boxes, key=lambda x: (round(x["ry"], 1), x["rx"])):
         if b["rx"] < rx0_f or b["ry"] < ry0_f or any(s in b["clean"] for s in skip_words):
             continue
-        if len(b["clean"]) < 2 or re.fullmatch(r"[\d\sA-Za-z]+", b["clean"]):
+        if not (2 <= len(b["clean"]) <= 7) or re.fullmatch(r"[\d\sA-Za-z]+", b["clean"]):
             continue
-        nm = _resolve_text(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.72)
-        if nm in seen:
+        nm = _resolve_text(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.76)
+        if nm not in entities["cards"] or nm in seen:
             continue
         seen.add(nm)
         in_cart = is_shop and any(
@@ -2093,10 +2202,9 @@ def _extract_core_and_shop(
     box_name = next((cb for cb in entities["core_boxes"] if cb in full_text), "")
     if not box_name:
         box_name = _fuzzy_find(full_text, entities["core_boxes"], CORE_BOX_ALIASES, min_ratio=0.68)
-    m_unl = re.search(r"可解锁格子数\D{0,3}(\d)", full_text)
+    m_unl = re.search(r"可解锁格子数\D{0,4}(\d{1,2})", full_text)
     unlockable_k = int(m_unl.group(1)) if m_unl else 0
-    m_stars = re.search(r"[★☆]\s*(\d{1,3})", full_text)
-    stars = int(m_stars.group(1)) if m_stars else 0
+    stars = _parse_star_badge(boxes, full_text)
 
     anchor = _find_grid_anchor(arr)
     grid_locked_ok = anchor is not None
@@ -2163,6 +2271,7 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
         "team_board_subtab": {"tab": "", "record_score": 0, "challenge_level": 0, "cards": [], "protocols": []},
         "schedule": {"character": "", "stress_cur": 0, "stress_next": 0, "stress_bar_est": None, "is_preview": False, "will": 0, "logic": 0, "sense": 0, "current_plan": "", "stream_cap_ui": 0, "scheduled_slots": [], "avatar_talents": [], "sub_mode": "overview", "streams": [], "trainings": [], "has_mercenary_opt": False},
         "shop": {"shop_level": 0, "refreshes_left": 0, "cart_cost": 0, "total_pt": 0, "items": [], "bag_cards": [], "core_box_name": "", "unlockable_k": 0, "stars": 0},
+        "card_upgrade": {"shop_level": 0, "limit_level": 0, "pt": 0, "cards": []},
         "core_box": {"core_box_name": "", "stars": 0, "unlockable_k": 0, "grid_locked_ok": False, "cells": [], "mechas": [], "bag_cards": []},
         "combat_style": {"character": "", "will": 0, "styles": [], "board_card_attrs": {}},
         "queue_strategy": {"slots": [], "enemy_members": [], "enemy_first_strategy": "", "intel_lines": []},
@@ -2181,6 +2290,32 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
         cb, sp = _extract_core_and_shop(arr, boxes, full_text, entities, is_shop=(scene == "SHOP_CORE_BOX"), hud_rects=hud_rects)
         state["core_box"] = cb
         state["shop"] = sp
+    elif scene == "CARD_UPGRADE":
+        m_sl = re.search(r"商店等级\D{0,3}(\d)", full_text)
+        m_lim = re.search(r"升级限制\D{0,3}(\d)", full_text)
+        lv_bs = [b for b in boxes if re.search(r"(?:等级|级)\s*(\d)", b["clean"])]
+        up_cards: list[dict[str, Any]] = []
+        seen_uc: set[str] = set()
+        for b in sorted(boxes, key=lambda x: (round(x["ry"], 1), x["rx"])):
+            if not (2 <= len(b["clean"]) <= 7) or any(w in b["clean"] for w in ("升级", "商店", "预览", "限制", "心得", "等级", "相邻", "攻击", "抗压")):
+                continue
+            nm = _resolve_text(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.76)
+            if nm not in entities["cards"] or nm in seen_uc:
+                continue
+            seen_uc.add(nm)
+            lv_val = 0
+            near_lvs = [lb for lb in lv_bs if abs(lb["rx"] - b["rx"]) < 0.08 and 0.0 < (b["ry"] - lb["ry"]) < 0.14]
+            if near_lvs:
+                near_lvs.sort(key=lambda lb: b["ry"] - lb["ry"])
+                ml = re.search(r"(?:等级|级)\s*(\d)", near_lvs[0]["clean"])
+                lv_val = int(ml.group(1)) if ml else 0
+            up_cards.append({"name": nm, "level": lv_val})
+        state["card_upgrade"] = {
+            "shop_level": int(m_sl.group(1)) if m_sl else top_bar.get("shop_level", 0),
+            "limit_level": int(m_lim.group(1)) if m_lim else (int(m_sl.group(1)) if m_sl else 0),
+            "pt": top_bar.get("pt", 0),
+            "cards": up_cards,
+        }
     elif scene == "COMBAT_STYLE":
         left_bs = [b for b in boxes if b["rx"] < 0.34]
         left_txt = " ".join(b["clean"] for b in left_bs)

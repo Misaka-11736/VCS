@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.2 Core Box 6x6 solver (Fighter-Anchor-First + Spotlight 1-slot + row/adj synergy)."""
+"""VCS v1.0.3 Core Box 6x6 solver (Fighter-Anchor-First + Spotlight 1-slot + row/adj synergy)."""
 
 from __future__ import annotations
 
