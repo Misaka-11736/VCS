@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.4 local game knowledge base & current-run persistence (pure stdlib)."""
+"""VCS v1.0.6 local game knowledge base & current-run persistence (pure stdlib)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def app_dir() -> str:
     return os.path.dirname(os.path.abspath(__file__))
 
 
-APP_VERSION = "1.0.5"
+APP_VERSION = "1.0.6"
 
 
 def bump_version_base10(ver: str) -> str:
@@ -697,10 +697,10 @@ def parse_card_tooltip_to_dsl(
     if not full or ("摆放效果" not in full and "相邻角色获得" not in full):
         return "", {}
 
-    lvl = max(1, min(5, int(level or 1)))
+    lvl = max(1, min(9, int(level or 1)))
     m_lv = re.search(r"等级\s*(\d)", full)
     if m_lv:
-        lvl = max(1, min(5, int(m_lv.group(1))))
+        lvl = max(1, min(9, int(m_lv.group(1))))
 
     attr = _clean_str(fallback_attr)
     m_attr = re.search(r"(破招|格挡|会心|闪避)类心得卡", full)
@@ -747,7 +747,7 @@ def parse_card_tooltip_to_dsl(
         extra_step = round(extra_l1 * 0.5, 2)
 
     if extra_l1 > 0:
-        quality, price_pt, star_cap = "紫", 360, 25
+        quality, price_pt, star_cap = "紫", 240, 25
     elif atk_l1 > 0 and has_trait:
         quality, price_pt, star_cap = "蓝", 120, 20
     else:
@@ -779,18 +779,53 @@ def parse_card_tooltip_to_dsl(
 
     def _parse_target(rhs: str, default_target: str = "self") -> str:
         if "周围8格" in rhs:
-            return "self_and_nbr8"
+            is_only = "其他" in rhs
+            hit_attrs = [a for a in ("破招", "格挡", "会心", "闪避") if a in rhs]
+            if hit_attrs:
+                return f"{'nbr8_only_attr' if is_only else 'self_and_nbr8_attr'}:{','.join(hit_attrs)}"
+            return "nbr8_only" if is_only else "self_and_nbr8"
         if "全盘" in rhs:
             for a in ("破招", "格挡", "会心", "闪避"):
                 if f"{a}卡" in rhs:
                     return f"board_attr:{a}"
             return "board_all"
-        if "相邻" in rhs:
+        if "同行" in rhs:
+            is_only = "其他" in rhs
             for a in ("破招", "格挡", "会心", "闪避"):
                 if f"{a}卡" in rhs:
-                    return f"self_and_adj4_attr:{a}"
-            return "self_and_adj4"
+                    return f"{'row_only_attr' if is_only else 'self_and_row_attr'}:{a}"
+            return "row_only" if is_only else "self_and_row"
+        if "同列" in rhs:
+            is_only = "其他" in rhs
+            for a in ("破招", "格挡", "会心", "闪避"):
+                if f"{a}卡" in rhs:
+                    return f"{'col_only_attr' if is_only else 'self_and_col_attr'}:{a}"
+            return "col_only" if is_only else "self_and_col"
+        if "相邻" in rhs:
+            is_only = "其他" in rhs
+            for a in ("破招", "格挡", "会心", "闪避"):
+                if f"{a}卡" in rhs:
+                    return f"{'adj4_only' if is_only else 'self_and_adj4_attr'}:{a}" if not is_only else "adj4_only"
+            return "adj4_only" if is_only else "self_and_adj4"
         return default_target
+
+    # Exact-count & isolated (0-neighbor / no-attr) & pure-attribute column rules
+    for op_name, kw in (("same_col_other", "同列"), ("same_row_other", "同行")):
+        for m in re.finditer(rf"{kw}无(?:其他)?(破招|格挡|会心|闪避)?(?:心得)?卡[:：]([^★☆]{{0,18}})[★☆][+＋](\d+)", p_flat):
+            rules.append({"op": op_name, "attr": m.group(1) or "*", "mode": "exact", "count": 0, "target": _parse_target(m.group(2)), "stars": int(m.group(3))})
+        for m in re.finditer(rf"{kw}恰好(\d+)张(?:破招|格挡|会心|闪避)?(?:心得)?卡[:：]([^★☆]{{0,18}})[★☆][+＋](\d+)", p_flat):
+            cnt_other = max(0, int(m.group(1)) - 1)
+            t_def = "self_and_col" if op_name == "same_col_other" else "self_and_row"
+            rules.append({"op": op_name, "attr": "*", "mode": "exact", "count": cnt_other, "target": _parse_target(m.group(2), t_def), "stars": int(m.group(3))})
+        for m in re.finditer(rf"{kw}(?:其他)?(?:心得)?卡均为(破招|格挡|会心|闪避)卡[:：]([^★☆]{{0,18}})[★☆][+＋](\d+)", p_flat):
+            t_def = f"{'self_and_col_attr' if op_name == 'same_col_other' else 'self_and_row_attr'}:{m.group(1)}"
+            rules.append({"op": op_name, "attr": m.group(1), "mode": "all_attr", "target": _parse_target(m.group(2), t_def), "stars": int(m.group(3))})
+    for m in re.finditer(r"相邻无(破招|格挡|会心|闪避)?(?:心得)?卡[:：]([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
+        rules.append({"op": "adj4_cards", "attr": m.group(1) or "*", "mode": "exact", "count": 0, "target": _parse_target(m.group(2)), "stars": int(m.group(3))})
+    for m in re.finditer(r"相邻恰好(\d+)张(破招|格挡|会心|闪避)?(?:心得)?卡[:：]([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
+        t_rhs = m.group(3)
+        t_def = "self_and_adj4" if ("和该卡" in t_rhs or "及该卡" in t_rhs) else "self"
+        rules.append({"op": "adj4_cards", "attr": m.group(2) or "*", "mode": "exact", "count": int(m.group(1)), "target": _parse_target(t_rhs, t_def), "stars": int(m.group(4))})
 
     # Same-col / same-row rules
     for op_name, kw in (("same_col_other", "同列"), ("same_row_other", "同行")):
@@ -834,10 +869,15 @@ def parse_card_tooltip_to_dsl(
             "step": int(m.group(2)), "target": _parse_target(m.group(3)), "stars": int(m.group(4)),
         })
 
-    # Team sense threshold / box logic per step
-    for m in re.finditer(r"全队感知达到(\d+)[:：]([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
+    # Team sense threshold / team sense per step / box logic per step
+    for m in re.finditer(r"全队(?:总)?感知达到(\d+)[:：]([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
         rules.append({
             "op": "team_stat_gte", "stat": "sense", "threshold": int(m.group(1)),
+            "target": _parse_target(m.group(2)), "stars": int(m.group(3)),
+        })
+    for m in re.finditer(r"全队(?:总)?感知每满(\d+)(?:再)?[:：]?([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
+        rules.append({
+            "op": "team_stat_per", "stat": "sense", "step": int(m.group(1)),
             "target": _parse_target(m.group(2)), "stars": int(m.group(3)),
         })
     for m in re.finditer(r"芯盒逻辑每(?:满|提升)(\d+)[:：]([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
@@ -877,12 +917,18 @@ def format_card_dsl_summary(name: str, entry: dict[str, Any]) -> str:
         st = int(r.get("stars") or 0)
         tgt = str(r.get("target") or "self")
         tgt_zh = (
-            "周围8格" if tgt == "self_and_nbr8"
-            else ("相邻4格" if tgt == "self_and_adj4"
-                  else ("全盘" if tgt == "board_all"
-                        else (f"全盘{tgt.split(':')[1]}" if tgt.startswith("board_attr:")
-                              else (f"邻{tgt.split(':')[1]}" if tgt.startswith("self_and_adj4_attr:") else "本卡"))))
+            "周围8格" if tgt in ("self_and_nbr8", "nbr8_only")
+            else (f"8格{tgt.split(':')[1]}" if tgt.startswith(("self_and_nbr8_attr:", "nbr8_only_attr:"))
+                  else ("同行" if tgt in ("self_and_row", "row_only")
+                        else (f"同行{tgt.split(':')[1]}" if tgt.startswith(("self_and_row_attr:", "row_only_attr:"))
+                              else ("同列" if tgt in ("self_and_col", "col_only")
+                                    else (f"同列{tgt.split(':')[1]}" if tgt.startswith(("self_and_col_attr:", "col_only_attr:"))
+                                          else ("相邻4格" if tgt in ("self_and_adj4", "adj4_only")
+                                                else ("全盘" if tgt == "board_all"
+                                                      else (f"全盘{tgt.split(':')[1]}" if tgt.startswith("board_attr:")
+                                                            else (f"邻{tgt.split(':')[1]}" if tgt.startswith("self_and_adj4_attr:") else "本卡")))))))))
         )
+        mode_s = str(r.get("mode") or "exists")
         if op == "base_level":
             bc = int(r.get("base_const") or 0)
             parts.append(f"L+{bc}★" if bc else "L★")
@@ -892,20 +938,23 @@ def format_card_dsl_summary(name: str, entry: dict[str, Any]) -> str:
             parts.append(f"特殊格+{st}★")
         elif op == "adj_fighter_any":
             parts.append(f"邻≥{r.get('min_fighters',1)}人→{tgt_zh}+{st}★")
+        elif op == "adj_fighter_exact":
+            parts.append(f"邻恰好{r.get('count',1)}人→{tgt_zh}+{st}★")
         elif op == "adj_fighter_count":
             parts.append(f"每邻人+{st}★")
-        elif op == "same_col_other":
+        elif op in ("same_col_other", "same_row_other", "nbr8_cards", "adj4_cards"):
+            lbl = {"same_col_other": "同列", "same_row_other": "同行", "nbr8_cards": "8格", "adj4_cards": "邻"}[op]
             a = "" if r.get("attr") in ("", "*") else r.get("attr")
-            parts.append(f"同列{a}+{st}★" + ("/张" if r.get("mode") == "per_card" else ""))
-        elif op == "same_row_other":
-            a = "" if r.get("attr") in ("", "*") else r.get("attr")
-            parts.append(f"同行{a}+{st}★" + ("/张" if r.get("mode") == "per_card" else ""))
-        elif op == "nbr8_cards":
-            a = "" if r.get("attr") in ("", "*") else r.get("attr")
-            parts.append(f"8格{a}→{tgt_zh}+{st}★")
-        elif op == "adj4_cards":
-            a = "" if r.get("attr") in ("", "*") else r.get("attr")
-            parts.append(f"邻{a}卡+{st}★" + ("/张" if r.get("mode") == "per_card" else ""))
+            if mode_s == "exact":
+                cnt_v = int(r.get("count", 0))
+                cond = f"{lbl}无{a}卡" if cnt_v == 0 else f"{lbl}恰好{cnt_v}{a}"
+            elif mode_s == "all_attr":
+                cond = f"{lbl}纯{a}"
+            elif mode_s == "per_card":
+                cond = f"每{lbl}{a}"
+            else:
+                cond = f"{lbl}{a}"
+            parts.append(f"{cond}→{tgt_zh}+{st}★")
         elif op == "adj_fighter_stat_gte":
             sn = {"will": "意志", "logic": "逻辑", "sense": "感知"}.get(str(r.get("stat")), "属性")
             parts.append(f"邻{sn}≥{r.get('threshold')}→{tgt_zh}+{st}★")
@@ -914,8 +963,10 @@ def format_card_dsl_summary(name: str, entry: dict[str, Any]) -> str:
             parts.append(f"邻{sn}/{r.get('step')}→{tgt_zh}+{st}★")
         elif op == "team_stat_gte":
             parts.append(f"队感≥{r.get('threshold')}→{tgt_zh}+{st}★")
+        elif op == "team_stat_per":
+            parts.append(f"队感/{r.get('step')}→{tgt_zh}+{st}★")
         elif op == "box_stat_per":
-            parts.append(f"盒逻/{r.get('step')}+{st}★")
+            parts.append(f"盒逻/{r.get('step')}→{tgt_zh}+{st}★")
     return f"【{name}】({attr}·{qual}·上限{cap}★·{known}): " + (" / ".join(parts) if parts else "待采词条")
 
 

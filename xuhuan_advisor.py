@@ -1,4 +1,4 @@
-"""VCS v1.0.5 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
+"""VCS v1.0.6 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
 
 Read-only Pull-Based Snapshot + PP-OCRv5 mobile ONNX + Declarative DSL QAP/Steiner solver.
 Zero network calls, zero memory reads, zero input simulation, zero background polling.
@@ -819,7 +819,7 @@ def main() -> None:
     sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
     sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.105")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.106")
     except Exception:
         pass
 

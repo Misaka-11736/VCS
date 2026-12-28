@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.4 deterministic local tactical solver (pure stdlib, < 15 ms)."""
+"""VCS v1.0.6 deterministic local tactical solver (pure stdlib, < 45 ms)."""
 
 from __future__ import annotations
 
@@ -139,6 +139,60 @@ def _parse_star_target(ss: dict[str, Any], run: dict[str, Any]) -> int:
             if m:
                 return int(m.group(1))
     return 0
+
+
+def _parse_trait_target(ss: dict[str, Any], run: dict[str, Any]) -> int:
+    for src in (_l(ss.get("objectives")), _l(run.get("objectives"))):
+        for it in src:
+            od = _d(it)
+            if od.get("done"):
+                continue
+            m = re.search(r"激活\s*(\d+)\s*条心得卡特性", _s(od.get("text")))
+            if m:
+                return int(m.group(1))
+    return 0
+
+
+def _relay_inherit_cost(card_name: str, db: dict[str, Any]) -> int:
+    cards_db = _d(db.get("cards"))
+    ce = _d(cards_db.get(card_name))
+    if _i(ce.get("inherit_cost")) > 0:
+        return _i(ce.get("inherit_cost"))
+    rr = _d(_d(db.get("trophies")).get("relay_rules"))
+    cmap = _d(rr.get("inherit_cost_by_quality"))
+    qual = _s(ce.get("quality")) or "绿"
+    return _i(cmap.get(qual), {"绿": 2000, "蓝": 6000, "紫": 12000, "金": 25000, "SSR": 25000}.get(qual, 2000))
+
+
+def _relay_knapsack(cards: list[dict[str, Any]], budget: int, db: dict[str, Any]) -> list[tuple[str, int, int]]:
+    """Select max-value subset of relay cards fitting within record_score budget."""
+    items: list[tuple[str, int, int]] = []  # (name, cost, value)
+    cards_db = _d(db.get("cards"))
+    for c in cards:
+        nm = _s(c.get("name"))
+        if not nm or nm.upper() == "NONE":
+            continue
+        cost = _relay_inherit_cost(nm, db)
+        ce = _d(cards_db.get(nm))
+        rar = _i(ce.get("rarity"), 1)
+        lv = max(1, _i(c.get("level"), 1))
+        val = rar * 100 + lv * 12 + (25 if ce.get("has_trait") else 0)
+        items.append((nm, cost, val))
+    if budget <= 0 or not items:
+        return items
+    best_val = -1
+    best_sub: list[tuple[str, int, int]] = []
+    n_it = min(len(items), 12)
+    for mask in range(1, 1 << n_it):
+        sc = sv = 0
+        for i in range(n_it):
+            if mask & (1 << i):
+                sc += items[i][1]
+                sv += items[i][2]
+        if sc <= budget and sv > best_val:
+            best_val = sv
+            best_sub = [items[i] for i in range(n_it) if mask & (1 << i)]
+    return best_sub
 
 
 def _enemy_counter_attr(run: dict[str, Any]) -> str:
@@ -445,16 +499,26 @@ def _solve_subtab(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t
     lines: list[str] = []
 
     if tab == "relay":
+        raw_rc = []
         clean_cards = []
         for c in _l(sub.get("cards")):
             cd = _d(c)
             nm = _s(cd.get("name"))
             if not nm or nm.upper() == "NONE" or re.fullmatch(r"等级\s*\d+", nm):
                 continue
+            raw_rc.append(cd)
             lvl = _i(cd.get("level"))
-            clean_cards.append(f"{nm}(等级{lvl})" if lvl > 0 else nm)
+            cost = _relay_inherit_cost(nm, db)
+            tag = f"{nm}(Lv.{lvl}/{cost//1000}k)" if lvl > 0 else f"{nm}({cost//1000}k)"
+            clean_cards.append(tag)
         if clean_cards:
             lines.append(f"【中继初始卡】({len(clean_cards)}张): " + "、".join(clean_cards))
+            budget = _i(run.get("record_score"))
+            if budget > 0:
+                picks = _relay_knapsack(raw_rc, budget, db)
+                if picks:
+                    used = sum(p[1] for p in picks)
+                    lines.append(f"【留卡背包 {used}/{budget}】推荐: " + "、".join(p[0] for p in picks))
         else:
             lines.append("【中继初始卡】(0张): 暂未携带")
         title = "团队看板 · 中继空间"
@@ -726,8 +790,12 @@ def _solve_shop(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0:
 def _solve_core_box_scene(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], mode: str, t0: float) -> dict[str, Any]:
     cb_state = _d(ss.get("core_box"))
     star_target = _parse_star_target(ss, run)
+    trait_target = _parse_trait_target(ss, run)
     counter_attr = _enemy_counter_attr(run)
-    cb_res = solve_core_box(cb_state, run, db, mode=mode, mode_type="pve", star_target=star_target, counter_attr=counter_attr)
+    cb_res = solve_core_box(
+        cb_state, run, db, mode=mode, mode_type="pve",
+        star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
+    )
     box_name = cb_res["core_box_name"]
     order = cb_res["unlock_order"]
     k_tgt = cb_res["unlock_k_target"]
@@ -759,6 +827,8 @@ def _solve_core_box_scene(ss: dict[str, Any], db: dict[str, Any], run: dict[str,
         lines.append(f"【换盒建议】切【{alt['box_name']}】预计战力+{alt['gain_pct']}% (☆{alt['pred_stars']})")
     elif star_target > 0 and not cb_res.get("star_gate_met"):
         lines.append(f"【星数警报】当前预计☆{pred_s} < 目标☆{star_target}，需补卡/升星/开格")
+    elif trait_target > 0 and not cb_res.get("trait_gate_met"):
+        lines.append(f"【特性警报】特殊格特性卡 {cb_res.get('feat_on_special', 0)}/{trait_target}，将蓝/紫/金卡移入特殊格")
 
     meta = {
         "core_box_name": box_name,
@@ -1021,21 +1091,30 @@ def _solve_pre_run_relay(ss: dict[str, Any], db: dict[str, Any], run: dict[str, 
     rel = _d(ss.get("pre_run_relay"))
     cards_db = _d(db.get("cards"))
     cards = [_d(c) for c in _l(rel.get("cards")) if isinstance(c, dict) and _s(c.get("name"))]
+    budget = _i(run.get("record_score"))
     # Score each card on a starter 1-fighter 6-cell Day-1 board
     starter_cb = {"core_box_name": _s(run.get("core_box_name")) or "三角进攻", "unlockable_k": 2, "bag_cards": []}
-    ranked: list[tuple[float, str, int, bool]] = []
+    ranked: list[tuple[float, str, int, bool, int]] = []
     for c in cards:
         nm = _s(c["name"])
         res = solve_core_box({**starter_cb, "bag_cards": [c]}, {"members": ["主力1"]}, db, mode="steady")
         known = bool(_d(cards_db.get(nm)).get("formula_known"))
-        ranked.append((float(res.get("combat_power") or 0.0), nm, int(res.get("pred_stars") or 0), known))
+        cost = _relay_inherit_cost(nm, db)
+        ranked.append((float(res.get("combat_power") or 0.0), nm, int(res.get("pred_stars") or 0), known, cost))
     ranked.sort(reverse=True)
     if ranked:
-        top_txt = "  ".join(f"【{nm}】(开局{st}★{'?' if not kn else ''})" for _, nm, st, kn in ranked[:3])
+        top_txt = "  ".join(
+            f"【{nm}】(开局{st}★/{cost//1000}k{'?' if not kn else ''})"
+            for _, nm, st, kn, cost in ranked[:3]
+        )
         lines = [
-            f"【中继带卡】开局格子紧缺，优先带低格依赖核心卡：",
+            "【中继带卡】开局格子紧缺，优先带低格依赖核心卡：",
             f"【推荐】{top_txt}",
         ]
+        if budget > 0:
+            picks = _relay_knapsack(cards, budget, db)
+            if picks:
+                lines.append(f"【评分背包 {sum(p[1] for p in picks)}/{budget}】可留: " + "、".join(p[0] for p in picks))
     else:
         lines = ["【中继带卡】未检出卡牌名，切到【中继空间】露出卡名后按 F8 评估"]
     return _out("PRE_RUN_RELAY", "中继空间 · 初始/留卡估值", lines, t0)

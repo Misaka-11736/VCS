@@ -1,5 +1,5 @@
 {
-  "version": "1.0.5",
+  "version": "1.0.6",
   "equipped_protocol_skills": [
     "天师Master",
     "好好吃饭",
@@ -53,6 +53,8 @@
       "ban_days": 2
     },
     "grade_tiers": {
+      "F": 0,
+      "F+": 30,
       "E-": 60,
       "E": 90,
       "E+": 150,
@@ -60,9 +62,47 @@
       "D": 240,
       "D+": 270,
       "C-": 390,
-      "C": 450
+      "C": 450,
+      "C+": 540,
+      "B-": 630,
+      "B": 720,
+      "B+": 900,
+      "A-": 1100,
+      "A": 1300,
+      "A+": 1550,
+      "S": 1800,
+      "S+": 2400,
+      "SS": 3000
     },
     "sense_slot_thresholds": [
+      [
+        5,
+        20
+      ],
+      [
+        6,
+        60
+      ],
+      [
+        7,
+        120
+      ],
+      [
+        8,
+        200
+      ],
+      [
+        9,
+        270
+      ],
+      [
+        10,
+        340
+      ],
+      [
+        11,
+        410
+      ],
       [
         12,
         480
@@ -74,8 +114,456 @@
       [
         14,
         680
+      ],
+      [
+        15,
+        760
+      ],
+      [
+        16,
+        840
+      ],
+      [
+        17,
+        920
+      ],
+      [
+        18,
+        1000
+      ],
+      [
+        19,
+        1080
+      ],
+      [
+        20,
+        1160
+      ],
+      [
+        21,
+        1280
+      ],
+      [
+        22,
+        1400
+      ],
+      [
+        23,
+        1520
+      ],
+      [
+        24,
+        1640
+      ],
+      [
+        25,
+        1800
+      ],
+      [
+        26,
+        1960
+      ],
+      [
+        27,
+        2120
+      ],
+      [
+        28,
+        2300
+      ],
+      [
+        29,
+        2500
+      ],
+      [
+        30,
+        2700
+      ],
+      [
+        31,
+        3000
+      ],
+      [
+        32,
+        3400
+      ],
+      [
+        33,
+        3800
+      ],
+      [
+        34,
+        4200
+      ],
+      [
+        35,
+        4800
+      ],
+      [
+        36,
+        5500
       ]
-    ]
+    ],
+    "board_unlock_tables": {
+      "standard_pve": [
+        [
+          5,
+          20
+        ],
+        [
+          6,
+          60
+        ],
+        [
+          7,
+          120
+        ],
+        [
+          8,
+          200
+        ],
+        [
+          9,
+          270
+        ],
+        [
+          10,
+          340
+        ],
+        [
+          11,
+          410
+        ],
+        [
+          12,
+          480
+        ],
+        [
+          13,
+          560
+        ],
+        [
+          14,
+          680
+        ],
+        [
+          15,
+          760
+        ],
+        [
+          16,
+          840
+        ],
+        [
+          17,
+          920
+        ],
+        [
+          18,
+          1000
+        ],
+        [
+          19,
+          1080
+        ],
+        [
+          20,
+          1160
+        ],
+        [
+          21,
+          1280
+        ],
+        [
+          22,
+          1400
+        ],
+        [
+          23,
+          1520
+        ],
+        [
+          24,
+          1640
+        ],
+        [
+          25,
+          1800
+        ],
+        [
+          26,
+          1960
+        ],
+        [
+          27,
+          2120
+        ],
+        [
+          28,
+          2300
+        ],
+        [
+          29,
+          2500
+        ],
+        [
+          30,
+          2700
+        ],
+        [
+          31,
+          3000
+        ],
+        [
+          32,
+          3400
+        ],
+        [
+          33,
+          3800
+        ],
+        [
+          34,
+          4200
+        ],
+        [
+          35,
+          4800
+        ],
+        [
+          36,
+          5500
+        ]
+      ],
+      "cunhaojian_pve": [
+        [
+          7,
+          20
+        ],
+        [
+          8,
+          50
+        ],
+        [
+          9,
+          90
+        ],
+        [
+          10,
+          150
+        ],
+        [
+          11,
+          240
+        ],
+        [
+          12,
+          340
+        ],
+        [
+          13,
+          410
+        ],
+        [
+          14,
+          480
+        ],
+        [
+          15,
+          560
+        ],
+        [
+          16,
+          680
+        ],
+        [
+          17,
+          760
+        ],
+        [
+          18,
+          840
+        ],
+        [
+          19,
+          920
+        ],
+        [
+          20,
+          1000
+        ],
+        [
+          21,
+          1080
+        ],
+        [
+          22,
+          1160
+        ],
+        [
+          23,
+          1280
+        ],
+        [
+          24,
+          1400
+        ],
+        [
+          25,
+          1520
+        ],
+        [
+          26,
+          1640
+        ],
+        [
+          27,
+          1800
+        ],
+        [
+          28,
+          1960
+        ],
+        [
+          29,
+          2120
+        ],
+        [
+          30,
+          2300
+        ],
+        [
+          31,
+          2500
+        ],
+        [
+          32,
+          2700
+        ],
+        [
+          33,
+          3000
+        ],
+        [
+          34,
+          3400
+        ],
+        [
+          35,
+          3800
+        ],
+        [
+          36,
+          4200
+        ]
+      ],
+      "pvp": [
+        [
+          11,
+          300
+        ],
+        [
+          12,
+          600
+        ],
+        [
+          13,
+          900
+        ],
+        [
+          14,
+          1200
+        ],
+        [
+          15,
+          1500
+        ],
+        [
+          16,
+          1800
+        ],
+        [
+          17,
+          2100
+        ],
+        [
+          18,
+          2400
+        ],
+        [
+          19,
+          2700
+        ],
+        [
+          20,
+          3000
+        ],
+        [
+          21,
+          3450
+        ],
+        [
+          22,
+          3900
+        ],
+        [
+          23,
+          4350
+        ],
+        [
+          24,
+          4800
+        ],
+        [
+          25,
+          5250
+        ],
+        [
+          26,
+          5700
+        ],
+        [
+          27,
+          6300
+        ],
+        [
+          28,
+          6900
+        ],
+        [
+          29,
+          7500
+        ],
+        [
+          30,
+          8100
+        ],
+        [
+          31,
+          8700
+        ],
+        [
+          32,
+          9300
+        ],
+        [
+          33,
+          9900
+        ],
+        [
+          34,
+          10500
+        ],
+        [
+          35,
+          11100
+        ],
+        [
+          36,
+          11700
+        ]
+      ]
+    }
   },
   "streams": [
     {
@@ -2436,7 +2924,14 @@
     "match_records": {},
     "glory_proofs": {},
     "relay_rules": {
-      "same_name_star_up": 1
+      "same_name_star_up": 1,
+      "inherit_cost_by_quality": {
+        "绿": 2000,
+        "蓝": 6000,
+        "紫": 12000,
+        "金": 25000,
+        "SSR": 25000
+      }
     }
   },
   "match_day_rules": {
@@ -2450,62 +2945,4535 @@
     "note": "心得升级消耗PT且受商店等级上限限制（商店等级N=心得卡最高升至N级）"
   },
   "cards": {
-    "闪闪发光": {
-      "attr": "辐射",
-      "quality": "SSR",
-      "traits": [
-        "辐射"
-      ],
-      "condition": "仅对已解锁格上的心得卡生效；机体格/空格/未解锁格不吃加成",
-      "stars": {
-        "1星": "自身及周围8格心得卡+4星"
-      },
-      "price_pt": 360,
-      "star_cap": 30,
+    "钢铁意志": {
+      "id": 91101,
+      "attr": "格挡",
+      "quality": "绿",
+      "rarity": 1,
+      "traits": [],
+      "price_pt": 60,
+      "star_cap": 15,
+      "inherit_cost": 2000,
       "formula_known": true,
       "has_trait": false,
+      "effect": "相邻有角色：★+2",
       "adj_fighter_stats": {
         "atk_l1": 0.0,
         "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "逻辑防卫": {
+      "id": 91102,
+      "attr": "格挡",
+      "quality": "绿",
+      "rarity": 1,
+      "traits": [],
+      "price_pt": 60,
+      "star_cap": 15,
+      "inherit_cost": 2000,
+      "formula_known": true,
+      "has_trait": false,
+      "effect": "本卡和相邻格挡卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "self_and_adj4_attr:格挡",
+          "stars": 1
+        }
+      ]
+    },
+    "感知防线": {
+      "id": 91103,
+      "attr": "格挡",
+      "quality": "绿",
+      "rarity": 1,
+      "traits": [],
+      "price_pt": 60,
+      "star_cap": 15,
+      "inherit_cost": 2000,
+      "formula_known": true,
+      "has_trait": false,
+      "effect": "同行有其他格挡卡：★+3",
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "same_row_other",
+          "attr": "格挡",
+          "mode": "exists",
+          "target": "self",
+          "stars": 3
+        }
+      ]
+    },
+    "意志避险": {
+      "id": 91201,
+      "attr": "闪避",
+      "quality": "绿",
+      "rarity": 1,
+      "traits": [],
+      "price_pt": 60,
+      "star_cap": 15,
+      "inherit_cost": 2000,
+      "formula_known": true,
+      "has_trait": false,
+      "effect": "同行有其他闪避卡：★+3",
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "same_row_other",
+          "attr": "闪避",
+          "mode": "exists",
+          "target": "self",
+          "stars": 3
+        }
+      ]
+    },
+    "逻辑走位": {
+      "id": 91202,
+      "attr": "闪避",
+      "quality": "绿",
+      "rarity": 1,
+      "traits": [],
+      "price_pt": 60,
+      "star_cap": 15,
+      "inherit_cost": 2000,
+      "formula_known": true,
+      "has_trait": false,
+      "effect": "相邻有角色：★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "直觉闪身": {
+      "id": 91203,
+      "attr": "闪避",
+      "quality": "绿",
+      "rarity": 1,
+      "traits": [],
+      "price_pt": 60,
+      "star_cap": 15,
+      "inherit_cost": 2000,
+      "formula_known": true,
+      "has_trait": false,
+      "effect": "本卡和相邻闪避卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "self_and_adj4_attr:闪避",
+          "stars": 1
+        }
+      ]
+    },
+    "意志武器": {
+      "id": 91301,
+      "attr": "会心",
+      "quality": "绿",
+      "rarity": 1,
+      "traits": [],
+      "price_pt": 60,
+      "star_cap": 15,
+      "inherit_cost": 2000,
+      "formula_known": true,
+      "has_trait": false,
+      "effect": "本卡和相邻会心卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
         "def_l1": 0.0,
         "def_step": 0.0,
         "extra_l1": 0.0,
         "extra_step": 0.0
       },
-      "placement_rules": [
-        {
-          "op": "always",
-          "target": "self_and_nbr8",
-          "stars": 4
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2
         }
-      ]
-    },
-    "年功序列": {
-      "attr": "破招",
-      "quality": "紫",
-      "condition": "相邻角色获得",
-      "stars": {
-        "1星": "破招值+39（每★+1）、攻击+4.3%、抗压+4.3%、连携加成+2.7%、特性年功序列",
-        "2星": "摆放到芯盒中：★+2、相邻有角色：全盘破招卡★+1、全队感知达到600：全盘心得卡★+1、全队感知达到1500：全盘心得卡★+1",
-        "3星": "战斗开始后我方因受伤实际损失的抗压累计每满200点，我方破招值提升1%，最多提升7.8%",
-        "4星": "破招策略对抗胜利后我方因受伤实际损失的抗压累计"
-      },
-      "price_pt": 360,
-      "star_cap": 25,
-      "formula_known": true,
-      "has_trait": true,
-      "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 1.8,
-        "extra_step": 0.9
       },
       "placement_rules": [
         {
           "op": "base_level",
-          "base_const": 1,
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "self_and_adj4_attr:会心",
+          "stars": 1
+        }
+      ]
+    },
+    "逻辑瞄准": {
+      "id": 91302,
+      "attr": "会心",
+      "quality": "绿",
+      "rarity": 1,
+      "traits": [],
+      "price_pt": 60,
+      "star_cap": 15,
+      "inherit_cost": 2000,
+      "formula_known": true,
+      "has_trait": false,
+      "effect": "同行有其他会心卡：★+3",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 0.0,
+        "def_step": 0.0,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "same_row_other",
+          "attr": "会心",
+          "mode": "exists",
+          "target": "self",
+          "stars": 3
+        }
+      ]
+    },
+    "洞察要害": {
+      "id": 91303,
+      "attr": "会心",
+      "quality": "绿",
+      "rarity": 1,
+      "traits": [],
+      "price_pt": 60,
+      "star_cap": 15,
+      "inherit_cost": 2000,
+      "formula_known": true,
+      "has_trait": false,
+      "effect": "相邻有角色：★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 0.0,
+        "def_step": 0.0,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "大发明家": {
+      "id": 91304,
+      "attr": "会心",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "大发明家"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "每名相邻角色、每张同行其他会心卡各给本卡★+2 / 芯盒逻辑每满450：本卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 1.0,
+        "extra_step": 0.5
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "抗压穿透%": 1.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "抗压穿透%": 1.5
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "抗压穿透%": 2.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "抗压穿透%": 2.5
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "抗压穿透%": 3.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "抗压穿透%": 3.5
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "抗压穿透%": 4.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "抗压穿透%": 4.5
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "抗压穿透%": 5.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_count",
+          "target": "self",
+          "stars": 2
+        },
+        {
+          "op": "same_row_other",
+          "attr": "会心",
+          "mode": "per_card",
+          "target": "self",
+          "stars": 2
+        },
+        {
+          "op": "box_stat_per",
+          "stat": "logic",
+          "step": 450,
+          "target": "self",
+          "stars": 1
+        }
+      ]
+    },
+    "意志轰炸": {
+      "id": 91401,
+      "attr": "破招",
+      "quality": "绿",
+      "rarity": 1,
+      "traits": [],
+      "price_pt": 60,
+      "star_cap": 15,
+      "inherit_cost": 2000,
+      "formula_known": true,
+      "has_trait": false,
+      "effect": "相邻有角色：★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 0.0,
+        "def_step": 0.0,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "锋利逻辑": {
+      "id": 91402,
+      "attr": "破招",
+      "quality": "绿",
+      "rarity": 1,
+      "traits": [],
+      "price_pt": 60,
+      "star_cap": 15,
+      "inherit_cost": 2000,
+      "formula_known": true,
+      "has_trait": false,
+      "effect": "本卡和相邻破招卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 0.0,
+        "def_step": 0.0,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "self_and_adj4_attr:破招",
+          "stars": 1
+        }
+      ]
+    },
+    "洞察破绽": {
+      "id": 91403,
+      "attr": "破招",
+      "quality": "绿",
+      "rarity": 1,
+      "traits": [],
+      "price_pt": 60,
+      "star_cap": 15,
+      "inherit_cost": 2000,
+      "formula_known": true,
+      "has_trait": false,
+      "effect": "同行有其他破招卡：★+3",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 0.0,
+        "def_step": 0.0,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "same_row_other",
+          "attr": "破招",
+          "mode": "exists",
+          "target": "self",
+          "stars": 3
+        }
+      ]
+    },
+    "精准格挡": {
+      "id": 92101,
+      "attr": "格挡",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "精准格挡"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有格挡卡：本卡及相邻格挡卡★+1 / 相邻角色逻辑不低于100：★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "格挡",
+          "mode": "exists",
+          "target": "self_and_adj4_attr:格挡",
+          "stars": 1
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "logic",
+          "threshold": 100,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "全防住了": {
+      "id": 92102,
+      "attr": "格挡",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "全防住了"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "同行有其他格挡卡：★+4 / 相邻角色逻辑不低于200：★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "same_row_other",
+          "attr": "格挡",
+          "mode": "exists",
+          "target": "self",
+          "stars": 4
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "logic",
+          "threshold": 200,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "狮子防守": {
+      "id": 92103,
+      "attr": "格挡",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "狮子防守"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有格挡卡：本卡及相邻格挡卡★+1 / 相邻角色逻辑不低于300：★+4",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "格挡",
+          "mode": "exists",
+          "target": "self_and_adj4_attr:格挡",
+          "stars": 1
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "logic",
+          "threshold": 300,
+          "target": "self",
+          "stars": 4
+        }
+      ]
+    },
+    "全面戒备": {
+      "id": 92104,
+      "attr": "格挡",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "全面戒备"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有角色：★+3 / 相邻角色逻辑不低于300：★+3",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 3
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "logic",
+          "threshold": 300,
+          "target": "self",
+          "stars": 3
+        }
+      ]
+    },
+    "灵活走位": {
+      "id": 92201,
+      "attr": "闪避",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "灵活走位"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "同列无其他心得卡：★+4 / 相邻角色感知不低于200：★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "same_col_other",
+          "attr": "*",
+          "mode": "exact",
+          "count": 0,
+          "target": "self",
+          "stars": 4
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "sense",
+          "threshold": 200,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "摸头闪避": {
+      "id": 92202,
+      "attr": "闪避",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "摸头闪避"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有角色：★+3 / 相邻角色感知不低于120：★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 3
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "sense",
+          "threshold": 120,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "无法选中": {
+      "id": 92203,
+      "attr": "闪避",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "无法选中"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有角色：★+2 / 相邻无心得卡：★+4",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "*",
+          "mode": "exact",
+          "count": 0,
+          "target": "self",
+          "stars": 4
+        }
+      ]
+    },
+    "自在极意": {
+      "id": 92204,
+      "attr": "闪避",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "自在极意"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有角色：★+3 / 相邻角色感知不低于300：★+3",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 3
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "sense",
+          "threshold": 300,
+          "target": "self",
+          "stars": 3
+        }
+      ]
+    },
+    "心眼": {
+      "id": 92301,
+      "attr": "会心",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "心眼"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "同列有其他会心卡：★+4 / 相邻角色意志不低于100：★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "same_col_other",
+          "attr": "会心",
+          "mode": "exists",
+          "target": "self",
+          "stars": 4
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "will",
+          "threshold": 100,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "意念合一": {
+      "id": 92302,
+      "attr": "会心",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "意念合一"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有角色：★+2 / 相邻至少2名角色：★+3",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 2,
+          "target": "self",
+          "stars": 3
+        }
+      ]
+    },
+    "会心一击": {
+      "id": 92303,
+      "attr": "会心",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "会心一击"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有角色：★+3 / 相邻角色意志不低于300：★+3",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 3
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "will",
+          "threshold": 300,
+          "target": "self",
+          "stars": 3
+        }
+      ]
+    },
+    "奖池叠加": {
+      "id": 92304,
+      "attr": "会心",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "奖池叠加"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻每有1张会心卡：★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "会心",
+          "mode": "per_card",
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "痛击弱点": {
+      "id": 92401,
+      "attr": "破招",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "痛击弱点"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有破招卡：★+4 / 相邻角色意志不低于300：★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "破招",
+          "mode": "exists",
+          "target": "self",
+          "stars": 4
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "will",
+          "threshold": 300,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "记仇": {
+      "id": 92402,
+      "attr": "破招",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "记仇"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "同行有其他破招卡：★+5",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "same_row_other",
+          "attr": "破招",
+          "mode": "exists",
+          "target": "self",
+          "stars": 5
+        }
+      ]
+    },
+    "磨刀石": {
+      "id": 92403,
+      "attr": "破招",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "磨刀石"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有破招卡：本卡及相邻破招卡★+1 / 相邻角色意志不低于100：★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "破招",
+          "mode": "exists",
+          "target": "self_and_adj4_attr:破招",
+          "stars": 1
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "will",
+          "threshold": 100,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "放手一搏": {
+      "id": 92404,
+      "attr": "破招",
+      "quality": "蓝",
+      "rarity": 2,
+      "traits": [
+        "放手一搏"
+      ],
+      "price_pt": 120,
+      "star_cap": 20,
+      "inherit_cost": 6000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻无格挡卡：★+3 / 相邻角色意志不低于300：★+3",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "格挡",
+          "mode": "exact",
+          "count": 0,
+          "target": "self",
+          "stars": 3
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "will",
+          "threshold": 300,
+          "target": "self",
+          "stars": 3
+        }
+      ]
+    },
+    "抱头蹲防": {
+      "id": 93101,
+      "attr": "格挡",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "抱头蹲防"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "本卡及相邻格挡卡★+2 / 相邻角色逻辑不低于400：本卡及相邻格挡卡★+3",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "同接减伤%": 0.9
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "同接减伤%": 1.35
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "同接减伤%": 1.8
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "同接减伤%": 2.25
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "同接减伤%": 2.7
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "同接减伤%": 3.15
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "同接减伤%": 3.6
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "同接减伤%": 4.05
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "同接减伤%": 4.5
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "self_and_adj4_attr:格挡",
+          "stars": 2
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "logic",
+          "threshold": 400,
+          "target": "self_and_adj4_attr:格挡",
+          "stars": 3
+        }
+      ]
+    },
+    "心之壁": {
+      "id": 93102,
+      "attr": "格挡",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "心之壁"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "同行心得卡★+2 / 相邻角色意志不低于480：同行格挡卡★+3",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "同接减伤%": 0.9
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "同接减伤%": 1.35
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "同接减伤%": 1.8
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "同接减伤%": 2.25
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "同接减伤%": 2.7
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "同接减伤%": 3.15
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "同接减伤%": 3.6
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "同接减伤%": 4.05
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "同接减伤%": 4.5
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "self_and_row",
+          "stars": 2
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "will",
+          "threshold": 480,
+          "target": "self_and_row_attr:格挡",
+          "stars": 3
+        }
+      ]
+    },
+    "同社情": {
+      "id": 93103,
+      "attr": "格挡",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "同社情"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "同列格挡卡★+3 / 芯盒逻辑每满650：同列格挡卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "治疗效果%": 5.7
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "治疗效果%": 8.6
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "治疗效果%": 11.5
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "治疗效果%": 14.4
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "治疗效果%": 17.2
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "治疗效果%": 20.1
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "治疗效果%": 23.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "治疗效果%": 25.8
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "治疗效果%": 28.7
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "self_and_col_attr:格挡",
+          "stars": 3
+        },
+        {
+          "op": "box_stat_per",
+          "stat": "logic",
+          "step": 650,
+          "target": "self_and_col_attr:格挡",
+          "stars": 1
+        }
+      ]
+    },
+    "钓鱼": {
+      "id": 93104,
+      "attr": "格挡",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "钓鱼"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻无格挡卡：本卡★+4 / 相邻角色最高意志每满350：本卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 2.0,
+        "extra_step": 0.988
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "驻场加成%": 2.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "驻场加成%": 3.0
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "驻场加成%": 4.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "驻场加成%": 5.0
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "驻场加成%": 6.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "驻场加成%": 7.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "驻场加成%": 7.9
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "驻场加成%": 9.0
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "驻场加成%": 9.9
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "格挡",
+          "mode": "exact",
+          "count": 0,
+          "target": "self",
+          "stars": 4
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "will",
+          "step": 350,
+          "target": "self",
+          "stars": 1
+        }
+      ]
+    },
+    "提前待机": {
+      "id": 93105,
+      "attr": "格挡",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "提前待机"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有角色：本卡★+4 / 相邻角色最高逻辑每满300：本卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 1.8,
+        "extra_step": 0.9
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "连携加成%": 1.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "连携加成%": 2.7
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "连携加成%": 3.6
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "连携加成%": 4.5
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "连携加成%": 5.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "连携加成%": 6.3
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "连携加成%": 7.2
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "连携加成%": 8.1
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "连携加成%": 9.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 4
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "logic",
+          "step": 300,
+          "target": "self",
+          "stars": 1
+        }
+      ]
+    },
+    "逃跑路线": {
+      "id": 93201,
+      "attr": "闪避",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "逃跑路线"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "同行恰好2张心得卡：这两张卡★+3 / 相邻角色逻辑不低于200：同行闪避卡★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "同接减伤%": 0.9
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "同接减伤%": 1.35
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "同接减伤%": 1.8
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "同接减伤%": 2.25
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "同接减伤%": 2.7
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "同接减伤%": 3.15
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "同接减伤%": 3.6
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "同接减伤%": 4.05
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "同接减伤%": 4.5
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "same_row_other",
+          "attr": "*",
+          "mode": "exact",
+          "count": 1,
+          "target": "self_and_row",
+          "stars": 3
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "logic",
+          "threshold": 200,
+          "target": "self_and_row_attr:闪避",
+          "stars": 2
+        }
+      ]
+    },
+    "掌控节奏": {
+      "id": 93202,
+      "attr": "闪避",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "掌控节奏"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有角色：同行心得卡★+2 / 全队总感知每满800：同行闪避卡★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "同接减伤%": 0.9
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "同接减伤%": 1.35
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "同接减伤%": 1.8
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "同接减伤%": 2.25
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "同接减伤%": 2.7
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "同接减伤%": 3.15
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "同接减伤%": 3.6
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "同接减伤%": 4.05
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "同接减伤%": 4.5
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self_and_row",
+          "stars": 2
+        },
+        {
+          "op": "team_stat_per",
+          "stat": "sense",
+          "step": 800,
+          "target": "self_and_row_attr:闪避",
+          "stars": 2
+        }
+      ]
+    },
+    "连吃带拿": {
+      "id": 93203,
+      "attr": "闪避",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "连吃带拿"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "周围8格有闪避卡：本卡及周围8格心得卡★+2 / 本卡★+2，全队总感知每满700再★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "治疗效果%": 5.7
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "治疗效果%": 8.6
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "治疗效果%": 11.5
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "治疗效果%": 14.4
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "治疗效果%": 17.2
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "治疗效果%": 20.1
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "治疗效果%": 23.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "治疗效果%": 25.8
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "治疗效果%": 28.7
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 2,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "nbr8_cards",
+          "attr": "闪避",
+          "mode": "exists",
+          "target": "self_and_nbr8",
+          "stars": 2
+        },
+        {
+          "op": "team_stat_per",
+          "stat": "sense",
+          "step": 700,
+          "target": "self",
+          "stars": 1
+        }
+      ]
+    },
+    "小巧思": {
+      "id": 93204,
+      "attr": "闪避",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "小巧思"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻恰好1张心得卡：本卡和该卡★+3 / 芯盒逻辑每满650：本卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 2.0,
+        "extra_step": 0.988
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "驻场加成%": 2.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "驻场加成%": 3.0
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "驻场加成%": 4.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "驻场加成%": 5.0
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "驻场加成%": 6.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "驻场加成%": 7.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "驻场加成%": 7.9
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "驻场加成%": 9.0
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "驻场加成%": 9.9
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "*",
+          "mode": "exact",
+          "count": 1,
+          "target": "self_and_adj4",
+          "stars": 3
+        },
+        {
+          "op": "box_stat_per",
+          "stat": "logic",
+          "step": 650,
+          "target": "self",
+          "stars": 1
+        }
+      ]
+    },
+    "贴贴": {
+      "id": 93205,
+      "attr": "闪避",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "贴贴"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻1名角色时本卡★+3，至少2名时★+8 / 相邻角色最高感知每满400：本卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 1.8,
+        "extra_step": 0.9
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "连携加成%": 1.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "连携加成%": 2.7
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "连携加成%": 3.6
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "连携加成%": 4.5
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "连携加成%": 5.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "连携加成%": 6.3
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "连携加成%": 7.2
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "连携加成%": 8.1
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "连携加成%": 9.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_exact",
+          "count": 1,
+          "target": "self",
+          "stars": 3
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 2,
+          "target": "self",
+          "stars": 8
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "sense",
+          "step": 400,
+          "target": "self",
+          "stars": 1
+        }
+      ]
+    },
+    "讨口子王": {
+      "id": 93206,
+      "attr": "闪避",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "讨口子王"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "本卡★+3，相邻有闪避卡再★+3 / 相邻角色最高感知每满250：本卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 1.8,
+        "extra_step": 0.9
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "连携加成%": 1.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "连携加成%": 2.7
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "连携加成%": 3.6
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "连携加成%": 4.5
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "连携加成%": 5.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "连携加成%": 6.3
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "连携加成%": 7.2
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "连携加成%": 8.1
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "连携加成%": 9.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 3,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "闪避",
+          "mode": "exists",
+          "target": "self",
+          "stars": 3
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "sense",
+          "step": 250,
+          "target": "self",
+          "stars": 1
+        }
+      ]
+    },
+    "绝对专注": {
+      "id": 93301,
+      "attr": "会心",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "绝对专注"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "同列心得卡均为会心卡：同列会心卡★+4 / 芯盒逻辑每满600：本卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 1.0,
+        "extra_step": 0.5
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "抗压穿透%": 1.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "抗压穿透%": 1.5
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "抗压穿透%": 2.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "抗压穿透%": 2.5
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "抗压穿透%": 3.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "抗压穿透%": 3.5
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "抗压穿透%": 4.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "抗压穿透%": 4.5
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "抗压穿透%": 5.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "same_col_other",
+          "attr": "会心",
+          "mode": "all_attr",
+          "target": "self_and_col_attr:会心",
+          "stars": 4
+        },
+        {
+          "op": "box_stat_per",
+          "stat": "logic",
+          "step": 600,
+          "target": "self",
+          "stars": 1
+        }
+      ]
+    },
+    "高能时刻": {
+      "id": 93302,
+      "attr": "会心",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "高能时刻"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有角色：本卡及周围8格心得卡★+2 / 相邻角色意志不低于480：本卡及相邻心得卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 1.0,
+        "extra_step": 0.5
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "抗压穿透%": 1.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "抗压穿透%": 1.5
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "抗压穿透%": 2.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "抗压穿透%": 2.5
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "抗压穿透%": 3.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "抗压穿透%": 3.5
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "抗压穿透%": 4.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "抗压穿透%": 4.5
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "抗压穿透%": 5.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self_and_nbr8",
+          "stars": 2
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "will",
+          "threshold": 480,
+          "target": "self_and_adj4",
+          "stars": 1
+        }
+      ]
+    },
+    "正面压制": {
+      "id": 93303,
+      "attr": "会心",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "正面压制"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "同行会心卡★+3 / 同行有其他会心卡：全盘会心卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 1.8,
+        "extra_step": 0.9
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "连携加成%": 1.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "连携加成%": 2.7
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "连携加成%": 3.6
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "连携加成%": 4.5
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "连携加成%": 5.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "连携加成%": 6.3
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "连携加成%": 7.2
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "连携加成%": 8.1
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "连携加成%": 9.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "self_and_row_attr:会心",
+          "stars": 3
+        },
+        {
+          "op": "same_row_other",
+          "attr": "会心",
+          "mode": "exists",
+          "target": "board_attr:会心",
+          "stars": 1
+        }
+      ]
+    },
+    "联动": {
+      "id": 93304,
+      "attr": "会心",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "联动"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "周围8格有会心卡：本卡及周围8格心得卡★+3 / 相邻有角色：本卡★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 2.0,
+        "extra_step": 0.988
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "驻场加成%": 2.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "驻场加成%": 3.0
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "驻场加成%": 4.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "驻场加成%": 5.0
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "驻场加成%": 6.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "驻场加成%": 7.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "驻场加成%": 7.9
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "驻场加成%": 9.0
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "驻场加成%": 9.9
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "nbr8_cards",
+          "attr": "会心",
+          "mode": "exists",
+          "target": "self_and_nbr8",
+          "stars": 3
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "先手必胜": {
+      "id": 93305,
+      "attr": "会心",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "先手必胜"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "本卡★+3，同行其他会心卡★+2 / 相邻角色最高逻辑每满400：本卡★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 1.8,
+        "extra_step": 0.9
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "连携加成%": 1.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "连携加成%": 2.7
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "连携加成%": 3.6
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "连携加成%": 4.5
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "连携加成%": 5.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "连携加成%": 6.3
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "连携加成%": 7.2
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "连携加成%": 8.1
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "连携加成%": 9.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 3,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "row_only_attr:会心",
+          "stars": 2
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "logic",
+          "step": 400,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "暴言": {
+      "id": 93401,
+      "attr": "破招",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "暴言"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "本卡★+2，每相邻1张心得卡再★+2 / 相邻角色最高逻辑每满350：本卡及相邻破招卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 1.0,
+        "extra_step": 0.5
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "抗压穿透%": 1.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "抗压穿透%": 1.5
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "抗压穿透%": 2.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "抗压穿透%": 2.5
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "抗压穿透%": 3.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "抗压穿透%": 3.5
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "抗压穿透%": 4.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "抗压穿透%": 4.5
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "抗压穿透%": 5.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 2,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "*",
+          "mode": "per_card",
+          "target": "self",
+          "stars": 2
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "logic",
+          "step": 350,
+          "target": "self_and_adj4_attr:破招",
+          "stars": 1
+        }
+      ]
+    },
+    "中门对狙": {
+      "id": 93402,
+      "attr": "破招",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "中门对狙"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "同列心得卡★+2 / 全队总感知每满800：同行破招卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 1.0,
+        "extra_step": 0.5
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "抗压穿透%": 1.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "抗压穿透%": 1.5
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "抗压穿透%": 2.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "抗压穿透%": 2.5
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "抗压穿透%": 3.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "抗压穿透%": 3.5
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "抗压穿透%": 4.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "抗压穿透%": 4.5
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "抗压穿透%": 5.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "self_and_col",
+          "stars": 2
+        },
+        {
+          "op": "team_stat_per",
+          "stat": "sense",
+          "step": 800,
+          "target": "self_and_row_attr:破招",
+          "stars": 1
+        }
+      ]
+    },
+    "鲸落": {
+      "id": 93403,
+      "attr": "破招",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "鲸落"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "本卡及周围8格心得卡★+2 / 相邻角色最高感知每满500：本卡及周围8格破招卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 2.0,
+        "extra_step": 0.988
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "驻场加成%": 2.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "驻场加成%": 3.0
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "驻场加成%": 4.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "驻场加成%": 5.0
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "驻场加成%": 6.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "驻场加成%": 7.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "驻场加成%": 7.9
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "驻场加成%": 9.0
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "驻场加成%": 9.9
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "self_and_nbr8",
+          "stars": 2
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "sense",
+          "step": 500,
+          "target": "self_and_nbr8_attr:破招",
+          "stars": 1
+        }
+      ]
+    },
+    "限流": {
+      "id": 93404,
+      "attr": "破招",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "限流"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "同列恰好2张心得卡：这两张卡★+3 / 全队总感知每满400：本卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 2.0,
+        "extra_step": 0.988
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "驻场加成%": 2.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "驻场加成%": 3.0
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "驻场加成%": 4.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "驻场加成%": 5.0
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "驻场加成%": 6.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "驻场加成%": 7.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "驻场加成%": 7.9
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "驻场加成%": 9.0
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "驻场加成%": 9.9
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "same_col_other",
+          "attr": "*",
+          "mode": "exact",
+          "count": 1,
+          "target": "self_and_col",
+          "stars": 3
+        },
+        {
+          "op": "team_stat_per",
+          "stat": "sense",
+          "step": 400,
+          "target": "self",
+          "stars": 1
+        }
+      ]
+    },
+    "年功序列": {
+      "id": 93405,
+      "attr": "破招",
+      "quality": "紫",
+      "rarity": 3,
+      "traits": [
+        "年功序列"
+      ],
+      "price_pt": 240,
+      "star_cap": 25,
+      "inherit_cost": 12000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻有角色：全盘破招卡★+1 / 全队感知达到600：全盘心得卡★+1 / 全队感知达到1500：全盘心得卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 1.8,
+        "extra_step": 0.9
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "连携加成%": 1.8
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "连携加成%": 2.7
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "连携加成%": 3.6
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "连携加成%": 4.5
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "连携加成%": 5.4
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "连携加成%": 6.3
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "连携加成%": 7.2
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "连携加成%": 8.1
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "连携加成%": 9.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
           "per_level": 1,
           "target": "self"
         },
@@ -2531,332 +7499,83 @@
         }
       ]
     },
-    "无法选中": {
-      "attr": "闪避",
-      "quality": "蓝",
-      "price_pt": 120,
-      "star_cap": 20,
-      "formula_known": false,
-      "has_trait": true,
-      "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "意志轰炸": {
-      "attr": "破招",
-      "quality": "绿",
-      "price_pt": 60,
-      "star_cap": 15,
-      "formula_known": false,
-      "has_trait": false,
-      "adj_fighter_stats": {
-        "atk_l1": 0.0,
-        "atk_step": 0.0,
-        "def_l1": 3.8,
-        "def_step": 1.9,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "痛击弱点": {
-      "attr": "破招",
-      "quality": "蓝",
-      "price_pt": 120,
-      "star_cap": 20,
-      "formula_known": false,
-      "has_trait": true,
-      "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "锋利逻辑": {
-      "attr": "破招",
-      "quality": "绿",
-      "price_pt": 60,
-      "star_cap": 15,
-      "formula_known": false,
-      "has_trait": false,
-      "adj_fighter_stats": {
-        "atk_l1": 0.0,
-        "atk_step": 0.0,
-        "def_l1": 3.8,
-        "def_step": 1.9,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "狮子防守": {
+    "不内耗": {
+      "id": 94101,
       "attr": "格挡",
-      "quality": "蓝",
-      "price_pt": 120,
-      "star_cap": 20,
-      "formula_known": false,
-      "has_trait": true,
-      "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "精准格挡": {
-      "attr": "格挡",
-      "quality": "蓝",
-      "price_pt": 120,
-      "star_cap": 20,
-      "formula_known": false,
-      "has_trait": true,
-      "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "逻辑走位": {
-      "attr": "闪避",
-      "quality": "绿",
-      "price_pt": 60,
-      "star_cap": 15,
-      "formula_known": false,
-      "has_trait": false,
-      "adj_fighter_stats": {
-        "atk_l1": 0.0,
-        "atk_step": 0.0,
-        "def_l1": 3.8,
-        "def_step": 1.9,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "逻辑防卫": {
-      "attr": "格挡",
-      "quality": "绿",
-      "price_pt": 60,
-      "star_cap": 15,
-      "formula_known": false,
-      "has_trait": false,
-      "adj_fighter_stats": {
-        "atk_l1": 0.0,
-        "atk_step": 0.0,
-        "def_l1": 3.8,
-        "def_step": 1.9,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "会心一击": {
-      "attr": "会心",
-      "quality": "蓝",
-      "price_pt": 120,
-      "star_cap": 20,
-      "formula_known": true,
-      "has_trait": true,
-      "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 3
-        },
-        {
-          "op": "adj_fighter_stat_gte",
-          "stat": "will",
-          "threshold": 300,
-          "target": "self",
-          "stars": 3
-        }
-      ]
-    },
-    "意志武器": {
-      "attr": "会心",
-      "quality": "绿",
-      "price_pt": 60,
-      "star_cap": 15,
-      "formula_known": false,
-      "has_trait": false,
-      "adj_fighter_stats": {
-        "atk_l1": 0.0,
-        "atk_step": 0.0,
-        "def_l1": 3.8,
-        "def_step": 1.9,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "限流": {
-      "attr": "破招",
-      "quality": "紫",
+      "quality": "金",
+      "rarity": 4,
       "traits": [
-        "限流"
+        "不内耗"
       ],
-      "condition": "战斗开始时",
-      "effect": "大幅降低对手的所有回复效果",
       "price_pt": 360,
-      "star_cap": 25,
+      "star_cap": 30,
+      "inherit_cost": 25000,
       "formula_known": true,
       "has_trait": true,
+      "effect": "相邻有角色：★+9 / 相邻角色最高意志每满300：同行心得卡★+1",
       "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 1.0,
-        "extra_step": 0.5
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "积极%": 2.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "积极%": 4.0
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "积极%": 5.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "积极%": 6.0
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "积极%": 7.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "积极%": 8.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "积极%": 10.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "积极%": 11.0
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "积极%": 12.0
+        }
       },
       "placement_rules": [
         {
@@ -2869,189 +7588,409 @@
           "op": "adj_fighter_any",
           "min_fighters": 1,
           "target": "self",
-          "stars": 2
+          "stars": 9
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "will",
+          "step": 300,
+          "target": "self_and_row",
+          "stars": 1
         }
       ]
     },
-    "钢铁意志": {
+    "受击反馈": {
+      "id": 94102,
       "attr": "格挡",
-      "quality": "绿",
-      "price_pt": 60,
-      "star_cap": 15,
-      "formula_known": true,
-      "has_trait": false,
-      "adj_fighter_stats": {
-        "atk_l1": 0.0,
-        "atk_step": 0.0,
-        "def_l1": 3.8,
-        "def_step": 1.9,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "洞察破绽": {
-      "attr": "破招",
-      "quality": "绿",
-      "price_pt": 60,
-      "star_cap": 15,
-      "formula_known": false,
-      "has_trait": false,
-      "adj_fighter_stats": {
-        "atk_l1": 0.0,
-        "atk_step": 0.0,
-        "def_l1": 3.8,
-        "def_step": 1.9,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "摸头闪避": {
-      "attr": "闪避",
-      "quality": "蓝",
-      "price_pt": 120,
-      "star_cap": 20,
-      "formula_known": false,
-      "has_trait": true,
-      "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "暴言": {
-      "attr": "破招",
-      "quality": "紫",
+      "quality": "金",
+      "rarity": 4,
+      "traits": [
+        "受击反馈"
+      ],
       "price_pt": 360,
-      "star_cap": 25,
+      "star_cap": 30,
+      "inherit_cost": 25000,
       "formula_known": true,
       "has_trait": true,
+      "effect": "本卡及周围8格内的格挡卡★+5 / 相邻角色最高逻辑每满300：本卡及周围8格内的格挡卡★+1",
       "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 1.0,
-        "extra_step": 0.5
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "协同%": 5.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "协同%": 7.0
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "协同%": 10.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "协同%": 12.0
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "协同%": 15.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "协同%": 17.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "协同%": 19.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "协同%": 22.0
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "协同%": 24.0
+        }
       },
       "placement_rules": [
         {
           "op": "base_level",
-          "base_const": 2,
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "self_and_nbr8_attr:格挡",
+          "stars": 5
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "logic",
+          "step": 300,
+          "target": "self_and_nbr8_attr:格挡",
+          "stars": 1
+        }
+      ]
+    },
+    "闪闪发光": {
+      "id": 94201,
+      "attr": "闪避",
+      "quality": "金",
+      "rarity": 4,
+      "traits": [
+        "辐射"
+      ],
+      "price_pt": 360,
+      "star_cap": 30,
+      "inherit_cost": 25000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "本卡及周围8格心得卡★+4 / 相邻角色最高感知每满150：本卡及周围8格心得卡★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "积极%": 2.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "积极%": 4.0
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "积极%": 5.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "积极%": 6.0
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "积极%": 7.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "积极%": 8.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "积极%": 10.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "积极%": 11.0
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "积极%": 12.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "self_and_nbr8",
+          "stars": 4
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "sense",
+          "step": 150,
+          "target": "self_and_nbr8",
+          "stars": 1
+        }
+      ]
+    },
+    "加厚钢板": {
+      "id": 94202,
+      "attr": "闪避",
+      "quality": "金",
+      "rarity": 4,
+      "traits": [
+        "加厚钢板"
+      ],
+      "price_pt": 360,
+      "star_cap": 30,
+      "inherit_cost": 25000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "相邻无心得卡：★+12 / 相邻恰好1张心得卡：★+10 / 相邻角色最高逻辑每满150：本卡★+2，周围8格其他心得卡各★+1",
+      "adj_fighter_stats": {
+        "atk_l1": 2.1,
+        "atk_step": 1.075,
+        "def_l1": 3.8,
+        "def_step": 1.913,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 3.8,
+          "攻击%": 2.1,
+          "协同%": 5.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 5.7,
+          "攻击%": 3.2,
+          "协同%": 7.0
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 7.7,
+          "攻击%": 4.3,
+          "协同%": 10.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 9.6,
+          "攻击%": 5.3,
+          "协同%": 12.0
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 11.5,
+          "攻击%": 6.4,
+          "协同%": 15.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 13.4,
+          "攻击%": 7.5,
+          "协同%": 17.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 15.3,
+          "攻击%": 8.5,
+          "协同%": 19.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 17.2,
+          "攻击%": 9.6,
+          "协同%": 22.0
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "抗压%": 19.1,
+          "攻击%": 10.7,
+          "协同%": 24.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
           "per_level": 1,
           "target": "self"
         },
         {
           "op": "adj4_cards",
           "attr": "*",
-          "mode": "per_card",
+          "mode": "exact",
+          "count": 0,
+          "target": "self",
+          "stars": 12
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "*",
+          "mode": "exact",
+          "count": 1,
+          "target": "self",
+          "stars": 10
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "logic",
+          "step": 150,
           "target": "self",
           "stars": 2
         },
         {
           "op": "adj_fighter_stat_per",
           "stat": "logic",
-          "step": 350,
-          "target": "self_and_adj4_attr:破招",
+          "step": 150,
+          "target": "nbr8_only",
           "stars": 1
         }
       ]
     },
-    "高能时刻": {
+    "热血组合技": {
+      "id": 94301,
       "attr": "会心",
-      "quality": "紫",
+      "quality": "金",
+      "rarity": 4,
+      "traits": [
+        "热血组合技"
+      ],
       "price_pt": 360,
-      "star_cap": 25,
+      "star_cap": 30,
+      "inherit_cost": 25000,
       "formula_known": true,
       "has_trait": true,
+      "effect": "周围8格有破招卡：本卡及周围8格的会心、破招卡各★+5 / 相邻角色最高意志每满200：本卡★+2，周围8格其他会心、破招卡各★+1",
       "adj_fighter_stats": {
         "atk_l1": 2.8,
         "atk_step": 1.425,
         "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 1.0,
-        "extra_step": 0.5
+        "def_step": 1.438,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
       },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "积极%": 2.0
         },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self_and_nbr8",
-          "stars": 2
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "积极%": 4.0
         },
-        {
-          "op": "adj_fighter_stat_gte",
-          "stat": "will",
-          "threshold": 480,
-          "target": "self_and_adj4",
-          "stars": 1
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "积极%": 5.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "积极%": 6.0
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "积极%": 7.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "积极%": 8.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "积极%": 10.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "积极%": 11.0
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "积极%": 12.0
         }
-      ]
-    },
-    "联动": {
-      "attr": "会心",
-      "quality": "紫",
-      "price_pt": 360,
-      "star_cap": 25,
-      "formula_known": true,
-      "has_trait": true,
-      "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 2.0,
-        "extra_step": 1.0
       },
       "placement_rules": [
         {
@@ -3062,33 +8001,104 @@
         },
         {
           "op": "nbr8_cards",
-          "attr": "会心",
+          "attr": "破招",
           "mode": "exists",
-          "target": "self_and_nbr8",
-          "stars": 3
+          "target": "self_and_nbr8_attr:会心,破招",
+          "stars": 5
         },
         {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
+          "op": "adj_fighter_stat_per",
+          "stat": "will",
+          "step": 200,
           "target": "self",
           "stars": 2
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "will",
+          "step": 200,
+          "target": "nbr8_only_attr:会心,破招",
+          "stars": 1
         }
       ]
     },
-    "意志避险": {
-      "attr": "闪避",
-      "quality": "蓝",
-      "price_pt": 120,
-      "star_cap": 20,
-      "formula_known": false,
+    "上嘴脸": {
+      "id": 94302,
+      "attr": "会心",
+      "quality": "金",
+      "rarity": 4,
+      "traits": [
+        "上嘴脸"
+      ],
+      "price_pt": 360,
+      "star_cap": 30,
+      "inherit_cost": 25000,
+      "formula_known": true,
       "has_trait": true,
+      "effect": "同行至少3张会心卡（含本卡）：同行心得卡★+6 / 相邻角色最高逻辑每满200：同行心得卡（含本卡）各★+2",
       "adj_fighter_stats": {
         "atk_l1": 2.8,
         "atk_step": 1.425,
         "def_l1": 2.9,
-        "def_step": 1.425,
+        "def_step": 1.438,
         "extra_l1": 0.0,
         "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "协同%": 5.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "协同%": 7.0
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "协同%": 10.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "协同%": 12.0
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "协同%": 15.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "协同%": 17.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "协同%": 19.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "协同%": 22.0
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "协同%": 24.0
+        }
       },
       "placement_rules": [
         {
@@ -3096,316 +8106,219 @@
           "base_const": 0,
           "per_level": 1,
           "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "大发明家": {
-      "attr": "会心",
-      "base_stars": 3,
-      "synergy": "row_crit_and_adj_fighter",
-      "effect": "基础3★；每名相邻角色、每张同行其他会心卡各+2★；芯盒逻辑每满450+1★。特性：每回合首次会心回复0.15点行动值（对抗胜利后0.30点）",
-      "quality": "紫",
-      "price_pt": 360,
-      "star_cap": 25,
-      "formula_known": true,
-      "has_trait": true,
-      "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 1.0,
-        "extra_step": 0.5
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 2,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_count",
-          "target": "self",
-          "stars": 2
         },
         {
           "op": "same_row_other",
           "attr": "会心",
-          "mode": "per_card",
-          "target": "self",
-          "stars": 2
+          "mode": "exists",
+          "min_count": 2,
+          "target": "self_and_row",
+          "stars": 6
         },
         {
-          "op": "box_stat_per",
+          "op": "adj_fighter_stat_per",
           "stat": "logic",
-          "step": 450,
-          "target": "self",
-          "stars": 1
+          "step": 200,
+          "target": "self_and_row",
+          "stars": 2
         }
       ]
     },
-    "讨口子王": {
-      "attr": "闪避",
-      "base_stars": 3,
-      "synergy": "adj_dodge_and_sense",
-      "effect": "基础3★；本卡+3★，相邻有闪避卡再+3★；相邻角色最高感知每满250+1★。特性：每回合首次闪避后2、3号位回复连携值",
-      "quality": "紫",
+    "情绪雪崩": {
+      "id": 94401,
+      "attr": "破招",
+      "quality": "金",
+      "rarity": 4,
+      "traits": [
+        "情绪雪崩"
+      ],
       "price_pt": 360,
-      "star_cap": 25,
+      "star_cap": 30,
+      "inherit_cost": 25000,
       "formula_known": true,
       "has_trait": true,
+      "effect": "相邻有角色：同行心得卡★+5 / 相邻角色最高逻辑每满300：同行心得卡★+1",
       "adj_fighter_stats": {
         "atk_l1": 2.8,
         "atk_step": 1.425,
         "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 1.0,
-        "extra_step": 0.5
+        "def_step": 1.438,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "积极%": 2.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "积极%": 4.0
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "积极%": 5.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "积极%": 6.0
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "积极%": 7.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "积极%": 8.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "积极%": 10.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "积极%": 11.0
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "积极%": 12.0
+        }
       },
       "placement_rules": [
         {
           "op": "base_level",
-          "base_const": 2,
+          "base_const": 0,
           "per_level": 1,
           "target": "self"
         },
         {
-          "op": "adj4_cards",
-          "attr": "闪避",
-          "mode": "exists",
-          "target": "self",
-          "stars": 3
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self_and_row",
+          "stars": 5
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "logic",
+          "step": 300,
+          "target": "self_and_row",
+          "stars": 1
+        }
+      ]
+    },
+    "战歌起": {
+      "id": 94402,
+      "attr": "破招",
+      "quality": "金",
+      "rarity": 4,
+      "traits": [
+        "战歌起"
+      ],
+      "price_pt": 360,
+      "star_cap": 30,
+      "inherit_cost": 25000,
+      "formula_known": true,
+      "has_trait": true,
+      "effect": "同列心得卡★+5 / 相邻角色最高感知每满150：同列心得卡★+2",
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.438,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "level_mods": {
+        "1": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 2.8,
+          "抗压%": 2.9,
+          "协同%": 5.0
+        },
+        "2": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 4.3,
+          "抗压%": 4.3,
+          "协同%": 7.0
+        },
+        "3": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 5.7,
+          "抗压%": 5.7,
+          "协同%": 10.0
+        },
+        "4": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 7.1,
+          "抗压%": 7.2,
+          "协同%": 12.0
+        },
+        "5": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 8.5,
+          "抗压%": 8.6,
+          "协同%": 15.0
+        },
+        "6": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 10.0,
+          "抗压%": 10.0,
+          "协同%": 17.0
+        },
+        "7": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 11.4,
+          "抗压%": 11.5,
+          "协同%": 19.0
+        },
+        "8": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 12.8,
+          "抗压%": 12.9,
+          "协同%": 22.0
+        },
+        "9": {
+          "counter_per_board_star": 1.0,
+          "攻击%": 14.2,
+          "抗压%": 14.4,
+          "协同%": 24.0
+        }
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "always",
+          "target": "self_and_col",
+          "stars": 5
         },
         {
           "op": "adj_fighter_stat_per",
           "stat": "sense",
-          "step": 250,
-          "target": "self",
-          "stars": 1
-        }
-      ]
-    },
-    "抱头蹲防": {
-      "attr": "格挡",
-      "quality": "蓝",
-      "price_pt": 120,
-      "star_cap": 20,
-      "formula_known": false,
-      "has_trait": true,
-      "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "鲸落": {
-      "attr": "会心",
-      "quality": "紫",
-      "price_pt": 360,
-      "star_cap": 25,
-      "formula_known": false,
-      "has_trait": true,
-      "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 1.0,
-        "extra_step": 0.5
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "钓鱼": {
-      "attr": "闪避",
-      "quality": "紫",
-      "price_pt": 360,
-      "star_cap": 25,
-      "formula_known": false,
-      "has_trait": true,
-      "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 1.0,
-        "extra_step": 0.5
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "直觉闪身": {
-      "attr": "闪避",
-      "quality": "绿",
-      "price_pt": 60,
-      "star_cap": 15,
-      "formula_known": false,
-      "has_trait": false,
-      "adj_fighter_stats": {
-        "atk_l1": 0.0,
-        "atk_step": 0.0,
-        "def_l1": 3.8,
-        "def_step": 1.9,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "磨刀石": {
-      "attr": "破招",
-      "quality": "绿",
-      "price_pt": 60,
-      "star_cap": 15,
-      "formula_known": false,
-      "has_trait": false,
-      "adj_fighter_stats": {
-        "atk_l1": 0.0,
-        "atk_step": 0.0,
-        "def_l1": 3.8,
-        "def_step": 1.9,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "洞察要害": {
-      "attr": "会心",
-      "quality": "绿",
-      "price_pt": 60,
-      "star_cap": 15,
-      "formula_known": false,
-      "has_trait": false,
-      "adj_fighter_stats": {
-        "atk_l1": 0.0,
-        "atk_step": 0.0,
-        "def_l1": 3.8,
-        "def_step": 1.9,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "adj_fighter_any",
-          "min_fighters": 1,
-          "target": "self",
-          "stars": 2
-        }
-      ]
-    },
-    "心眼": {
-      "attr": "会心",
-      "quality": "蓝",
-      "price_pt": 120,
-      "star_cap": 20,
-      "formula_known": true,
-      "has_trait": true,
-      "adj_fighter_stats": {
-        "atk_l1": 2.8,
-        "atk_step": 1.425,
-        "def_l1": 2.9,
-        "def_step": 1.425,
-        "extra_l1": 0.0,
-        "extra_step": 0.0
-      },
-      "placement_rules": [
-        {
-          "op": "base_level",
-          "base_const": 0,
-          "per_level": 1,
-          "target": "self"
-        },
-        {
-          "op": "same_col_other",
-          "attr": "会心",
-          "mode": "exists",
-          "target": "self",
-          "stars": 4
-        },
-        {
-          "op": "adj_fighter_stat_gte",
-          "stat": "will",
-          "threshold": 100,
-          "target": "self",
+          "step": 150,
+          "target": "self_and_col",
           "stars": 2
         }
       ]
@@ -3417,6 +8330,7 @@
       "preferred_attrs": [
         "破招"
       ],
+      "unlock_table": "cunhaojian_pve",
       "pve_rows": [
         "#  #  #* #  #  #",
         "#  #  #  #* #  #",
@@ -3425,21 +8339,29 @@
         "#  #  #* #  #  #",
         "#  #  #  #* #  #"
       ],
+      "pvp_rows": [
+        "#  #  #* #  #  #",
+        "#  0  0  #* #  #",
+        "#* 0  0  0  #* #",
+        "#  #* 0  0  0  #*",
+        "#  #  #* 0  0  #",
+        "#  #  #  #* #  #"
+      ],
       "traits": [
         {
           "name": "初心共鸣",
-          "effect": "特殊格心得卡+1星（相邻角色最高意志每提升200点）",
+          "effect": "相邻角色最高意志每提升200点，该心得卡+1★；同接+10/★、攻击+1/★、抗压+15/★",
           "req": "动态成长"
         },
         {
-          "name": "游刃有余",
-          "effect": "对抗克制时对抗后提升对应属性值",
-          "req": "芯盒总星数达到50星"
+          "name": "百炼成钢",
+          "effect": "同接减伤+10%",
+          "req": "芯盒中至少有2名角色"
         },
         {
-          "name": "百炼成钢",
-          "effect": "2号位角色登场后提升全队驻场增伤",
-          "req": "芯盒中至少有2名角色"
+          "name": "游刃有余",
+          "effect": "驻场角色对抗属性克制对手时，该回合该属性值+25%",
+          "req": "芯盒中至少有3名角色"
         }
       ]
     },
@@ -3449,6 +8371,7 @@
         "会心",
         "闪避"
       ],
+      "unlock_table": "standard_pve",
       "pve_rows": [
         "#  #* #  #  #* #",
         "#  #  #* #* #  #",
@@ -3468,24 +8391,28 @@
       "traits": [
         {
           "name": "三段论",
-          "effect": "会心卡、闪避卡★+1（芯盒逻辑每提升240点）",
+          "effect": "芯盒逻辑每提升240点，会心卡、闪避卡各+1★；同接+10/★、攻击+1/★、抗压+15/★",
           "req": "动态成长"
         },
         {
-          "name": "三角进攻",
-          "effect": "邻接至少2名角色的心得卡★+10",
+          "name": "三位一体",
+          "effect": "援助增伤+20%",
           "req": "芯盒中至少有3名角色"
         },
         {
-          "name": "三位一体",
-          "effect": "提升援助增伤",
+          "name": "三角进攻",
+          "effect": "邻接至少2名角色的心得卡+10★（二测实机；配置表初版为+8★）",
           "req": "芯盒中至少有3名角色"
         }
       ]
     },
     "区域骑士": {
       "max_slots": 3,
-      "preferred_attrs": [],
+      "preferred_attrs": [
+        "破招",
+        "格挡"
+      ],
+      "unlock_table": "standard_pve",
       "pve_rows": [
         "#  #  #  #  #* #",
         "#  #* #  #* #  #",
@@ -3502,11 +8429,28 @@
         "#* #  #  0  0  0*",
         "#  #  #* #* 0  0"
       ],
-      "traits": []
+      "traits": [
+        {
+          "name": "骑士直觉",
+          "effect": "队伍感知每提升300点，破招、格挡心得卡各+1★（上限+5★）；同接+10/★、攻击+1/★、抗压+15/★",
+          "req": "动态成长"
+        },
+        {
+          "name": "区域联动",
+          "effect": "占用特殊格的角色的驻场增伤+20%",
+          "req": "角色位于特殊格上"
+        },
+        {
+          "name": "区域骑士",
+          "effect": "位于特殊格上的心得卡各+4★",
+          "req": "芯盒中至少有2名角色"
+        }
+      ]
     },
     "聚光灯": {
       "max_slots": 1,
       "preferred_attrs": [],
+      "unlock_table": "standard_pve",
       "pve_rows": [
         "#  #  #* #  #  #",
         "#  #  #* #* #  #",
@@ -3515,32 +8459,44 @@
         "#  #  #* #* #  #",
         "#  #  #  #* #  #"
       ],
+      "pvp_rows": [
+        "#  #  #* #  #  #",
+        "#  0  0* #* #  #",
+        "#  0* 0  0  #* #*",
+        "#* #* 0  0  0* #",
+        "#  #  #* 0* 0  #",
+        "#  #  #  #* #  #"
+      ],
       "traits": [
         {
           "name": "星光引力",
-          "effect": "角色意志每提升200点，与该角色相邻的心得卡+1☆；攻击+1/☆、抗压+15/☆、同接+30/☆(1~50☆)/+60/☆(51☆+)",
+          "effect": "角色意志每提升200点，与该角色相邻的心得卡+1★；同接+10/★、攻击+1/★、抗压+15/★",
           "req": "动态成长"
         },
         {
           "name": "独领风华",
-          "effect": "角色攻击+1/☆、抗压+15/☆",
-          "req": "芯盒中恰好有1名角色时生效"
+          "effect": "角色额外攻击+1/★、抗压+15/★（合计+2/+30）",
+          "req": "芯盒中恰好有1名角色"
         },
         {
           "name": "万众加护",
-          "effect": "角色驻场增伤+0.1%/☆",
-          "req": "芯盒中恰好有1名角色时生效"
+          "effect": "角色驻场增伤+0.1%/★",
+          "req": "芯盒中恰好有1名角色"
         }
       ]
     },
     "合锋破阵": {
       "max_slots": 3,
-      "preferred_attrs": [],
+      "preferred_attrs": [
+        "破招",
+        "格挡"
+      ],
+      "unlock_table": "standard_pve",
       "pve_rows": [
         "#  #  #* #* #  #",
-        "#  #  #  #* #  #",
-        "#* #* 0  0  #* #",
-        "#  #* 0  0  #* #*",
+        "#  0  0  #* #  #",
+        "#* 0* 0  #  #* #",
+        "#  #* #  #  #* #*",
         "#  #  #* #  #  #",
         "#  #  #* #* #  #"
       ],
@@ -3552,7 +8508,23 @@
         "#  #  #* 0  0  #",
         "#  #  #* #* #  #"
       ],
-      "traits": []
+      "traits": [
+        {
+          "name": "破阵推演",
+          "effect": "队伍感知每提升300点，破招、格挡心得卡各+1★；同接+10/★、攻击+1/★、抗压+15/★",
+          "req": "动态成长"
+        },
+        {
+          "name": "锋芒毕露",
+          "effect": "占用特殊格的角色的援助增伤+20%",
+          "req": "角色位于特殊格上"
+        },
+        {
+          "name": "合锋破阵",
+          "effect": "使用会心/破招策略对抗时，取队伍中对应对抗属性的最高值",
+          "req": "芯盒中至少有3名角色"
+        }
+      ]
     }
   }
 }

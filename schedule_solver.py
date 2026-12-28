@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.4 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
+"""VCS v1.0.6 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,12 @@ _TRAIN_KINDS = ("体能训练", "策略训练", "表演训练")
 _TRAIN_SHORT = ("体", "策", "表")
 _DEF_RATES: tuple[tuple[int, int, int], ...] = ((50, 16, 16), (20, 39, 16), (20, 16, 40))
 _DEF_STRESS = {"stream": 20, "train": 30, "rest": -30, "emotion_talk": -50, "night_chat_all": -10, "blowout": 100}
-_DEF_GRADES = {"E-": 60, "E": 90, "E+": 150, "D-": 210, "D": 240, "D+": 270, "C-": 390, "C": 450}
+_DEF_GRADES = {
+    "F": 0, "F+": 30, "E-": 60, "E": 90, "E+": 150,
+    "D-": 210, "D": 240, "D+": 270, "C-": 390, "C": 450,
+    "C+": 540, "B-": 630, "B": 720, "B+": 900, "A-": 1100,
+    "A": 1300, "A+": 1550, "S": 1800, "S+": 2400, "SS": 3000,
+}
 _DEF_SLOTS: tuple[tuple[int, int], ...] = ((12, 480), (13, 560), (14, 680))
 _CARD_SENSE_GATES: tuple[int, ...] = (600, 1500)
 _SHORT_MAP = {
@@ -50,7 +55,7 @@ def _vec3(raw: Any) -> tuple[int, int, int]:
     return (_i(raw[0]), _i(raw[1]), _i(raw[2])) if isinstance(raw, (list, tuple)) and len(raw) >= 3 else (0, 0, 0)
 
 
-def _load_rules(db: dict[str, Any]) -> tuple[list[tuple[int, int, int]], dict[str, int], dict[str, int], list[tuple[int, int]]]:
+def _load_rules(db: dict[str, Any], box_name: str = "") -> tuple[list[tuple[int, int, int]], dict[str, int], dict[str, int], list[tuple[int, int]]]:
     cr = _d(db.get("cultivation_rules"))
     tr = _d(cr.get("training_rates"))
     rates = [
@@ -65,7 +70,10 @@ def _load_rules(db: dict[str, Any]) -> tuple[list[tuple[int, int, int]], dict[st
     for k, v in _d(cr.get("grade_tiers")).items():
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             grades[str(k).strip().upper().replace("−", "-").replace("－", "-")] = int(round(v))
-    slots = [(_i(p[0]), _i(p[1])) for p in _l(cr.get("sense_slot_thresholds")) if isinstance(p, (list, tuple)) and len(p) >= 2]
+    but = _d(cr.get("board_unlock_tables"))
+    tbl_key = "cunhaojian_pve" if "村好剑" in (box_name or "") else "standard_pve"
+    raw_slots = but.get(tbl_key) if isinstance(but.get(tbl_key), list) and but.get(tbl_key) else cr.get("sense_slot_thresholds")
+    slots = [(_i(p[0]), _i(p[1])) for p in _l(raw_slots) if isinstance(p, (list, tuple)) and len(p) >= 2]
     slots = sorted(slots) if slots else list(_DEF_SLOTS)
     return rates, st, grades, slots
 
@@ -226,7 +234,7 @@ def solve_schedule_plan(
     ss, db, run = _d(screen_state), _d(gamedata), _d(current_run)
     scene = _s(ss.get("scene")) or "CHAR_SCHEDULE"
     sch, top_bar = _d(ss.get("schedule")), _d(ss.get("top_bar"))
-    rates, sr, grades, slots = _load_rules(db)
+    rates, sr, grades, slots = _load_rules(db, _s(run.get("core_box_name")))
     mods = compute_active_modifiers(run, db)
     # Apply active protocol/captain percentage modifiers to base training rates (when not overridden by on-screen final panel values)
     gw = max(0.2, 1.0 + float(mods.get("will_growth_pct") or 0.0))
