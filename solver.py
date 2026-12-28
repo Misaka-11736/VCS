@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.0 deterministic local tactical solver (pure stdlib, < 45 ms)."""
+"""VCS v1.1.1 deterministic local tactical solver (pure stdlib, < 45 ms)."""
 
 from __future__ import annotations
 
@@ -657,7 +657,7 @@ def _collect_full_inventory(
     db: dict[str, Any],
     is_shop: bool = False,
 ) -> dict[str, Any]:
-    """Build unified card union, monotonic unlock budget & completeness check (Step 1: 统计心得卡)."""
+    """Build multi-copy card inventory union, monotonic unlock budget & completeness check."""
     box_name = _s(cb_state.get("core_box_name") or run.get("core_box_name")) or "三角进攻"
     _, init_unlocked, _, _, max_slots = _match_preset(box_name, db, "pve")
     board_unlocked = _i(cb_state.get("board_unlocked_cells"))
@@ -668,49 +668,96 @@ def _collect_full_inventory(
     total_k = max(k_sense, ui_k + board_spent_k, prev_k)
 
     known_cards_db = _d(db.get("cards"))
-    sources = [
-        _l(run.get("owned_cards")),
-        _l(run.get("relay_cards")),
-        [c for c in _l(cb_state.get("bag_cards")) if isinstance(c, dict) and not c.get("in_cart")],
-    ]
-    if not is_shop:
-        sources.append(_l(cb_state.get("equipped_trait_cards")))
-    sources.append(_l(cb_state.get("board_matched_cards")))
 
-    merged_map: dict[str, dict[str, Any]] = {}
-    for src_list in sources:
-        for raw_c in src_list:
-            if not isinstance(raw_c, dict):
-                continue
-            cn = _s(raw_c.get("name"))
-            if not cn or (known_cards_db and cn not in known_cards_db):
-                continue
-            lv = max(1, _i(raw_c.get("level") or 1))
-            attr = _s(raw_c.get("attr")) or _s(_d(known_cards_db.get(cn)).get("attr"))
-            prev = merged_map.get(cn)
-            if prev is None:
-                merged_map[cn] = {"name": cn, "attr": attr, "level": lv}
-            else:
-                merged_map[cn] = {
-                    "name": cn,
-                    "attr": attr or prev.get("attr", ""),
-                    "level": max(int(prev.get("level") or 1), lv),
-                }
-    merged_bag = list(merged_map.values())
+    def _valid_cn(raw_c: Any) -> tuple[str, str, int]:
+        if not isinstance(raw_c, dict):
+            return "", "", 0
+        cn = _s(raw_c.get("name"))
+        if not cn or (known_cards_db and cn not in known_cards_db):
+            return "", "", 0
+        lv = max(1, _i(raw_c.get("level") or 1))
+        attr = _s(raw_c.get("attr")) or _s(_d(known_cards_db.get(cn)).get("attr"))
+        return cn, attr, lv
 
-    etc_names = (
-        {str(c.get("name")) for c in _l(cb_state.get("equipped_trait_cards")) if isinstance(c, dict) and c.get("name")}
-        if not is_shop else set()
-    )
-    unplaced_cnt = len([
-        c for c in _l(cb_state.get("bag_cards"))
-        if isinstance(c, dict) and not c.get("in_cart") and str(c.get("name") or "") not in etc_names
-    ])
+    # Group visible physical copies: bag (excluding cart) + max(board_matched, left_trait_summary)
+    etc_list = _l(cb_state.get("equipped_trait_cards")) if not is_shop else []
+    etc_names = {str(c.get("name")) for c in etc_list if isinstance(c, dict) and c.get("name")}
+    vis_bag_by: dict[str, list[tuple[str, int]]] = {}
+    unplaced_cnt = 0
+    for raw_c in _l(cb_state.get("bag_cards")):
+        if not isinstance(raw_c, dict) or raw_c.get("in_cart"):
+            continue
+        cn, attr, lv = _valid_cn(raw_c)
+        if not cn or cn in etc_names:
+            continue
+        vis_bag_by.setdefault(cn, []).append((attr, lv))
+        unplaced_cnt += 1
+
+    vis_board_by: dict[str, list[tuple[str, int]]] = {}
+    for raw_c in _l(cb_state.get("board_matched_cards")):
+        cn, attr, lv = _valid_cn(raw_c)
+        if cn:
+            vis_board_by.setdefault(cn, []).append((attr, lv))
+
+    vis_etc_by: dict[str, list[tuple[str, int]]] = {}
+    for raw_c in etc_list:
+        cn, attr, lv = _valid_cn(raw_c)
+        if cn:
+            vis_etc_by.setdefault(cn, []).append((attr, lv))
+
+    # Group persistent memory copies: owned_cards (plus relay_cards for names absent in owned_cards)
+    mem_owned_by: dict[str, list[tuple[str, int]]] = {}
+    for raw_c in _l(run.get("owned_cards")):
+        cn, attr, lv = _valid_cn(raw_c)
+        if cn:
+            mem_owned_by.setdefault(cn, []).append((attr, lv))
+
+    mem_relay_by: dict[str, list[tuple[str, int]]] = {}
+    for raw_c in _l(run.get("relay_cards")):
+        cn, attr, lv = _valid_cn(raw_c)
+        if cn and cn not in mem_owned_by:
+            mem_relay_by.setdefault(cn, []).append((attr, lv))
+
+    all_names = list(dict.fromkeys(
+        list(vis_bag_by.keys()) + list(vis_board_by.keys()) + list(vis_etc_by.keys())
+        + list(mem_owned_by.keys()) + list(mem_relay_by.keys())
+    ))
+
+    merged_bag: list[dict[str, Any]] = []
+    for cn in all_names:
+        vb = vis_bag_by.get(cn, [])
+        vo_board = vis_board_by.get(cn, [])
+        vo_etc = vis_etc_by.get(cn, [])
+        vo_onboard = vo_board if len(vo_board) >= len(vo_etc) else vo_etc
+        vis_cnt = len(vb) + len(vo_onboard)
+
+        mem_copies = mem_owned_by.get(cn) if cn in mem_owned_by else mem_relay_by.get(cn, [])
+        mem_cnt = len(mem_copies)
+        final_cnt = max(vis_cnt, mem_cnt)
+
+        # Preserve highest known levels across all copies of this card name
+        known_lvs = sorted(
+            [lv for _a, lv in (mem_copies + vb + vo_onboard) if lv > 1],
+            reverse=True,
+        )
+        attr = (
+            next((a for a, _l_v in (vb + vo_onboard + mem_copies) if a), "")
+            or _s(_d(known_cards_db.get(cn)).get("attr"))
+        )
+        for ci_i in range(final_cnt):
+            lv_i = known_lvs[ci_i] if ci_i < len(known_lvs) else 1
+            merged_bag.append({
+                "name": cn,
+                "attr": attr,
+                "level": lv_i,
+                "cid": f"{cn}#{ci_i + 1}",
+            })
+
     board_total = _i(cb_state.get("board_total_cards"))
     board_unk = _i(cb_state.get("board_unknown_count"))
-    if board_total > 0 and len(merged_bag) >= (unplaced_cnt + board_total):
+    if board_total > 0 and board_unk == 0 and len(merged_bag) >= (unplaced_cnt + board_total):
         missing_cards = 0
-    elif board_total > 0:
+    elif board_total > 0 and len(merged_bag) < (unplaced_cnt + board_total):
         missing_cards = max(0, (unplaced_cnt + board_total) - len(merged_bag))
     else:
         missing_cards = max(0, board_unk)
@@ -1001,7 +1048,7 @@ def _solve_shop(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0:
     eval_run = inv["eff_run"]
     pref = _preferred_attrs(box_name, db)
     base_specs = [
-        resolve_card_spec({"name": c["name"], "attr": c["attr"], "level": c["level"], "cid": c["name"]}, cards_db)
+        resolve_card_spec({"name": c["name"], "attr": c["attr"], "level": c["level"], "cid": c.get("cid", c["name"])}, cards_db)
         for c in merged_bag
     ]
 
@@ -1046,7 +1093,7 @@ def _solve_shop(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0:
             if ev_m["combat_power"] >= v0 - 0.5 and (not star_target or ev_m["star_gate_met"] or ev_m["total_stars"] >= s0):
                 sellable.append(sp)
 
-    # 3) Counterfactual ΔV for each shop item
+    # 3) Counterfactual marginal gain for each shop item
     free_items: list[dict[str, Any]] = []
     paid_cands: list[tuple[float, float, dict[str, Any], dict[str, Any]]] = []  # (dv, ds, item, spec)
     for idx, it in enumerate(items):
@@ -1056,13 +1103,9 @@ def _solve_shop(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0:
         if is_free:
             free_items.append(it)
             continue
-        existing_match = next((sp for sp in base_specs if sp["name"] == nm and sp["level"] < shop_lv), None)
-        if existing_match is not None and it.get("owned"):
-            new_sp = resolve_card_spec({"name": nm, "attr": existing_match["attr"], "level": existing_match["level"] + 1, "cid": existing_match["cid"], "price": price}, cards_db)
-            trial_specs = [new_sp if x["cid"] == existing_match["cid"] else x for x in base_specs]
-        else:
-            new_sp = resolve_card_spec({"name": nm, "attr": _s(it.get("attr")), "level": 1, "cid": f"shop_{nm}#{idx}", "price": price}, cards_db)
-            trial_specs = base_specs + [new_sp]
+        # In Virtual Circle shop, buying a [已有] card adds a SECOND Lv.1 copy (only 心得升级 raises level!)
+        new_sp = resolve_card_spec({"name": nm, "attr": _s(it.get("attr")), "level": 1, "cid": f"shop_{nm}#{idx}", "price": price}, cards_db)
+        trial_specs = base_specs + [new_sp]
         if cached_masks:
             ev_p = evaluate_cards_on_masks(box_name, pref, cached_masks, trial_specs, team_sense, star_target=star_target, counter_attr=counter_attr, time_budget_ms=1.8)["ev"]
             dv = round(ev_p["combat_power"] - v0, 2)
@@ -1073,7 +1116,7 @@ def _solve_shop(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0:
         if dv > 0.5:
             paid_cands.append((dv, ds, it, new_sp))
 
-    # 4) Knapsack subset search over top-6 positive-ΔV items (only when PT budget is known!)
+    # 4) Knapsack subset search over top-6 positive-gain items (only when PT budget is known!)
     paid_cands.sort(key=lambda t: (t[0] / max(60 if not pt_known else 30, _i(t[2].get("price"), 60))), reverse=True)
     top_cands = paid_cands[:6]
     max_budget = (avail_pt + 30 * len(sellable)) if pt_known else 0
@@ -1139,13 +1182,13 @@ def _solve_shop(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0:
     lines: list[str] = []
     buy_parts = [f"0PT白嫖【{_s(fi['name'])}】" for fi in free_items]
     for it in best_plan["items"]:
-        tag = "升星" if it.get("owned") else "买"
+        tag = "再买1张" if it.get("owned") else "买"
         buy_parts.append(f"{tag}【{_s(it['name'])}】({_i(it.get('price'))}PT)")
     if not pt_known:
         if paid_cands:
             free_prefix = ("、".join(buy_parts) + "；") if buy_parts else ""
             single_txt = " > ".join(
-                f"{'升星' if it.get('owned') else '买'}【{_s(it['name'])}】({_i(it.get('price'))}PT,+{int(round(dv))}战力)"
+                f"{'再买1张' if it.get('owned') else '买'}【{_s(it['name'])}】({_i(it.get('price'))}PT,+{int(round(dv))}战力)"
                 for dv, _ds, it, _ in paid_cands[:2]
             )
             lines.append(f"【买】{free_prefix}单卡优选: {single_txt} (PT被详情遮挡，移开鼠标按F8算凑单)")
@@ -1267,7 +1310,7 @@ def _solve_core_box_scene(ss: dict[str, Any], db: dict[str, Any], run: dict[str,
         (m, _i(_d(mstats.get(m)).get("will")), _i(_d(mstats.get(m)).get("logic")), _i(_d(mstats.get(m)).get("sense")), _s(mstyles.get(m)))
         for m in members
     )
-    sorted_cards_sig = tuple(sorted((c["name"], int(c.get("level") or 1)) for c in merged_bag))
+    sorted_cards_sig = tuple(sorted((c["name"], int(c.get("level") or 1), str(c.get("cid") or "")) for c in merged_bag))
     cache_key = (box_name, total_k, sorted_cards_sig, fighters_sig, star_target, trait_target, counter_attr)
 
     if _LOCKED_COREBOX_CACHE.get("key") == cache_key and _LOCKED_COREBOX_CACHE.get("result") is not None:
@@ -1470,30 +1513,43 @@ def _solve_combat_style(ss: dict[str, Any], db: dict[str, Any], run: dict[str, A
     pref = _preferred_attrs(_s(run.get("core_box_name")), db)
     board_attrs = _d(cs.get("board_card_attrs"))
     styles = [_d(s) for s in _l(cs.get("styles")) if isinstance(s, dict) and _s(s.get("name"))]
+    bs_chars = _d(_d(db.get("battle_styles")).get("characters"))
+    bs_entry = _d(bs_chars.get(char_name))
+    bs_meta = {_s(x.get("name")): x for x in _l(bs_entry.get("styles")) if isinstance(x, dict) and _s(x.get("name"))}
 
     names_set = {_s(s["name"]) for s in styles}
     best_name = ""
+    best_style_nm = ""
     best_attr = ""
     best_sc = -1
     if "砥牙" in names_set and "武牙" in names_set:
-        best_name = "砥牙(3号位承伤分担1号位50%抗压) 或 武牙(输出补破招)"
+        best_name = "砥牙(3号位承伤分担1号位50%抗压) 或 武牙(1号位输出·闪避/会心)"
+        best_style_nm = "砥牙"
         best_attr = "破招"
     else:
         for st in styles:
             nm = _s(st["name"])
-            attr = _norm_attr(st.get("attr")) or STYLE_TO_ATTR.get(nm, "")
-            sc = _i(board_attrs.get(attr)) * 10 + (20 if attr in pref else 0)
+            meta = bs_meta.get(nm) or {}
+            attr_raw = _s(meta.get("attr")) or _norm_attr(st.get("attr")) or STYLE_TO_ATTR.get(nm, "")
+            attr = _norm_attr(attr_raw)
+            role_s = _s(meta.get("role"))
+            slot_s = _s(meta.get("slot"))
+            sc = _i(board_attrs.get(attr)) * 10 + (20 if (attr and attr in pref) else 0) + (5 if "1号位" in slot_s else 0)
             if sc > best_sc:
                 best_sc = sc
                 best_attr = attr
-                best_name = f"{nm}({attr})" if attr else nm
+                best_style_nm = nm
+                detail = " · ".join(x for x in (slot_s, role_s, attr_raw) if x)
+                best_name = f"{nm}({detail})" if detail else nm
     lines = [
         f"【流派】{_short(char_name) or '当前角色'} | {will_str}",
         f"【推荐】{best_name or '按芯盒主力属性选对应盾/剑流派'}",
     ]
+    if char_name == "永雏塔菲" or bs_entry.get("no_dodge"):
+        lines.append("【专属注意】永雏塔菲闪避强制为0，芯盒邻格请勿摆闪避卡！")
     cs_patch: dict[str, Any] = {}
-    if char_name and best_attr in ("破招", "格挡", "会心", "闪避"):
-        cs_patch["member_styles"] = {char_name: best_attr}
+    if char_name and (best_style_nm or best_attr in ("破招", "格挡", "会心", "闪避")):
+        cs_patch["member_styles"] = {char_name: best_style_nm or best_attr}
     return _out("COMBAT_STYLE", "流派切换", lines, t0, run_patch=cs_patch)
 
 
@@ -1562,7 +1618,7 @@ def _solve_card_upgrade(ss: dict[str, Any], db: dict[str, Any], run: dict[str, A
     cards = [_d(c) for c in _l(cu.get("cards")) if isinstance(c, dict) and _s(c.get("name"))]
     cands = [c for c in cards if (lim == 0 or _i(c.get("level"), 0) == 0 or _i(c.get("level"), 0) < lim)]
 
-    # Counterfactual upgrade ΔV on realistic topology (guarantee card slots exist for eval)
+    # Counterfactual upgrade gain on realistic topology (guarantee card slots exist for eval)
     cb_proxy = {"core_box_name": box_name, "unlockable_k": max(12, 4 * 3 + len(cards)), "bag_cards": cards}
     base_res = solve_core_box(cb_proxy, run, db, mode="steady", star_target=_parse_star_target(ss, run), counter_attr=_enemy_counter_attr(run))
     cached_masks = base_res.get("cached_top_states") or []

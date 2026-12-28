@@ -15,6 +15,48 @@ _FULL_MASK = (1 << N) - 1
 _COMBAT_ATTRS = ("破招", "格挡", "会心", "闪避")
 _SLOT_WEIGHTS_3 = (1.35, 1.05, 0.90)
 _SLOT_WEIGHTS_1 = (1.65,)
+_TAG_BY_ATTR = {"格挡": 1, "闪避": 2, "会心": 3, "破招": 4}
+_CORNER_TOP_LEFT_CELLS = {0, 4, 24, 28}
+_NEEDS_BACKUP_IDS = {92104, 92204, 93205, 93206, 93302, 94301, 94302}
+_NEEDS_DODGE_IDS = {92201, 92202, 92203, 92204, 92302, 93201, 93203, 93206}
+_NO_DODGE_CHARS = {"永雏塔菲"}
+_DEFAULT_PREFERRED_TRAITS: dict[str, set[int]] = {
+    "七杀": {92301, 92201, 94301}, "破军": {92404, 92402, 93405},
+    "心之渊": {92101, 93105, 93103}, "鲨之海": {92404, 92403, 93405},
+    "铁壁": {92201, 93203, 92104}, "霸摔": {93205, 94301, 93302},
+    "战豆": {93205, 94301, 92301}, "奶豆": {92201, 93203, 93103},
+    "砥牙": {93103, 94301, 92101}, "武牙": {92201, 92302, 92303},
+    "圣恩": {93104, 92101, 93101}, "王道": {92104, 93302, 94301},
+    "不灭之塔": {93104, 92101, 93105}, "至高之塔": {93205, 94301, 93302},
+    "大馋麂子": {92301, 93304, 92303}, "好大哥": {93205, 92404, 93405},
+    "运筹帷幄": {92301, 92404, 94301}, "以身入局": {93202, 93101, 93205},
+    "怠惰之罪": {93205, 93302, 94402}, "贪婪之罪": {92404, 92402, 92301},
+    "傻子前辈": {93101, 93203, 93104}, "幸运豹豹": {92301, 92404, 94301},
+    "不灭之纸": {93104, 93101, 93103}, "冲锋之骑": {92301, 93301, 93205},
+    "街斗士": {92101, 92104, 93101},
+}
+_STYLE_META_LOOKUP: dict[str, tuple[str, str, str]] = {
+    # style_name -> (role, slot, attr)
+    "七杀": ("输出/爆发", "1/3号位", "会心/闪避"), "破军": ("输出/连携", "2/3号位", "破招"),
+    "心之渊": ("承伤/恢复", "1号位", "格挡"), "鲨之海": ("输出/连携", "2号位", "破招"),
+    "铁壁": ("承伤/增益", "1号位", "格挡/闪避"), "霸摔": ("控制/位移", "2/3号位", "任意"),
+    "战豆": ("伤害/增益", "2号位", "会心/破招"), "奶豆": ("承伤/位移", "1/2号位", "闪避"),
+    "砥牙": ("承伤/恢复", "3号位", "任意"), "武牙": ("输出/增益", "1号位", "闪避/会心"),
+    "圣恩": ("承伤/输出", "1号位", "格挡"), "王道": ("辅助/位移", "2/3号位", "任意"),
+    "不灭之塔": ("承伤/输出", "1号位", "格挡"), "至高之塔": ("输出/爆发", "2号位", "任意"),
+    "大馋麂子": ("承伤/控制", "1号位", "会心"), "好大哥": ("输出/恢复", "2号位", "破招"),
+    "运筹帷幄": ("伤害/增益", "2/3号位", "破招/会心"), "以身入局": ("承伤/增益", "1号位", "闪避/格挡"),
+    "怠惰之罪": ("减益/斩杀", "2/3号位", "无"), "贪婪之罪": ("承伤/恢复", "1号位", "会心/破招"),
+    "傻子前辈": ("承伤/增益", "1号位", "任意"), "幸运豹豹": ("输出/连携", "2/3号位", "会心/破招"),
+    "不灭之纸": ("承伤/恢复", "1号位", "格挡"), "冲锋之骑": ("输出/斩杀", "2号位", "会心"),
+    "街斗士": ("承伤/连携", "1号位", "格挡"),
+}
+_EXACT_CARD_IDS: set[int] = {
+    91101, 91102, 91103, 91201, 91202, 91203, 91301, 91302, 91303, 91304, 91401, 91402, 91403,
+    92101, 92102, 92103, 92104, 92201, 92202, 92203, 92204, 92301, 92302, 92303, 92304, 92401, 92402, 92403, 92404,
+    93101, 93102, 93103, 93104, 93105, 93201, 93202, 93203, 93204, 93205, 93206, 93301, 93302, 93303, 93304, 93305,
+    93401, 93402, 93403, 93404, 93405, 94101, 94102, 94201, 94202, 94301, 94302, 94401, 94402,
+}
 _DEFAULT_RULES: tuple[dict[str, Any], ...] = (
     {"op": "base_level", "base_const": 0, "per_level": 1, "target": "self"},
     {"op": "adj_fighter_any", "min_fighters": 1, "target": "self", "stars": 2},
@@ -253,9 +295,12 @@ def resolve_card_spec(card: dict[str, Any], cards_db: dict[str, Any]) -> dict[st
         adj_stats = q_stats
     raw_rules = db_entry.get("placement_rules")
     rules = [r for r in raw_rules if isinstance(r, dict)] if isinstance(raw_rules, list) and raw_rules else list(_DEFAULT_RULES)
-    # Exact per-level modifier dict from official LevelList when available
+    # Exact per-level modifier dict from official levels_table (v1.1.1) or legacy level_mods
+    lv_tbl_all = db_entry.get("levels_table") if isinstance(db_entry.get("levels_table"), dict) else {}
     lv_mods_all = db_entry.get("level_mods") if isinstance(db_entry.get("level_mods"), dict) else {}
-    lv_mods = lv_mods_all.get(str(level)) if isinstance(lv_mods_all.get(str(level)), dict) else {}
+    lv_mods = lv_tbl_all.get(str(level)) if isinstance(lv_tbl_all.get(str(level)), dict) else (
+        lv_mods_all.get(str(level)) if isinstance(lv_mods_all.get(str(level)), dict) else {}
+    )
     if lv_mods:
         atk_pct = float(lv_mods.get("攻击%") or 0.0)
         def_pct = float(lv_mods.get("抗压%") or 0.0)
@@ -264,8 +309,11 @@ def resolve_card_spec(card: dict[str, Any], cards_db: dict[str, Any]) -> dict[st
         atk_pct = max(0.0, float(adj_stats.get("atk_l1") or 0.0) + float(adj_stats.get("atk_step") or 0.0) * (level - 1))
         def_pct = max(0.0, float(adj_stats.get("def_l1") or 0.0) + float(adj_stats.get("def_step") or 0.0) * (level - 1))
         ex_pct = max(0.0, float(adj_stats.get("extra_l1") or 0.0) + float(adj_stats.get("extra_step") or 0.0) * (level - 1))
+    card_id_raw = card.get("card_id") or db_entry.get("card_id") or 0
+    card_id = int(card_id_raw) if isinstance(card_id_raw, (int, float)) and not isinstance(card_id_raw, bool) else 0
     return {
         "name": nm,
+        "card_id": card_id,
         "attr": attr,
         "quality": qual,
         "level": level,
@@ -370,6 +418,190 @@ def _apply_target_stars(
             raw_stars[j] += delta
 
 
+def _eval_exact_card_id_stars(
+    cid: int,
+    i: int,
+    ci: int,
+    t: int,
+    raw_stars: list[int],
+    placed_cells: list[int],
+    placed_tags: list[int],
+    k_adj: int,
+    l: int,
+    p: int,
+    w: int,
+    box_logic: int,
+    team_sense: int,
+    row_other_mask: int,
+    col_other_mask: int,
+    adj4_other_mask: int,
+    nbr8_other_mask: int,
+) -> None:
+    """Exact 58-card placement star table ported from MIT zhangchole/virtualCircle-Helper engine.js."""
+    def _cnt(mask_q: int, tg: int = 0) -> int:
+        if mask_q == 0:
+            return 0
+        if tg == 0:
+            return mask_q.bit_count()
+        n_c = 0
+        for j, cj in enumerate(placed_cells):
+            if (mask_q & (1 << cj)) and placed_tags[j] == tg:
+                n_c += 1
+        return n_c
+
+    def _give(v: int, mask_q: int = 0, tg: int = 0, inc_self: bool = True) -> None:
+        if v == 0:
+            return
+        if inc_self:
+            raw_stars[i] += v
+        if mask_q:
+            for j, cj in enumerate(placed_cells):
+                if (mask_q & (1 << cj)) and (tg == 0 or placed_tags[j] == tg or (tg == 34 and placed_tags[j] >= 3)):
+                    raw_stars[j] += v
+
+    if cid in (91101, 91202, 91303, 91401):
+        if k_adj: _give(2)
+    elif cid in (91102, 91203, 91301, 91402):
+        _give(1, adj4_other_mask, t)
+    elif cid in (91103, 91201, 91302, 91403):
+        if _cnt(row_other_mask, t): _give(3)
+    elif cid == 91304:
+        _give((k_adj + _cnt(row_other_mask, t)) * 2 + min(30, box_logic // 450))
+    elif cid in (92101, 92103):
+        if _cnt(adj4_other_mask, t): _give(1, adj4_other_mask, 1)
+        if l >= (100 if cid == 92101 else 300): _give(2 if cid == 92101 else 4)
+    elif cid == 92102:
+        if _cnt(row_other_mask, t): _give(4)
+        if l >= 200: _give(2)
+    elif cid == 92104:
+        if k_adj: _give(3)
+        if l >= 300: _give(3)
+    elif cid == 92201:
+        if not _cnt(col_other_mask): _give(4)
+        if p >= 200: _give(2)
+    elif cid == 92202:
+        if k_adj: _give(3)
+        if p >= 120: _give(2)
+    elif cid == 92203:
+        if k_adj: _give(2)
+        if not _cnt(adj4_other_mask): _give(4)
+    elif cid == 92204:
+        if k_adj: _give(3)
+        if p >= 300: _give(3)
+    elif cid == 92301:
+        if _cnt(col_other_mask, t): _give(4)
+        if w >= 100: _give(2)
+    elif cid == 92302:
+        if k_adj: _give(2)
+        if k_adj >= 2: _give(3)
+    elif cid == 92303:
+        if k_adj: _give(3)
+        if w >= 300: _give(3)
+    elif cid == 92304:
+        _give(_cnt(adj4_other_mask, t) * 2)
+    elif cid == 92401:
+        if _cnt(adj4_other_mask, t): _give(4)
+        if w >= 300: _give(2)
+    elif cid == 92402:
+        if _cnt(row_other_mask, t): _give(5)
+    elif cid == 92403:
+        if _cnt(adj4_other_mask, t): _give(1, adj4_other_mask, t)
+        if w >= 100: _give(2)
+    elif cid == 92404:
+        if not _cnt(adj4_other_mask, 1): _give(3)
+        if w >= 300: _give(3)
+    elif cid == 93101:
+        _give(2 + (3 if l >= 400 else 0), adj4_other_mask, t)
+    elif cid == 93102:
+        _give(2, row_other_mask)
+        if w >= 480: _give(3, row_other_mask, t)
+    elif cid == 93103:
+        _give(3 + min(30, box_logic // 650), col_other_mask, t)
+    elif cid == 93104:
+        _give((0 if _cnt(adj4_other_mask, t) else 4) + (w // 350))
+    elif cid == 93105:
+        _give((4 if k_adj else 0) + (l // 300))
+    elif cid == 93201:
+        if _cnt(row_other_mask) == 1: _give(3, row_other_mask)
+        if l >= 200: _give(2, row_other_mask, t)
+    elif cid == 93202:
+        if k_adj: _give(2, row_other_mask)
+        _give(min(30, team_sense // 800) * 2, row_other_mask, t)
+    elif cid == 93203:
+        if _cnt(nbr8_other_mask, t): _give(2, nbr8_other_mask)
+        _give(2 + min(30, team_sense // 700))
+    elif cid == 93204:
+        if _cnt(adj4_other_mask) == 1: _give(3, adj4_other_mask)
+        _give(min(30, box_logic // 650))
+    elif cid == 93205:
+        _give((8 if k_adj >= 2 else (3 if k_adj else 0)) + (p // 400))
+    elif cid == 93206:
+        _give((6 if _cnt(adj4_other_mask, t) else 3) + (p // 250))
+    elif cid == 93301:
+        if _cnt(col_other_mask) == _cnt(col_other_mask, t): _give(4, col_other_mask, t)
+        _give(min(30, box_logic // 600))
+    elif cid == 93302:
+        if k_adj: _give(2, nbr8_other_mask)
+        if w >= 480: _give(1, adj4_other_mask)
+    elif cid == 93303:
+        _give(3, row_other_mask, t)
+        if _cnt(row_other_mask, t):
+            all_other = placed_cells_mask_exclude(placed_cells, ci)
+            _give(1, all_other, t)
+    elif cid == 93304:
+        if _cnt(nbr8_other_mask, t): _give(3, nbr8_other_mask)
+        if k_adj: _give(2)
+    elif cid == 93305:
+        _give(3 + (l // 400) * 2)
+        _give(2, row_other_mask, t, inc_self=False)
+    elif cid == 93401:
+        _give(2 + _cnt(adj4_other_mask) * 2)
+        _give(l // 350, adj4_other_mask, t)
+    elif cid == 93402:
+        _give(2, col_other_mask)
+        _give(min(30, team_sense // 800), row_other_mask, t)
+    elif cid == 93403:
+        _give(2, nbr8_other_mask)
+        _give(p // 500, nbr8_other_mask, t)
+    elif cid == 93404:
+        if _cnt(col_other_mask) == 1: _give(3, col_other_mask)
+        _give(min(30, team_sense // 400))
+    elif cid == 93405:
+        if k_adj: _give(1, placed_cells_mask_exclude(placed_cells, ci), t)
+        _give(int(team_sense >= 600) + int(team_sense >= 1500), placed_cells_mask_exclude(placed_cells, ci))
+    elif cid == 94101:
+        if k_adj: _give(9)
+        _give(w // 300, row_other_mask)
+    elif cid == 94102:
+        _give(5 + (l // 300), nbr8_other_mask, t)
+    elif cid == 94201:
+        _give(4 + (p // 150), nbr8_other_mask)
+    elif cid == 94202:
+        ac = _cnt(adj4_other_mask)
+        _give(12 if ac == 0 else (10 if ac == 1 else 0))
+        _give((l // 150) * 2)
+        _give(l // 150, nbr8_other_mask, 0, inc_self=False)
+    elif cid == 94301:
+        if _cnt(nbr8_other_mask, 4): _give(5, nbr8_other_mask, 34)
+        _give((w // 200) * 2)
+        _give(w // 200, nbr8_other_mask, 34, inc_self=False)
+    elif cid == 94302:
+        if _cnt(row_other_mask, t) >= 2: _give(6, row_other_mask)
+        _give((l // 200) * 2, row_other_mask)
+    elif cid == 94401:
+        _give((5 if k_adj else 0) + (l // 300), row_other_mask)
+    elif cid == 94402:
+        _give(5 + (p // 150) * 2, col_other_mask)
+
+
+def placed_cells_mask_exclude(placed_cells: list[int], exc_cell: int) -> int:
+    m = 0
+    for cj in placed_cells:
+        if cj != exc_cell:
+            m |= 1 << cj
+    return m
+
+
 def evaluate_board(
     box_name: str,
     preferred_attrs: list[str],
@@ -381,12 +613,14 @@ def evaluate_board(
     star_target: int = 0,
     counter_attr: str = "",
     trait_target: int = 0,
+    member_styles: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Evaluate exact capped stars and fighter combat power using card DSL & 5-box official rules."""
+    """Evaluate exact capped stars and fighter combat power using 58-card exact engine & 5-box official rules."""
     n_f = len(fighter_blocks)
     base_fighter_stars = 3 * n_f
     blk_adjs = [_BLOCKS[fb[1]][3] for fb in fighter_blocks]
     blk_covers_sp = [bool(_BLOCKS[fb[1]][2] & special_mask) for fb in fighter_blocks]
+    blk_at_corner = [(_BLOCKS[fb[1]][0] * W + _BLOCKS[fb[1]][1]) in _CORNER_TOP_LEFT_CELLS for fb in fighter_blocks]
     box_logic = sum(fb[3] for fb in fighter_blocks)
 
     m = len(placed_cards)
@@ -409,6 +643,7 @@ def evaluate_board(
     placed_cells = [pc[0] for pc in placed_cards]
     placed_specs = [pc[1] for pc in placed_cards]
     placed_attrs = [sp["attr"] for sp in placed_specs]
+    placed_tags = [_TAG_BY_ATTR.get(a, 0) for a in placed_attrs]
     placed_mask = 0
     for ci in placed_cells:
         placed_mask |= 1 << ci
@@ -435,89 +670,98 @@ def evaluate_board(
         adj4_other_mask = _ADJ[ci] & placed_mask
         nbr8_other_mask = _NBR8[ci] & placed_mask
 
-        for rule in sp["rules"]:
-            op = rule.get("op")
-            tgt = str(rule.get("target") or "self")
-            st_val = int(rule.get("stars") or 0)
+        cid_int = int(sp.get("card_id") or 0)
+        if cid_int in _EXACT_CARD_IDS:
+            raw_stars[i] += int(sp["level"])
+            _eval_exact_card_id_stars(
+                cid_int, i, ci, placed_tags[i], raw_stars, placed_cells, placed_tags,
+                k_adj, max_logic, max_sense, max_will, box_logic, team_sense,
+                row_other_mask, col_other_mask, adj4_other_mask, nbr8_other_mask,
+            )
+        else:
+            for rule in sp["rules"]:
+                op = rule.get("op")
+                tgt = str(rule.get("target") or "self")
+                st_val = int(rule.get("stars") or 0)
 
-            if op == "base_level":
-                delta = int(rule.get("base_const") or 0) + int(rule.get("per_level") or 1) * sp["level"]
-                raw_stars[i] += delta
-            elif op == "always":
-                _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
-            elif op == "special_cell":
-                if special_mask & bit:
+                if op == "base_level":
+                    delta = int(rule.get("base_const") or 0) + int(rule.get("per_level") or 1) * sp["level"]
+                    raw_stars[i] += delta
+                elif op == "always":
                     _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
-            elif op == "adj_fighter_any":
-                if k_adj >= int(rule.get("min_fighters") or 1):
-                    _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
-            elif op == "adj_fighter_exact":
-                if k_adj == int(rule.get("count", 1)):
-                    _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
-            elif op == "adj_fighter_count":
-                if k_adj > 0:
-                    _apply_target_stars(raw_stars, i, ci, tgt, st_val * k_adj, placed_cells, placed_attrs)
-            elif op in ("same_row_other", "same_col_other", "adj4_cards", "nbr8_cards"):
-                mask_q = (
-                    row_other_mask if op == "same_row_other"
-                    else (col_other_mask if op == "same_col_other"
-                          else (adj4_other_mask if op == "adj4_cards" else nbr8_other_mask))
-                )
-                want_a = str(rule.get("attr") or "*")
-                mode_s = str(rule.get("mode") or "exists")
-                if mode_s == "all_attr":
-                    all_ok = True
-                    for j, cj in enumerate(placed_cells):
-                        if (mask_q & (1 << cj)) and placed_attrs[j] != want_a:
-                            all_ok = False
-                            break
-                    if all_ok:
+                elif op == "special_cell":
+                    if special_mask & bit:
                         _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
-                    continue
-                if want_a in ("", "*"):
-                    cnt = mask_q.bit_count()
-                else:
-                    cnt = 0
-                    for j, cj in enumerate(placed_cells):
-                        if (mask_q & (1 << cj)) and placed_attrs[j] == want_a:
-                            cnt += 1
-                if mode_s == "exact":
-                    if cnt == int(rule.get("count", 0)):
+                elif op == "adj_fighter_any":
+                    if k_adj >= int(rule.get("min_fighters") or 1):
                         _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
-                elif mode_s == "per_card":
-                    cap_c = int(rule.get("cap") or 99)
-                    if cnt > 0:
-                        _apply_target_stars(raw_stars, i, ci, tgt, st_val * min(cnt, cap_c), placed_cells, placed_attrs)
-                else:
-                    if cnt >= int(rule.get("min_count") or 1):
+                elif op == "adj_fighter_exact":
+                    if k_adj == int(rule.get("count", 1)):
                         _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
-            elif op == "adj_fighter_stat_gte":
-                if k_adj > 0 and stat_max.get(str(rule.get("stat") or "will"), 0) >= int(rule.get("threshold") or 0):
-                    _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
-            elif op == "adj_fighter_stat_per":
-                step = max(1, int(rule.get("step") or 1))
-                if k_adj > 0:
-                    k_mult = stat_max.get(str(rule.get("stat") or "logic"), 0) // step
+                elif op == "adj_fighter_count":
+                    if k_adj > 0:
+                        _apply_target_stars(raw_stars, i, ci, tgt, st_val * k_adj, placed_cells, placed_attrs)
+                elif op in ("same_row_other", "same_col_other", "adj4_cards", "nbr8_cards"):
+                    mask_q = (
+                        row_other_mask if op == "same_row_other"
+                        else (col_other_mask if op == "same_col_other"
+                              else (adj4_other_mask if op == "adj4_cards" else nbr8_other_mask))
+                    )
+                    want_a = str(rule.get("attr") or "*")
+                    mode_s = str(rule.get("mode") or "exists")
+                    if mode_s == "all_attr":
+                        all_ok = True
+                        for j, cj in enumerate(placed_cells):
+                            if (mask_q & (1 << cj)) and placed_attrs[j] != want_a:
+                                all_ok = False
+                                break
+                        if all_ok:
+                            _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
+                        continue
+                    if want_a in ("", "*"):
+                        cnt = mask_q.bit_count()
+                    else:
+                        cnt = 0
+                        for j, cj in enumerate(placed_cells):
+                            if (mask_q & (1 << cj)) and placed_attrs[j] == want_a:
+                                cnt += 1
+                    if mode_s == "exact":
+                        if cnt == int(rule.get("count", 0)):
+                            _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
+                    elif mode_s == "per_card":
+                        cap_c = int(rule.get("cap") or 99)
+                        if cnt > 0:
+                            _apply_target_stars(raw_stars, i, ci, tgt, st_val * min(cnt, cap_c), placed_cells, placed_attrs)
+                    else:
+                        if cnt >= int(rule.get("min_count") or 1):
+                            _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
+                elif op == "adj_fighter_stat_gte":
+                    if k_adj > 0 and stat_max.get(str(rule.get("stat") or "will"), 0) >= int(rule.get("threshold") or 0):
+                        _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
+                elif op == "adj_fighter_stat_per":
+                    step = max(1, int(rule.get("step") or 1))
+                    if k_adj > 0:
+                        k_mult = stat_max.get(str(rule.get("stat") or "logic"), 0) // step
+                        if k_mult > 0:
+                            _apply_target_stars(raw_stars, i, ci, tgt, st_val * k_mult, placed_cells, placed_attrs)
+                elif op == "team_stat_gte":
+                    if team_sense >= int(rule.get("threshold") or 0):
+                        _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
+                elif op == "team_stat_per":
+                    step = max(1, int(rule.get("step") or 1))
+                    k_mult = team_sense // step
                     if k_mult > 0:
                         _apply_target_stars(raw_stars, i, ci, tgt, st_val * k_mult, placed_cells, placed_attrs)
-            elif op == "team_stat_gte":
-                if team_sense >= int(rule.get("threshold") or 0):
-                    _apply_target_stars(raw_stars, i, ci, tgt, st_val, placed_cells, placed_attrs)
-            elif op == "team_stat_per":
-                step = max(1, int(rule.get("step") or 1))
-                k_mult = team_sense // step
-                if k_mult > 0:
-                    _apply_target_stars(raw_stars, i, ci, tgt, st_val * k_mult, placed_cells, placed_attrs)
-            elif op == "box_stat_per":
-                step = max(1, int(rule.get("step") or 1))
-                k_mult = box_logic // step
-                if k_mult > 0:
-                    _apply_target_stars(raw_stars, i, ci, tgt, st_val * k_mult, placed_cells, placed_attrs)
+                elif op == "box_stat_per":
+                    step = max(1, int(rule.get("step") or 1))
+                    k_mult = box_logic // step
+                    if k_mult > 0:
+                        _apply_target_stars(raw_stars, i, ci, tgt, st_val * k_mult, placed_cells, placed_attrs)
 
-        # Official 5 Core Box per-card star bonuses (plus二测 三角进攻 +10★)
+        # Official 5 Core Box per-card star bonuses (exact rules from MIT virtualCircle-Helper & VCircle_optimizer)
         if "三角进攻" in box_name:
             if placed_attrs[i] in ("会心", "闪避"):
-                tri_bonus = box_logic // 240
+                tri_bonus = min(5, box_logic // 240)
                 if tri_bonus > 0:
                     raw_stars[i] += tri_bonus
             if n_f >= 3 and k_adj >= 2:
@@ -535,33 +779,62 @@ def evaluate_board(
             if n_f == 2 and (special_mask & bit):
                 raw_stars[i] += 4
         elif "合锋破阵" in box_name:
-            if placed_attrs[i] in ("破招", "格挡"):
-                hf_bonus = team_sense // 300
+            if placed_attrs[i] in ("破招", "会心"):
+                hf_bonus = min(5, team_sense // 300)
                 if hf_bonus > 0:
                     raw_stars[i] += hf_bonus
+            if n_f == 3 and any(blk_at_corner[fi] for fi in adj_f):
+                raw_stars[i] += 5
 
     # Clamp each card strictly to its quality star cap; add 3★ per deployed fighter
     card_stars = [min(placed_specs[i]["star_cap"], max(0, raw_stars[i])) for i in range(m)]
     total_stars = base_fighter_stars + sum(card_stars)
 
-    # Track trait cards placed on special cells (for 激活X条心得卡特性 objectives)
-    feat_on_special = sum(
-        1 for i in range(m)
-        if (special_mask & (1 << placed_cells[i])) and placed_specs[i]["has_trait"]
-    )
+    # Exact special-cell combat trait rule: active only on special cell & (adj fighter >= 1 or 93303 正面压制)
+    active_trait_ids: set[int] = set()
+    active_trait_names: set[str] = set()
+    for i in range(m):
+        sp = placed_specs[i]
+        cid_i = int(sp.get("card_id") or 0)
+        if (special_mask & (1 << placed_cells[i])) and sp["has_trait"] and (card_k_adj[i] >= 1 or cid_i == 93303 or sp["name"] == "正面压制"):
+            if cid_i:
+                active_trait_ids.add(cid_i)
+            if sp["name"]:
+                active_trait_names.add(sp["name"])
+    feat_on_special = len(active_trait_names)
 
-    # Calibrated real fighter combat power (aligned with Formula.综合能力 diminishing-returns curve)
+    # Calibrated real fighter combat power + 25-style role/slot/noDodge profiles (MIT virtualCircle-Helper fit.js)
     slot_weights = _SLOT_WEIGHTS_1 if "聚光灯" in box_name else _SLOT_WEIGHTS_3
     per_star_scale = 2 if ("聚光灯" in box_name and n_f == 1) else 1
     star_atk_base = per_star_scale * total_stars
     star_hp_base = 15 * per_star_scale * total_stars
-    team_hp_extra = (30 * min(50, total_stars) + 60 * max(0, total_stars - 50)) if "区域骑士" in box_name else 0
+    hf_breakthrough = ("合锋破阵" in box_name and total_stars >= 100)
+    hf_extra_hp = (3.0 * total_stars) if hf_breakthrough else 0.0
+    # Global audience/live fans bonus applies to ALL 5 Core Boxes!
+    team_hp_extra = 30 * min(50, total_stars) + 60 * max(0, total_stars - 50)
+    ms_map = member_styles if isinstance(member_styles, dict) else {}
 
     combat_power = team_hp_extra * 0.015
-    active_traits: set[str] = set()
     adj_attr_counts: dict[str, int] = {}
+    f_profiles: list[tuple[bool, str, set[int]]] = []
+    any_can_dodge = False
 
     for fi in range(n_f):
+        fname = fighter_blocks[fi][0]
+        sname = str(ms_map.get(fname) or "")
+        role_s, slot_s, pref_s = _STYLE_META_LOOKUP.get(sname, ("", "", ""))
+        no_dodge = fname in _NO_DODGE_CHARS
+        if not no_dodge:
+            any_can_dodge = True
+        f_profiles.append((no_dodge, pref_s, _DEFAULT_PREFERRED_TRAITS.get(sname, set())))
+        is_tank = "承伤" in role_s
+        is_dmg = any(kw in role_s for kw in ("输出", "伤害", "斩杀"))
+        is_heal = "恢复" in role_s
+        front = 1.0 if (n_f == 1 or slot_s == "1号位") else (0.15 if (slot_s and "1" not in slot_s) else 0.6)
+        atk_w = 1.25 if is_dmg else (0.85 if is_tank else 1.0)
+        hp_w = 1.25 if is_tank else (0.85 if is_dmg else 1.0)
+        pref_list = [a for a in _COMBAT_ATTRS if pref_s and a in pref_s]
+
         fw = slot_weights[fi] if fi < len(slot_weights) else 0.85
         atk_pct = 0.0
         hp_pct = 0.0
@@ -571,6 +844,7 @@ def evaluate_board(
         pos_pct = 0.0
         syn_pct = 0.0
         heal_pct = 0.0
+        dr_pct = 0.0
         c_stats = {"破招": 0.0, "格挡": 0.0, "会心": 0.0, "闪避": 0.0}
 
         if blk_covers_sp[fi]:
@@ -580,7 +854,7 @@ def evaluate_board(
                 assist_pct += 20.0
         if "三角进攻" in box_name and n_f >= 3:
             assist_pct += 20.0
-        if "聚光灯" in box_name and n_f == 1:
+        if ("聚光灯" in box_name and n_f == 1) or hf_breakthrough:
             onfield_pct += total_stars * 0.1
 
         for i in range(m):
@@ -601,37 +875,48 @@ def evaluate_board(
                 onfield_pct += float(lm.get("驻场加成%") or 0.0)
                 assist_pct += float(lm.get("连携加成%") or 0.0)
                 pen_pct += float(lm.get("抗压穿透%") or 0.0)
-                pos_pct += float(lm.get("积极%") or 0.0)
-                syn_pct += float(lm.get("协同%") or 0.0)
+                dr_pct += float(lm.get("同接减伤%") or 0.0)
+                pos_pct += float(lm.get("积极%") or lm.get("积极") or 0.0)
+                syn_pct += float(lm.get("协同%") or lm.get("协同") or 0.0)
                 heal_pct += float(lm.get("治疗效果%") or 0.0)
             else:
                 atk_pct += float(sp["stat_pct_sum"]) * 0.35
                 hp_pct += float(sp["stat_pct_sum"]) * 0.35
-            if sp["has_trait"] and sp["name"]:
-                active_traits.add(sp["name"])
 
-        atk_eff = (60.0 + star_atk_base) * (1.0 + atk_pct / 100.0)
-        hp_eff = (480.0 + star_hp_base) * (1.0 + hp_pct / 100.0)
-        chances = sum(
-            (1.28 if (counter_attr and k == counter_attr) else (1.08 if (k in preferred_attrs) else 1.0))
-            * (xv / (xv + 2400.0))
-            for k, xv in c_stats.items()
-        )
+        atk_eff = (60.0 + star_atk_base) * (1.0 + atk_pct / 100.0) * atk_w
+        hp_eff = (480.0 + star_hp_base + hf_extra_hp) * (1.0 + hp_pct / 100.0) * hp_w
+        chances = 0.0
+        for k, xv in c_stats.items():
+            if no_dodge and k == "闪避":
+                continue  # 永雏塔菲 forced 0 dodge: dodge cards adjacent to her give ZERO benefit!
+            mw = 1.28 if (counter_attr and k == counter_attr) else (1.35 if (k in pref_list) else (1.08 if (k in preferred_attrs) else (0.75 if pref_list else 1.0)))
+            chances += mw * (xv / (xv + 2400.0))
         raw_u = (
             3.0 * hp_eff
             + 30.0 * atk_eff
             + 17500.0 * chances
-            + 170.0 * (onfield_pct / 100.0)
-            + 110.0 * (assist_pct / 100.0)
-            + 95.0 * (pen_pct / 100.0)
-            + 85.0 * (syn_pct / 100.0)
+            + (170.0 * front) * (onfield_pct / 100.0)
+            + (110.0 * (0.0 if n_f == 1 else (1.0 - front * 0.85))) * (assist_pct / 100.0)
+            + (95.0 * (1.0 if is_dmg else 0.65)) * (pen_pct / 100.0)
+            + (130.0 * front) * (dr_pct / 100.0)
+            + (85.0 * (0.5 if n_f > 1 else 0.0)) * (syn_pct / 100.0)
             + 65.0 * (pos_pct / 100.0)
-            + 60.0 * (heal_pct / 100.0)
+            + (60.0 * (1.0 if is_heal else 0.15)) * (heal_pct / 100.0)
         )
         combat_power += fw * (raw_u / 10.0)
 
-    # Small tiebreak reward for active traits and trait cards on special cells
-    combat_power += len(active_traits) * (16.0 * (1.0 + box_logic / 800.0)) + feat_on_special * 14.0
+    # Active combat traits reward (only special-cell activated, deduped, weighted by preferredTraits/needs)
+    trait_score = 0.0
+    for tid in active_trait_ids:
+        if n_f < 2 and tid in _NEEDS_BACKUP_IDS:
+            continue
+        if (not any_can_dodge) and tid in _NEEDS_DODGE_IDS:
+            continue
+        partners = sum(1 for _nd, _ps, pts in f_profiles if tid in pts)
+        trait_score += (26.0 + partners * 14.0) * (1.0 + min(box_logic, 1200) / 6000.0)
+    if not active_trait_ids and active_trait_names:
+        trait_score = len(active_trait_names) * (24.0 * (1.0 + min(box_logic, 1200) / 6000.0))
+    combat_power += trait_score
 
     # BO3 non-replacement strategy depth bonus (at least 2 distinct attrs covered)
     sorted_ac = sorted(adj_attr_counts.values(), reverse=True)
@@ -888,13 +1173,14 @@ def _qap_place_cards(
     star_target: int = 0,
     counter_attr: str = "",
     trait_target: int = 0,
+    member_styles: dict[str, str] | None = None,
     deadline: float = 0.0,
 ) -> tuple[list[tuple[int, dict[str, Any]]], dict[str, Any]]:
     """Constructive QAP + 2-opt swap + bench replacement + card-omission local search."""
     if not card_cells or not specs:
         ev = evaluate_board(
             box_name, preferred_attrs, special_mask, fighter_blocks, [], team_sense,
-            star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
+            star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, member_styles=member_styles,
         )
         return [], ev
 
@@ -947,7 +1233,7 @@ def _qap_place_cards(
                 trial = placed + [(ci, sp)]
                 ev = evaluate_board(
                     box_name, preferred_attrs, special_mask, fighter_blocks, trial, team_sense,
-                    star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
+                    star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, member_styles=member_styles,
                 )
                 if best_key is None or ev["key"] > best_key:
                     best_key = ev["key"]
@@ -958,7 +1244,7 @@ def _qap_place_cards(
 
     cur_ev = evaluate_board(
         box_name, preferred_attrs, special_mask, fighter_blocks, placed, team_sense,
-        star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
+        star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, member_styles=member_styles,
     )
 
     # Anytime 2-opt swap + empty-cell move + equivalence-deduped bench swap + card omission
@@ -986,7 +1272,7 @@ def _qap_place_cards(
                 placed[j] = (cj, si)
                 ev = evaluate_board(
                     box_name, preferred_attrs, special_mask, fighter_blocks, placed, team_sense,
-                    star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
+                    star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, member_styles=member_styles,
                 )
                 if ev["key"] > cur_ev["key"]:
                     cur_ev = ev
@@ -1051,7 +1337,7 @@ def _qap_place_cards(
                 removed_c, removed_s = placed.pop(idx_o)
                 ev_o = evaluate_board(
                     box_name, preferred_attrs, special_mask, fighter_blocks, placed, team_sense,
-                    star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
+                    star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, member_styles=member_styles,
                 )
                 if ev_o["key"] > cur_ev["key"]:
                     cur_ev = ev_o
@@ -1288,6 +1574,7 @@ def _solve_from_mask_joint(
     star_target: int = 0,
     counter_attr: str = "",
     trait_target: int = 0,
+    member_styles: dict[str, str] | None = None,
     time_budget_ms: float = 34.0,
 ) -> dict[str, Any]:
     deadline = time.perf_counter() + (time_budget_ms / 1000.0)
@@ -1348,7 +1635,8 @@ def _solve_from_mask_joint(
                 f_blocks = _build_fighter_blocks(blk_tuple, final_m, special_mask, ranked_members, box_name)
                 placed, ev = _qap_place_cards(
                     box_name, preferred_attrs, special_mask, f_blocks, card_cells, specs, team_sense,
-                    star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, deadline=b_deadline,
+                    star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
+                    member_styles=member_styles, deadline=b_deadline,
                 )
                 cached_states.append((final_m, card_cells, f_blocks, special_mask))
                 if best_bundle is None or ev["key"] > best_bundle["ev"]["key"]:
@@ -1394,6 +1682,7 @@ def evaluate_cards_on_masks(
     star_target: int = 0,
     counter_attr: str = "",
     trait_target: int = 0,
+    member_styles: dict[str, str] | None = None,
     time_budget_ms: float = 5.0,
 ) -> dict[str, Any]:
     """Fast counterfactual board evaluation on cached Steiner masks (for Shop/Upgrade knapsack)."""
@@ -1405,7 +1694,8 @@ def evaluate_cards_on_masks(
         final_m, card_cells, f_blocks, sp_mask = st_tup
         placed, ev = _qap_place_cards(
             box_name, preferred_attrs, sp_mask, f_blocks, card_cells, specs, team_sense,
-            star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, deadline=deadline,
+            star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
+            member_styles=member_styles, deadline=deadline,
         )
         if best_ev is None or ev["key"] > best_ev["key"]:
             best_ev = ev
@@ -1416,7 +1706,7 @@ def evaluate_cards_on_masks(
     if best_ev is None:
         best_ev = evaluate_board(
             box_name, preferred_attrs, 0, [], [], team_sense,
-            star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
+            star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, member_styles=member_styles,
         )
     return {"ev": best_ev, "placed": best_placed, "winning_state": best_state}
 
@@ -1626,11 +1916,13 @@ def solve_core_box(
     ranked_members, team_sense = _extract_ranked_members_and_sense(run, db)
     target_b = min(max_slots, max(1, len(ranked_members) if ranked_members else max_slots))
     specs = _collect_card_specs(cb, run, db)
+    ms_map = run.get("member_styles") if isinstance(run.get("member_styles"), dict) else None
 
     chosen_sol = _solve_from_mask_joint(
         base_mask, k_total, target_b, special_mask, box_name, preferred_attrs,
         ranked_members, specs, team_sense,
-        star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, time_budget_ms=26.0,
+        star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
+        member_styles=ms_map, time_budget_ms=26.0,
     )
     suggest_reset = False
     chosen_base = base_mask
@@ -1649,7 +1941,8 @@ def solve_core_box(
             o_sol = _solve_from_mask_joint(
                 o_init, k_total, o_tb, o_sp, other_name, o_pref,
                 ranked_members, specs, team_sense,
-                star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, time_budget_ms=4.0,
+                star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
+                member_styles=ms_map, time_budget_ms=4.0,
             )
             o_cp = o_sol["ev"]["combat_power"]
             if o_cp >= cur_cp * 1.12 and (best_alt is None or o_cp > best_alt["combat_power"]):

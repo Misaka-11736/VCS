@@ -1,6 +1,6 @@
-"""VCS v1.1.0 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
+"""VCS v1.1.1 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
 
-Read-only F8 Auto Sync / F9 Snapshot + Card Inventory Step + Auto-Collapse on Story/Battle + 6x6 Core Box UI.
+Read-only F8 Auto Sync / F9 Snapshot + 58-Card Shape Vision + Multi-Copy Solver + Auto-Collapse on Story/Battle.
 Zero network calls, zero memory reads, zero input simulation.
 """
 from __future__ import annotations
@@ -34,7 +34,7 @@ LEFT_DOCK_OFFSET_X, TOP_DOCK_OFFSET_Y, RIGHT_DOCK_MARGIN_X, CLAMP_MARGIN = 145, 
 HUD_CHAMFER = 10.0
 
 STARTUP_BANNER = (
-    f"【VCS v{APP_VERSION} · 自动同步已开启】41 协议 / 58 心得卡库就绪",
+    f"【VCS v{APP_VERSION} · 自动同步已开启】41 协议 / 58 卡轮廓直识 / 25 流派库就绪",
     ["不懂怎么操作点顶栏【教程】 | F8 自动 · F9 快照 · F10 隐身 · F11 折叠"],
 )
 RESET_BANNER = (

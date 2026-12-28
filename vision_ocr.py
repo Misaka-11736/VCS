@@ -8,6 +8,7 @@ cropped/zoomed) of Virtual Circle (虚环).
 
 from __future__ import annotations
 
+import base64
 import difflib
 import re
 import time
@@ -33,9 +34,10 @@ from ocr_engine import (
 
 DEFAULT_CHARACTERS: tuple[str, ...] = (
     "星瞳", "七海Nana7mi", "雪糕cheese", "东爱璃Lovely", "早稻叽", "雫るる",
-    "宣小纸不怕火", "恬豆", "扇宝", "珈乐", "贝拉", "嘉然", "乃琳", "向晚",
+    "宣小纸不怕火", "恬豆", "恬豆发芽了", "折原露露", "扇宝", "珈乐", "贝拉", "嘉然", "乃琳", "向晚",
     "阿梓", "小可学妹", "露早GOGO", "柚恩不加糖", "莞儿睡不醒", "米诺",
     "虞莫", "永雏塔菲", "东雪莲", "明前奶绿", "步玎Pudding", "希维Sybil", "千幽Chiyuu",
+    "白神遥Haruka", "伊万酱哒油",
 )
 DEFAULT_CARDS: tuple[str, ...] = (
     # All 58 official cards (91101..94402) + protocol/legacy alias 大厂人脉
@@ -50,7 +52,12 @@ DEFAULT_CARDS: tuple[str, ...] = (
     "大厂人脉",
 )
 DEFAULT_CORE_BOXES: tuple[str, ...] = ("三角进攻", "村好剑", "合锋破阵", "区域骑士", "聚光灯")
-DEFAULT_STYLES: tuple[str, ...] = ("心之渊", "鲨之海", "七杀", "破军", "铃音", "电音", "雏之翼", "菲之剑", "砥牙", "武牙")
+DEFAULT_STYLES: tuple[str, ...] = (
+    "心之渊", "鲨之海", "七杀", "破军", "铃音", "电音", "雏之翼", "菲之剑", "砥牙", "武牙",
+    "铁壁", "霸摔", "战豆", "奶豆", "圣恩", "王道", "不灭之塔", "至高之塔",
+    "大馋麂子", "好大哥", "运筹帷幄", "以身入局", "怠惰之罪", "贪婪之罪",
+    "傻子前辈", "幸运豹豹", "不灭之纸", "冲锋之骑", "街斗士",
+)
 DEFAULT_STREAMS: tuple[str, ...] = (
     "弹唱歌会", "外卖判官", "Boss挑战", "练琴回", "主题歌会", "特别演出",
     "演奏回", "烤棉花糖", "清唱专场", "DD歌会", "游戏直播", "杂谈回", "歌回", "舞蹈回",
@@ -72,7 +79,8 @@ CHAR_ALIASES: dict[str, str] = {
     "东爱璃": "东爱璃Lovely", "lovely": "东爱璃Lovely",
     "早稻": "早稻叽", "早稻矶": "早稻叽", "早稻机": "早稻叽",
     "宣小纸": "宣小纸不怕火", "永维塔菲": "永雏塔菲", "永雏塔非": "永雏塔菲",
-    "零るる": "雫るる", "雫": "雫るる",
+    "零るる": "雫るる", "雫": "雫るる", "露露": "折原露露",
+    "恬豆": "恬豆发芽了", "白神遥": "白神遥Haruka", "伊万": "伊万酱哒油",
 }
 CARD_ALIASES: dict[str, str] = {
     "禰击弱点": "痛击弱点", "痛雷弱点": "痛击弱点", "逄利逻辑": "锋利逻辑",
@@ -2300,8 +2308,9 @@ def _extract_right_panel_cards(
     boxes: list[dict[str, Any]],
     entities: dict[str, list[str]],
     is_shop: bool,
+    shape_templates: list[tuple[str, int, int, np.ndarray, float]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Extract right-panel 装备心得 cards anchored below the tab header (works on zoomed photos!)."""
+    """Extract right-panel 装备心得 cards anchored below the tab header (multi-copy aware!)."""
     h, w, _ = arr.shape
     tab_bs = [b for b in boxes if any(k in b["clean"] for k in ("装备心得", "更换机体"))]
     has_full_eq_tab = any("装备心得" in b["clean"] for b in tab_bs)
@@ -2326,7 +2335,8 @@ def _extract_right_panel_cards(
                 tiles.append((rx0 + bx, ry0 + by, rx0 + bx + bw, ry0 + by + bh))
 
     bag: list[dict[str, Any]] = []
-    seen: set[str] = set()
+    seen_names_ocr_only: set[str] = set()
+    used_ocr_ids: set[int] = set()
     skip_words = (
         "装备心得", "更换机体", "保存并退出", "队列", "待购买", "可解锁",
         "通过", "或者", "前往", "获得", "拖动", "即可", "上场", "心得商店", "刷新", "列表",
@@ -2337,7 +2347,8 @@ def _extract_right_panel_cards(
         tiles.sort(key=lambda t: (round(t[1] / max(1.0, h * 0.08)), t[0]))
         for ax0, ay0, ax1, ay1 in tiles:
             tw = max(1, ax1 - ax0)
-            ny0 = min(h - 2, ay0 + int(tw * (0.68 if (ay1 - ay0) >= tw * 0.85 else 0.65)))
+            th = max(1, ay1 - ay0)
+            ny0 = min(h - 2, ay0 + int(tw * (0.68 if th >= tw * 0.85 else 0.65)))
             ny1 = min(h, max(ay1 + int(tw * 0.35), ay0 + int(tw * 1.15)))
             n_bs = [
                 b for b in boxes
@@ -2347,17 +2358,25 @@ def _extract_right_panel_cards(
                 and not any(s in b["clean"] for s in skip_words)
                 and b["clean"] not in exact_skip
             ]
-            if not n_bs:
-                continue
-            n_bs.sort(key=lambda b: b["rx"])
-            raw = _clean_text("".join(b["clean"] for b in n_bs))
-            if not (2 <= len(raw) <= 7) or re.fullmatch(r"[\d\s]+", raw) or any(s in raw for s in skip_words):
-                continue
-            nm = _resolve_known(raw, entities["cards"], CARD_ALIASES, min_ratio=0.72)
-            if not nm or nm in seen:
-                continue
-            seen.add(nm)
+            nm = ""
+            if n_bs:
+                n_bs.sort(key=lambda b: b["rx"])
+                raw = _clean_text("".join(b["clean"] for b in n_bs))
+                if 2 <= len(raw) <= 7 and not re.fullmatch(r"[\d\s]+", raw) and not any(s in raw for s in skip_words):
+                    nm = _resolve_known(raw, entities["cards"], CARD_ALIASES, min_ratio=0.72)
+                    if nm:
+                        for bb in n_bs:
+                            used_ocr_ids.add(id(bb))
             attr = _classify_icon_color(arr, int(ax0 + 0.56 * tw), int(ay0 + 0.01 * tw), ax1, int(ay0 + 0.44 * tw), allow_tint_fallback=True)
+            if not nm and shape_templates:
+                t_crop = arr[max(0, ay0 - 2):min(h, ay1 + 4), max(0, ax0 - 2):min(w, ax1 + 2)]
+                sh_nm, sh_attr, _sc, _gp = _match_card_tile_shape(t_crop, shape_templates, allow_outer_margin=False)
+                if sh_nm:
+                    nm = sh_nm
+                    attr = attr or sh_attr
+            if not nm:
+                continue
+            seen_names_ocr_only.add(nm)
             in_cart = False
             if is_shop:
                 in_cart = any(
@@ -2366,20 +2385,22 @@ def _extract_right_panel_cards(
                     and (ay0 + int(tw * 0.35)) / h <= ob["ry"] <= (ny1 + 16) / h
                     for ob in boxes
                 )
-            th = max(1, ay1 - ay0)
             icon_code = compute_card_art_code(arr[ay0:ay1, ax0:ax1]) if (0.82 <= (tw / float(th)) <= 1.20) else ""
+            # Keep every distinct physical tile even if same card name appears twice!
             bag.append({"name": nm, "attr": attr, "stars": 1, "in_cart": in_cart, "icon_code": icon_code})
 
-    # Union with OCR-only known cards in right panel (catches cards missed by white-tile segmentation!)
+    # Union with OCR-only known cards in right panel NOT already covered by a white tile
     for b in sorted(boxes, key=lambda x: (round(x["ry"], 1), x["rx"])):
+        if id(b) in used_ocr_ids:
+            continue
         if b["rx"] < rx0_f or b["ry"] < ry0_f or any(s in b["clean"] for s in skip_words):
             continue
         if not (2 <= len(b["clean"]) <= 7) or re.fullmatch(r"[\d\sA-Za-z]+", b["clean"]):
             continue
         nm = _resolve_known(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.76)
-        if not nm or nm in seen:
+        if not nm or nm in seen_names_ocr_only:
             continue
-        seen.add(nm)
+        seen_names_ocr_only.add(nm)
         in_cart = is_shop and any(
             "待购买" in ob["clean"] and abs(ob["rx"] - b["rx"]) < 0.06 and 0.0 <= (b["ry"] - ob["ry"]) <= 0.08
             for ob in boxes
@@ -2574,6 +2595,156 @@ def _extract_protocol_warehouse(
     return {"is_detail": False, "protocols": items}
 
 
+# ---------------------------------------------------------------------------
+# Official 58-card 24x24 shape + rarity + tag matcher (MIT virtualCircle-Helper)
+# ---------------------------------------------------------------------------
+
+_SHAPE_RARITY_RGB = np.array(
+    [[97, 211, 112], [89, 178, 254], [176, 115, 254], [254, 215, 61], [235, 165, 235]],
+    dtype=np.float32,
+)
+_SHAPE_TAG_RGB = np.array(
+    [[184, 166, 254], [111, 193, 250], [254, 78, 138], [252, 254, 49]],
+    dtype=np.float32,
+)
+_SHAPE_TAG_ATTRS = ("", "格挡", "闪避", "会心", "破招")
+_SHAPE_CACHE: dict[str, Any] = {"len": -1, "templates": []}
+
+
+def _get_card_shape_templates(card_shapes_db: dict[str, Any] | None) -> list[tuple[str, int, int, np.ndarray, float]]:
+    if not isinstance(card_shapes_db, dict) or not card_shapes_db:
+        return []
+    n_cur = len(card_shapes_db)
+    if _SHAPE_CACHE["len"] == n_cur and _SHAPE_CACHE["templates"]:
+        return _SHAPE_CACHE["templates"]
+    out: list[tuple[str, int, int, np.ndarray, float]] = []
+    for cname, spec in card_shapes_db.items():
+        if not isinstance(spec, dict):
+            continue
+        b64 = spec.get("b64")
+        if not isinstance(b64, str) or len(b64) < 200:
+            continue
+        try:
+            raw = np.frombuffer(base64.b64decode(b64), dtype=np.uint8)
+            if raw.size != 576:
+                continue
+            vec = raw.astype(np.float32) / 255.0
+            out.append((str(cname), int(spec.get("rank") or 0), int(spec.get("tag") or 0), vec, float(vec.sum())))
+        except Exception:
+            continue
+    _SHAPE_CACHE["len"] = n_cur
+    _SHAPE_CACHE["templates"] = out
+    return out
+
+
+def _scan_shape_24(mask: np.ndarray, size: int = 24) -> tuple[np.ndarray, float]:
+    h, w = mask.shape
+    ys, xs = np.nonzero(mask)
+    a = np.zeros(size * size, dtype=np.float32)
+    if len(ys) == 0:
+        return a, 0.0
+    bi = np.clip(((ys + 0.5) * size / h).astype(np.int32), 0, size - 1)
+    bj = np.clip(((xs + 0.5) * size / w).astype(np.int32), 0, size - 1)
+    np.add.at(a, bi * size + bj, float(size * size) / float(w * h))
+    a = np.minimum(1.0, a)
+    return a, float(a.sum())
+
+
+def _match_card_tile_shape(
+    cell: np.ndarray,
+    templates: list[tuple[str, int, int, np.ndarray, float]],
+    *,
+    allow_outer_margin: bool = True,
+) -> tuple[str, str, float, float]:
+    """Match a single card tile (6x6 board cell or bag white square) against 58 official shapes."""
+    if not templates or cell.size == 0 or cell.ndim != 3:
+        return "", "", 0.0, 0.0
+    ch, cw, _ = cell.shape
+    if ch < 36 or cw < 36:
+        return "", "", 0.0, 0.0
+
+    # Check white upper art background (reliably excludes empty/locked cells & 2x2 character portraits)
+    art = cell[int(ch * 0.14):int(ch * 0.72), int(cw * 0.14):int(cw * 0.86)]
+    if art.size == 0 or float(((art[:, :, 0] > 185) & (art[:, :, 1] > 185) & (art[:, :, 2] > 185)).mean()) < 0.25:
+        return "", "", 0.0, 0.0
+
+    cf = cell.astype(np.float32)
+    # Inner horizontal margin excludes outer neon-green selected cell border!
+    ix0, ix1 = (int(cw * 0.08), int(cw * 0.92)) if allow_outer_margin else (0, cw)
+    bar_y0 = int(ch * 0.70)
+    bar_y1 = int(ch * (0.96 if allow_outer_margin else 1.0))
+    bar = cf[bar_y0:bar_y1, ix0:ix1]
+    if bar.size == 0:
+        return "", "", 0.0, 0.0
+    mx = bar.max(axis=2)
+    vivid = (mx >= 155) & ((mx - bar.min(axis=2)) >= 38)
+    dists = ((bar[:, :, None, :] - _SHAPE_RARITY_RGB[None, None, :, :]) ** 2).sum(axis=3)
+    cls = np.where(vivid & (dists.min(axis=2) < 70 ** 2), np.argmin(dists, axis=2) + 1, 0)
+    row_hits = np.where((cls > 0).sum(axis=1) >= (ix1 - ix0) * 0.36)[0]
+    if len(row_hits) == 0:
+        return "", "", 0.0, 0.0
+
+    y_bar = bar_y0 + int(row_hits[0])
+    strip_slice = cls[row_hits[0]:min(cls.shape[0], row_hits[0] + 10)]
+    nz = strip_slice[strip_slice > 0]
+    rk = int(np.argmax(np.bincount(nz, minlength=6))) if nz.size else 0
+
+    if allow_outer_margin:
+        side = int(round(cw * 0.835))
+        l_x = int(round((cw - side) * 0.5))
+    else:
+        side = cw
+        l_x = 0
+
+    # Top-right attribute tag badge vote
+    by0, by1 = max(0, y_bar - int(round(side * 0.76))), max(0, y_bar - int(side * 0.43))
+    bx0, bx1 = min(cw, l_x + int(side * 0.66)), min(cw, l_x + side)
+    if by1 <= by0 or bx1 <= bx0:
+        return "", "", 0.0, 0.0
+    bpatch = cf[by0:by1, bx0:bx1].reshape(-1, 3)
+    td = ((bpatch[:, None, :] - _SHAPE_TAG_RGB[None, :, :]) ** 2).sum(axis=2)
+    thits = td.min(axis=1) < 75 ** 2
+    if int(thits.sum()) < max(6, int(side * side * 0.0012)):
+        return "", "", 0.0, 0.0
+    tag = int(np.argmax(np.bincount(np.argmin(td[thits], axis=1), minlength=4))) + 1
+
+    # Dark silhouette inside inner white art box
+    j0, j1 = -int(side * 0.795), -max(1, int(side * 0.008))
+    i0, i1 = int(np.ceil(side * 0.055)), int(side * 0.945)
+    py0, py1 = max(0, y_bar + j0), max(1, y_bar + j1)
+    px0, px1 = max(0, l_x + i0), min(cw, l_x + i1)
+    patch = cell[py0:py1, px0:px1]
+    if patch.size == 0:
+        return "", "", 0.0, 0.0
+    jj = np.arange(py0 - y_bar, py1 - y_bar)[:, None]
+    ii = np.arange(px0 - l_x, px1 - l_x)[None, :]
+    dark = (patch[:, :, 0] < 133) & (patch[:, :, 1] < 133) & (patch[:, :, 2] < 133)
+    dark &= ~((ii > side * 0.625) & (jj < -0.39 * side))
+    dark &= ~((ii < side * 0.29) & (jj < -0.515 * side))
+    ys, xs = np.nonzero(dark)
+    if len(ys) < 15:
+        return "", "", 0.0, 0.0
+    q_sh, q_tot = _scan_shape_24(dark[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
+
+    # Rainbow 20★+ bar (class 5) or ambiguous rank (0) searches all 4 ranks for that tag
+    allowed_ranks = (1, 2, 3, 4) if rk in (0, 5) else (rk,)
+    scored: list[tuple[float, str]] = []
+    for cname, crk, ctg, t_sh, t_tot in templates:
+        if ctg != tag or crk not in allowed_ranks:
+            continue
+        denom = q_tot + t_tot
+        ov = float(2.0 * np.minimum(q_sh, t_sh).sum() / denom) if denom > 0 else 0.0
+        scored.append((ov, cname))
+    if not scored:
+        return "", _SHAPE_TAG_ATTRS[tag], 0.0, 0.0
+    scored.sort(reverse=True)
+    best_sc, best_nm = scored[0]
+    gap = best_sc - (scored[1][0] if len(scored) >= 2 else 0.0)
+    if best_sc >= 0.42 or (best_sc >= 0.36 and gap >= 0.075):
+        return best_nm, _SHAPE_TAG_ATTRS[tag], best_sc, gap
+    return "", _SHAPE_TAG_ATTRS[tag], best_sc, gap
+
+
 def _inventory_6x6_board(
     arr: np.ndarray,
     boxes: list[dict[str, Any]],
@@ -2583,12 +2754,14 @@ def _inventory_6x6_board(
     card_icons_db: dict[str, str],
     cards_meta_db: dict[str, Any],
     unplaced_names: set[str],
+    card_shapes_db: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Read-only 6x6 inventory pass: counts unlocked cells, fighters & matches card artwork codes.
+    """Read-only 6x6 inventory pass: counts unlocked cells, fighters & matches ALL 58 card shapes.
 
-    Strictly for counting owned cards & spent unlock budget — NEVER passes cell placements
-    into the solver!
+    Multi-copy aware: matches every card cell independently (duplicate same-name cards are preserved!)
+    and NEVER passes cell placements into the solver.
     """
+    _ = unplaced_names
     empty_inv = {
         "board_unlocked_cells": 0,
         "board_fighters": 0,
@@ -2604,54 +2777,54 @@ def _inventory_6x6_board(
     h, w, _ = arr.shape
     pitch = anchor["pitch"]
     x0, y0 = anchor["x0"], anchor["y0"]
+    shape_templates = _get_card_shape_templates(card_shapes_db)
 
     unlocked_cells = 0
     occ_cells = 0
-    card_tiles: list[tuple[str, str, int]] = []  # (icon_code, attr, stars)
-    board_wtiles = _find_white_square_tiles(
-        arr,
-        int(max(0, x0 - 4)),
-        int(max(0, y0 - 4)),
-        int(min(w, x0 + 6.0 * pitch + 4)),
-        int(min(h, y0 + 6.0 * pitch + 4)),
-        min_w=int(pitch * 0.72),
-        max_w=int(pitch * 1.08),
-        ratio_lo=0.80,
-        ratio_hi=1.20,
-        min_fill=0.28,
-    )
+    matched: list[dict[str, Any]] = []
+    fallback_tiles: list[tuple[str, str, int]] = []
+    total_cards = 0
+
     for row in cells:
         for cell in row:
             ccx = x0 + (cell["c"] - 0.5) * pitch
             ccy = y0 + (cell["r"] - 0.5) * pitch
-            if hud_rects and any(hx0 <= ccx / w <= hx1 and hy0 <= ccy / h <= hy1 for hx0, hy0, hx1, hy1 in hud_rects):
+            in_hud = bool(hud_rects and any(hx0 <= ccx / w <= hx1 and hy0 <= ccy / h <= hy1 for hx0, hy0, hx1, hy1 in hud_rects))
+            if in_hud:
                 occ_cells += 1
             st_s = cell.get("state")
             if st_s in ("mecha", "card", "empty"):
                 unlocked_cells += 1
-            if st_s == "card":
-                cx0 = int(round(x0 + (cell["c"] - 1) * pitch))
-                cy0 = int(round(y0 + (cell["r"] - 1) * pitch))
-                hit_tile = next(
-                    (t for t in board_wtiles if cx0 - 8 <= (t[0] + t[2]) * 0.5 <= cx0 + pitch + 8 and cy0 - 8 <= (t[1] + t[3]) * 0.5 <= cy0 + pitch + 8),
-                    None,
-                )
-                if hit_tile is not None:
-                    crop = arr[hit_tile[1]:hit_tile[3], hit_tile[0]:hit_tile[2]]
-                else:
-                    crop = arr[
-                        max(0, int(cy0 + 0.05 * pitch)):min(h, int(cy0 + 0.91 * pitch)),
-                        max(0, int(cx0 + 0.07 * pitch)):min(w, int(cx0 + 0.93 * pitch)),
-                    ]
-                cd = compute_card_art_code(crop)
-                card_tiles.append((cd, str(cell.get("attr") or ""), int(cell.get("stars") or 0)))
+            if st_s == "mecha" or in_hud:
+                continue
 
-    # 1-to-1 greedy unique artwork match (excluding right-panel unplaced cards)
-    matched: list[dict[str, Any]] = []
-    if card_tiles and card_icons_db:
-        pair_scores: list[tuple[float, float, int, str]] = []
-        valid_pool = {k: v for k, v in card_icons_db.items() if k not in unplaced_names and isinstance(v, str) and len(v) >= 60}
-        for ti, (cd, cattr, _cstars) in enumerate(card_tiles):
+            cx0 = max(0, int(round(x0 + (cell["c"] - 1) * pitch)))
+            cy0 = max(0, int(round(y0 + (cell["r"] - 1) * pitch)))
+            cx1 = min(w, int(round(cx0 + pitch)))
+            cy1 = min(h, int(round(cy0 + pitch)))
+            tile_crop = arr[cy0:cy1, cx0:cx1]
+
+            sh_nm, sh_attr, _sh_sc, _sh_gap = ("", "", 0.0, 0.0)
+            if shape_templates:
+                sh_nm, sh_attr, _sh_sc, _sh_gap = _match_card_tile_shape(tile_crop, shape_templates, allow_outer_margin=True)
+
+            if sh_nm:
+                total_cards += 1
+                if st_s not in ("mecha", "card", "empty"):
+                    unlocked_cells += 1
+                matched.append({"name": sh_nm, "attr": sh_attr or str(cell.get("attr") or ""), "stars": int(cell.get("stars") or 0)})
+            elif st_s == "card":
+                total_cards += 1
+                crop_fb = arr[
+                    max(0, int(cy0 + 0.05 * pitch)):min(h, int(cy0 + 0.91 * pitch)),
+                    max(0, int(cx0 + 0.07 * pitch)):min(w, int(cx0 + 0.93 * pitch)),
+                ]
+                fallback_tiles.append((compute_card_art_code(crop_fb), sh_attr or str(cell.get("attr") or ""), int(cell.get("stars") or 0)))
+
+    # Fallback fingerprint match only for rare tiles missed by 58-card shape matcher
+    if fallback_tiles and card_icons_db:
+        valid_pool = {k: v for k, v in card_icons_db.items() if isinstance(v, str) and len(v) >= 60}
+        for cd, cattr, cstars in fallback_tiles:
             if not cd:
                 continue
             scored: list[tuple[float, str]] = []
@@ -2667,18 +2840,8 @@ def _inventory_6x6_board(
             second_d = scored[1][0] if len(scored) >= 2 else 1.0
             gap = second_d - best_d
             if (best_d <= 0.075 and gap >= 0.026) or (best_d <= 0.095 and gap >= 0.065):
-                pair_scores.append((best_d, -gap, ti, best_nm))
-        pair_scores.sort()
-        used_tiles: set[int] = set()
-        used_names: set[str] = set()
-        for _d, _ng, ti, nm in pair_scores:
-            if ti in used_tiles or nm in used_names:
-                continue
-            used_tiles.add(ti)
-            used_names.add(nm)
-            matched.append({"name": nm, "attr": card_tiles[ti][1], "stars": card_tiles[ti][2]})
+                matched.append({"name": best_nm, "attr": cattr, "stars": cstars})
 
-    total_cards = len(card_tiles)
     return {
         "board_unlocked_cells": unlocked_cells,
         "board_fighters": len(mechas),
@@ -2698,6 +2861,7 @@ def _extract_core_and_shop(
     hud_rects: list[tuple[float, float, float, float]] | None = None,
     card_icons_db: dict[str, str] | None = None,
     cards_meta_db: dict[str, Any] | None = None,
+    card_shapes_db: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     # 1) Identify box_name strictly from center header OR left-panel trait fingerprints (NEVER from HUD or middle board!)
     hdr_txt = " ".join(b["clean"] for b in boxes if b["ry"] < 0.28 and 0.25 <= b["rx"] <= 0.65)
@@ -2725,7 +2889,8 @@ def _extract_core_and_shop(
     stars = _parse_star_badge(boxes, full_text)
 
     # 3) Right-panel hand cards + left-panel equipped trait cards (NEVER scan left shelf on SHOP!) + bench chars
-    bag_raw = _extract_right_panel_cards(arr, boxes, entities, is_shop=is_shop)
+    shape_templates = _get_card_shape_templates(card_shapes_db)
+    bag_raw = _extract_right_panel_cards(arr, boxes, entities, is_shop=is_shop, shape_templates=shape_templates)
     equipped_trait_cards: list[dict[str, Any]] = []
     if not is_shop:
         seen_etc = {b["name"] for b in bag_raw}
@@ -2752,6 +2917,7 @@ def _extract_core_and_shop(
         card_icons_db=card_icons_db or {},
         cards_meta_db=cards_meta_db or {},
         unplaced_names=unplaced_names,
+        card_shapes_db=card_shapes_db or {},
     )
     cells: list[list[dict[str, Any]]] = []
     mechas: list[dict[str, Any]] = []
@@ -3097,12 +3263,14 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
     elif scene in ("SHOP_CORE_BOX", "CORE_BOX"):
         ci_db = (known_entities or {}).get("card_icons") if isinstance(known_entities, dict) else {}
         cm_db = (known_entities or {}).get("cards") if isinstance(known_entities, dict) else {}
+        cs_db = (known_entities or {}).get("card_shapes") if isinstance(known_entities, dict) else {}
         cb, sp = _extract_core_and_shop(
             arr, boxes, full_text, entities,
             is_shop=(scene == "SHOP_CORE_BOX"),
             hud_rects=hud_rects,
             card_icons_db=ci_db if isinstance(ci_db, dict) else {},
             cards_meta_db=cm_db if isinstance(cm_db, dict) else {},
+            card_shapes_db=cs_db if isinstance(cs_db, dict) else {},
         )
         state["core_box"] = cb
         state["shop"] = sp

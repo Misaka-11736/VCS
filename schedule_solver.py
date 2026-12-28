@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.0 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
+"""VCS v1.1.1 4-bit bitmask schedule, host & multi-day round lookahead optimizer (pure stdlib, < 3 ms)."""
 
 from __future__ import annotations
 
@@ -461,11 +461,23 @@ def solve_schedule_plan(
     team_sense0 = sum(s[2] for s in stats)
     next_slot_pair = next(((lbl, th) for lbl, th in slots if th > team_sense0), None)
     all_gates = sorted([th for _, th in slots] + list(_CARD_SENSE_GATES))
-    gate_th = next((th for th in all_gates if th > team_sense0), 0)
     has_done, fan_tgt, grade_val, grade_cnt = _parse_objectives(_l(ss.get("objectives")) or _l(run.get("objectives")), grades)
     cur_fans = int(round(float(top_bar.get("fans_k") or 0) * 1000))
 
     streams = _normalize_streams(cached_streams, _catalog_by_title(db))
+    # Multi-day remaining-round lookahead (inspired by MIT Tomiko111/xuhuan-planner v1.4.3):
+    # if even all remaining days of full-team sense training cannot reach next slot threshold,
+    # pivot training priority to carry logic/will instead of wasting turns on unreachable sense.
+    raw_next_gate = next((th for th in all_gates if th > team_sense0), 0)
+    best_stream_s = max(
+        (st_c["common"][2] * min(n, max_p) + st_c["extra"][2] for st_c in streams),
+        default=0,
+    ) if streams else 0
+    max_sense_gain_per_day = max(1, rates[2][2]) * max(1, n) + best_stream_s
+    horizon_days = max(1, min(days_left, 4))
+    reachable_sense_max = team_sense0 + max_sense_gain_per_day * horizon_days
+    sense_unreachable = bool(next_slot_pair and next_slot_pair[1] > reachable_sense_max and days_left <= 3)
+    gate_th = 0 if sense_unreachable else raw_next_gate
     full_mask = (1 << n) - 1
     safe_l = [m for m in range(1, full_mask + 1) if m.bit_count() <= max_p and all(stresses[i] + stream_d <= day_cap for i in range(n) if m & (1 << i))]
     if not safe_l:
@@ -619,6 +631,8 @@ def solve_schedule_plan(
         sl_lbl, sl_th = next_slot_pair
         if best["post_s"] >= sl_th:
             op.append(f"{'搏斐然' if overdrive else '今'}达{sl_lbl}格{sl_th}!")
+        elif sense_unreachable:
+            op.append(f"余{days_left}天难达{sl_lbl}格{sl_th}→改堆逻辑/意志")
         else:
             op.append(f"距{sl_lbl}格{sl_th}差{sl_th - team_sense0}")
     if not has_done and fan_tgt > 0:

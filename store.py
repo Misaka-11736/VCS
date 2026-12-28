@@ -25,7 +25,7 @@ def app_dir() -> str:
     return os.path.dirname(os.path.abspath(__file__))
 
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 
 
 def bump_version_base10(ver: str) -> str:
@@ -86,6 +86,7 @@ _DEFAULT_CHAR_ALIASES = {
     "Lulu": "雫るる",
     "lulu": "雫るる",
     "露露": "折原露露",
+    "折原露露": "折原露露",
     "恬豆": "恬豆发芽了",
     "东爱璃": "东爱璃Lovely",
     "白神遥": "白神遥Haruka",
@@ -94,6 +95,7 @@ _DEFAULT_CHAR_ALIASES = {
     "宣小纸": "宣小纸不怕火",
     "早稻": "早稻叽",
     "伊万": "伊万酱哒油",
+    "扇宝": "扇宝",
 }
 
 DEFAULT_GAMEDATA: dict[str, Any] = {
@@ -106,6 +108,8 @@ DEFAULT_GAMEDATA: dict[str, Any] = {
     "protocols": {},
     "cards": {},
     "card_icons": {},
+    "card_shapes": {},
+    "battle_styles": {},
     "core_boxes": {},
     "trophies": {"match_records": {}, "glory_proofs": {}, "relay_rules": {"same_name_star_up": 1}},
     "match_day_rules": {"default_card_upgrades": 2},
@@ -759,7 +763,14 @@ def _normalize_run(raw: Any, db: dict[str, Any] | None = None) -> dict[str, Any]
     run["member_talents"] = _clean_member_talents(raw.get("member_talents"), db)
     ms_raw = raw.get("member_styles")
     if isinstance(ms_raw, dict):
-        valid_styles = {"破招", "格挡", "会心", "闪避"}
+        bs_names = set(((db or {}).get("battle_styles") or {}).get("all_style_names") or []) if isinstance(db, dict) else set()
+        valid_styles = {
+            "破招", "格挡", "会心", "闪避",
+            "七杀", "破军", "心之渊", "鲨之海", "铁壁", "霸摔", "战豆", "奶豆",
+            "砥牙", "武牙", "圣恩", "王道", "不灭之塔", "至高之塔", "大馋麂子",
+            "好大哥", "运筹帷幄", "以身入局", "怠惰之罪", "贪婪之罪", "傻子前辈",
+            "幸运豹豹", "不灭之纸", "冲锋之骑", "街斗士", "铃音", "电音", "雏之翼", "菲之剑",
+        } | bs_names
         cleaned_ms: dict[str, str] = {}
         for rk, rv in ms_raw.items():
             rn = resolve_char_alias(_clean_str(rk), db)
@@ -1191,7 +1202,10 @@ def load_gamedata() -> dict[str, Any]:
         data = copy.deepcopy(DEFAULT_GAMEDATA)
 
     upgraded = False
-    if bundled_data is not None and _clean_str(data.get("version")) != _clean_str(bundled_data.get("version")):
+    if bundled_data is not None and (
+        _clean_str(data.get("version")) != _clean_str(bundled_data.get("version"))
+        or (len(data.get("card_shapes") or {}) < len(bundled_data.get("card_shapes") or {}))
+    ):
         merged = copy.deepcopy(bundled_data)
         # Preserve user-harvested entries & protocol progress over bundled defaults
         for sec in ("characters", "core_boxes"):
@@ -1227,8 +1241,12 @@ def load_gamedata() -> dict[str, Any]:
                     continue
                 if cn not in mc:
                     mc[cn] = copy.deepcopy(cv)
-                elif cv.get("formula_known") and not mc[cn].get("formula_known"):
-                    mc[cn] = copy.deepcopy(cv)
+                else:
+                    # Keep official v1.1.1 card_id/levels_table/formula_known; only fill missing custom fields
+                    if cv.get("formula_known") and not mc[cn].get("formula_known"):
+                        mc[cn] = copy.deepcopy(cv)
+                    elif mc[cn].get("card_id") and not cv.get("card_id"):
+                        pass
         # Preserve & merge card artwork fingerprints (bundled + user-learned)
         merged_icons: dict[str, str] = {}
         valid_card_keys = set((merged.get("cards") or {}).keys())
@@ -1238,6 +1256,14 @@ def load_gamedata() -> dict[str, Any]:
                     if cn in valid_card_keys and isinstance(hx, str) and len(hx) >= 60 and re.fullmatch(r"[0-9a-fA-F]+", hx):
                         merged_icons[cn] = hx.lower()
         merged["card_icons"] = merged_icons
+        if isinstance(bundled_data.get("card_shapes"), dict) and bundled_data["card_shapes"]:
+            merged["card_shapes"] = copy.deepcopy(bundled_data["card_shapes"])
+        elif isinstance(data.get("card_shapes"), dict):
+            merged["card_shapes"] = copy.deepcopy(data["card_shapes"])
+        if isinstance(bundled_data.get("battle_styles"), dict) and bundled_data["battle_styles"]:
+            merged["battle_styles"] = copy.deepcopy(bundled_data["battle_styles"])
+        elif isinstance(data.get("battle_styles"), dict):
+            merged["battle_styles"] = copy.deepcopy(data["battle_styles"])
         merged["version"] = APP_VERSION
         data = merged
         upgraded = True
@@ -1607,7 +1633,14 @@ def apply_run_patch(
             if cleaned_objs:
                 norm["objectives"] = cleaned_objs
         if isinstance(run_patch.get("member_styles"), dict):
-            valid_styles = {"破招", "格挡", "会心", "闪避"}
+            bs_names = set(((db or {}).get("battle_styles") or {}).get("all_style_names") or []) if isinstance(db, dict) else set()
+            valid_styles = {
+                "破招", "格挡", "会心", "闪避",
+                "七杀", "破军", "心之渊", "鲨之海", "铁壁", "霸摔", "战豆", "奶豆",
+                "砥牙", "武牙", "圣恩", "王道", "不灭之塔", "至高之塔", "大馋麂子",
+                "好大哥", "运筹帷幄", "以身入局", "怠惰之罪", "贪婪之罪", "傻子前辈",
+                "幸运豹豹", "不灭之纸", "冲锋之骑", "街斗士", "铃音", "电音", "雏之翼", "菲之剑",
+            } | bs_names
             for rk, rv in run_patch["member_styles"].items():
                 rn = resolve_char_alias(_clean_str(rk), db)
                 sv = _clean_str(rv)
@@ -1626,24 +1659,35 @@ def apply_run_patch(
                 if incoming_oc:
                     norm["owned_cards"] = incoming_oc
             elif incoming_oc:
-                merged_map: dict[str, dict[str, Any]] = {}
+                # Multi-copy merge: preserve duplicate physical copies of the same card name!
+                old_by_name: dict[str, list[dict[str, Any]]] = {}
                 for c in (norm.get("owned_cards") or []):
                     cn = _clean_str(c.get("name"))
                     if cn:
-                        merged_map[cn] = copy.deepcopy(c)
+                        old_by_name.setdefault(cn, []).append(copy.deepcopy(c))
+                new_by_name: dict[str, list[dict[str, Any]]] = {}
                 for c in incoming_oc:
                     cn = _clean_str(c.get("name"))
-                    if not cn:
-                        continue
-                    prev = merged_map.get(cn)
-                    if prev is None:
-                        merged_map[cn] = c
-                    else:
-                        plv = int(prev.get("level") or 0)
-                        nlv = int(c.get("level") or 0)
-                        if nlv >= plv:
-                            merged_map[cn] = {**prev, **c, "level": nlv if nlv > 0 else plv}
-                norm["owned_cards"] = list(merged_map.values())
+                    if cn:
+                        new_by_name.setdefault(cn, []).append(c)
+                ordered_names = list(dict.fromkeys(list(old_by_name.keys()) + list(new_by_name.keys())))
+                merged_list: list[dict[str, Any]] = []
+                for cn in ordered_names:
+                    olds = sorted(old_by_name.get(cn, []), key=lambda x: int(x.get("level") or 0), reverse=True)
+                    news = sorted(new_by_name.get(cn, []), key=lambda x: int(x.get("level") or 0), reverse=True)
+                    k_copies = max(len(olds), len(news))
+                    for ci_idx in range(k_copies):
+                        has_o = ci_idx < len(olds)
+                        has_n = ci_idx < len(news)
+                        if has_o and has_n:
+                            plv = int(olds[ci_idx].get("level") or 0)
+                            nlv = int(news[ci_idx].get("level") or 0)
+                            merged_list.append({**olds[ci_idx], **news[ci_idx], "level": max(plv, nlv)})
+                        elif has_n:
+                            merged_list.append(news[ci_idx])
+                        else:
+                            merged_list.append(olds[ci_idx])
+                norm["owned_cards"] = merged_list
         if isinstance(run_patch.get("resources"), dict):
             norm["resources"].update(copy.deepcopy(run_patch["resources"]))
         if isinstance(run_patch.get("enemy_intel"), dict):
