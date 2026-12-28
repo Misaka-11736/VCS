@@ -1,5 +1,5 @@
 {
-  "version": "1.0.4",
+  "version": "1.0.5",
   "equipped_protocol_skills": [
     "天师Master",
     "好好吃饭",
@@ -530,7 +530,7 @@
       },
       "captain_buff_levels": {
         "1": {
-          "effect": "比赛日商店中额外出现1张免费的高品质心得卡，但队伍直播时粉丝收益降低10%",
+          "effect": "【日程】比赛日商店中额外出现1张免费的高品质心得卡，但队伍直播时粉丝收益降低10%",
           "modifiers": {
             "free_high_cards": 1,
             "stream_fans_pct": -0.1
@@ -1012,12 +1012,14 @@
       },
       "sub_modifiers": {
         "stream_fans_pct": 0.08,
-        "stream_pt_pct": 0.08
+        "stream_pt_pct": 0.08,
+        "train_great_prob": 0.07
       },
       "modifiers": {
         "stream_cap_bonus": 1,
         "stream_fans_pct": 0.08,
-        "stream_pt_pct": 0.08
+        "stream_pt_pct": 0.08,
+        "train_great_prob": 0.07
       },
       "levels": {
         "13": {
@@ -1030,7 +1032,8 @@
           "modifiers": {
             "stream_cap_bonus": 1,
             "stream_fans_pct": 0.08,
-            "stream_pt_pct": 0.08
+            "stream_pt_pct": 0.08,
+            "train_great_prob": 0.07
           }
         },
         "30": {
@@ -1129,14 +1132,16 @@
         "emotion_talk_bonus": 3,
         "train_pct": {
           "策略训练": 0.13
-        }
+        },
+        "train_great_prob": 0.07
       },
       "modifiers": {
         "has_mercenary": true,
         "emotion_talk_bonus": 3,
         "train_pct": {
           "策略训练": 0.13
-        }
+        },
+        "train_great_prob": 0.07
       },
       "levels": {
         "12": {
@@ -1151,7 +1156,8 @@
             "emotion_talk_bonus": 3,
             "train_pct": {
               "策略训练": 0.13
-            }
+            },
+            "train_great_prob": 0.07
           }
         }
       }
@@ -1185,12 +1191,14 @@
       "sub_modifiers": {
         "train_pct": {
           "表演训练": 0.04
-        }
+        },
+        "train_great_prob": 0.01
       },
       "modifiers": {
         "train_pct": {
           "表演训练": 0.04
-        }
+        },
+        "train_great_prob": 0.01
       },
       "levels": {
         "1": {
@@ -1229,8 +1237,14 @@
       "main_modifiers": {
         "can_swap_captain": true
       },
-      "sub_modifiers": {},
-      "modifiers": {},
+      "sub_modifiers": {
+        "train_great_prob": 0.01,
+        "stream_hot_prob": 0.02
+      },
+      "modifiers": {
+        "train_great_prob": 0.01,
+        "stream_hot_prob": 0.02
+      },
       "levels": {
         "1": {
           "main_active": false,
@@ -1267,14 +1281,16 @@
         "stream_pt_pct": 0.07,
         "train_pct": {
           "表演训练": 0.13
-        }
+        },
+        "stream_hot_prob": 0.07
       },
       "modifiers": {
         "stream_fans_pct": 0.07,
         "stream_pt_pct": 0.07,
         "train_pct": {
           "表演训练": 0.13
-        }
+        },
+        "stream_hot_prob": 0.07
       },
       "levels": {
         "11": {
@@ -1317,11 +1333,13 @@
       },
       "sub_modifiers": {
         "stream_fans_pct": 0.05,
-        "stream_pt_pct": 0.05
+        "stream_pt_pct": 0.05,
+        "train_great_prob": 0.05
       },
       "modifiers": {
         "stream_fans_pct": 0.05,
-        "stream_pt_pct": 0.05
+        "stream_pt_pct": 0.05,
+        "train_great_prob": 0.05
       },
       "levels": {
         "9": {
@@ -1333,7 +1351,8 @@
           ],
           "modifiers": {
             "stream_fans_pct": 0.05,
-            "stream_pt_pct": 0.05
+            "stream_pt_pct": 0.05,
+            "train_great_prob": 0.05
           }
         }
       }
@@ -1367,14 +1386,16 @@
         "stream_pt_pct": 0.01,
         "train_pct": {
           "策略训练": 0.01
-        }
+        },
+        "train_great_prob": 0.02
       },
       "modifiers": {
         "stream_fans_pct": 0.01,
         "stream_pt_pct": 0.01,
         "train_pct": {
           "策略训练": 0.01
-        }
+        },
+        "train_great_prob": 0.02
       },
       "levels": {
         "1": {
@@ -1467,11 +1488,13 @@
       "main_modifiers": {},
       "sub_modifiers": {
         "stream_fans_pct": 0.01,
-        "stream_pt_pct": 0.01
+        "stream_pt_pct": 0.01,
+        "stream_hot_prob": 0.01
       },
       "modifiers": {
         "stream_fans_pct": 0.01,
-        "stream_pt_pct": 0.01
+        "stream_pt_pct": 0.01,
+        "stream_hot_prob": 0.01
       },
       "levels": {
         "1": {
@@ -1698,7 +1721,11 @@
           "体能训练": 0.01
         },
         "stream_fans_pct": 0.02,
-        "stream_pt_pct": 0.02
+        "stream_pt_pct": 0.02,
+        "stream_hot_prob": 0.01
+      },
+      "modifiers": {
+        "stream_hot_prob": 0.01
       }
     },
     "命运转盘": {
@@ -1733,7 +1760,11 @@
         "stream_pt_pct": 0.01,
         "train_pct": {
           "表演训练": 0.01
-        }
+        },
+        "train_great_prob": 0.02
+      },
+      "modifiers": {
+        "train_great_prob": 0.02
       }
     },
     "小保底": {
@@ -1822,7 +1853,12 @@
         "train_all_pct": 0.15,
         "train_stress_delta": 5
       },
-      "sub_modifiers": {}
+      "sub_modifiers": {
+        "train_great_prob": 0.01
+      },
+      "modifiers": {
+        "train_great_prob": 0.01
+      }
     },
     "摸鱼技巧": {
       "rarity": "SSR",
@@ -1949,7 +1985,11 @@
         "emotion_talk_bonus": 1,
         "train_pct": {
           "表演训练": 0.01
-        }
+        },
+        "train_great_prob": 0.01
+      },
+      "modifiers": {
+        "train_great_prob": 0.01
       }
     },
     "白手起家": {
@@ -1981,7 +2021,11 @@
         "train_pct": {
           "策略训练": 0.01
         },
-        "init_pt": 6
+        "init_pt": 6,
+        "stream_hot_prob": 0.01
+      },
+      "modifiers": {
+        "stream_hot_prob": 0.01
       }
     },
     "你不准说话": {
@@ -2047,7 +2091,11 @@
         "train_pct": {
           "策略训练": 0.01,
           "表演训练": 0.01
-        }
+        },
+        "stream_hot_prob": 0.02
+      },
+      "modifiers": {
+        "stream_hot_prob": 0.02
       }
     },
     "平地摔": {
@@ -2079,7 +2127,11 @@
           "表演训练": 0.01
         },
         "emotion_talk_bonus": 1,
-        "init_pt": 6
+        "init_pt": 6,
+        "stream_hot_prob": 0.01
+      },
+      "modifiers": {
+        "stream_hot_prob": 0.01
       }
     },
     "史低促销": {
@@ -2113,7 +2165,11 @@
         "stream_pt_pct": 0.01,
         "train_pct": {
           "策略训练": 0.01
-        }
+        },
+        "train_great_prob": 0.01
+      },
+      "modifiers": {
+        "train_great_prob": 0.01
       }
     },
     "合宿集训": {
@@ -2141,7 +2197,11 @@
       "sub_modifiers": {
         "train_pct": {
           "策略训练": 0.01
-        }
+        },
+        "stream_hot_prob": 0.02
+      },
+      "modifiers": {
+        "stream_hot_prob": 0.02
       }
     },
     "状态绝佳": {
@@ -2174,7 +2234,11 @@
         "init_pt": 6,
         "train_pct": {
           "策略训练": 0.01
-        }
+        },
+        "train_great_prob": 0.02
+      },
+      "modifiers": {
+        "train_great_prob": 0.02
       }
     },
     "黑幕": {
@@ -2208,7 +2272,11 @@
         "train_pct": {
           "表演训练": 0.01,
           "体能训练": 0.01
-        }
+        },
+        "train_great_prob": 0.01
+      },
+      "modifiers": {
+        "train_great_prob": 0.01
       }
     },
     "准点下班": {
@@ -2277,7 +2345,11 @@
         },
         "stream_fans_pct": 0.01,
         "stream_pt_pct": 0.01,
-        "emotion_talk_bonus": 1
+        "emotion_talk_bonus": 1,
+        "train_great_prob": 0.01
+      },
+      "modifiers": {
+        "train_great_prob": 0.01
       }
     },
     "小众服饰店": {
@@ -2387,58 +2459,384 @@
       "condition": "仅对已解锁格上的心得卡生效；机体格/空格/未解锁格不吃加成",
       "stars": {
         "1星": "自身及周围8格心得卡+4星"
-      }
+      },
+      "price_pt": 360,
+      "star_cap": 30,
+      "formula_known": true,
+      "has_trait": false,
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 0.0,
+        "def_step": 0.0,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "always",
+          "target": "self_and_nbr8",
+          "stars": 4
+        }
+      ]
     },
     "年功序列": {
       "attr": "破招",
-      "quality": "等级2",
+      "quality": "紫",
       "condition": "相邻角色获得",
       "stars": {
         "1星": "破招值+39（每★+1）、攻击+4.3%、抗压+4.3%、连携加成+2.7%、特性年功序列",
         "2星": "摆放到芯盒中：★+2、相邻有角色：全盘破招卡★+1、全队感知达到600：全盘心得卡★+1、全队感知达到1500：全盘心得卡★+1",
         "3星": "战斗开始后我方因受伤实际损失的抗压累计每满200点，我方破招值提升1%，最多提升7.8%",
         "4星": "破招策略对抗胜利后我方因受伤实际损失的抗压累计"
-      }
+      },
+      "price_pt": 360,
+      "star_cap": 25,
+      "formula_known": true,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 1.8,
+        "extra_step": 0.9
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 1,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "board_attr:破招",
+          "stars": 1
+        },
+        {
+          "op": "team_stat_gte",
+          "stat": "sense",
+          "threshold": 600,
+          "target": "board_all",
+          "stars": 1
+        },
+        {
+          "op": "team_stat_gte",
+          "stat": "sense",
+          "threshold": 1500,
+          "target": "board_all",
+          "stars": 1
+        }
+      ]
     },
     "无法选中": {
       "attr": "闪避",
-      "quality": "蓝"
+      "quality": "蓝",
+      "price_pt": 120,
+      "star_cap": 20,
+      "formula_known": false,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "意志轰炸": {
       "attr": "破招",
-      "quality": "绿"
+      "quality": "绿",
+      "price_pt": 60,
+      "star_cap": 15,
+      "formula_known": false,
+      "has_trait": false,
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.9,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "痛击弱点": {
       "attr": "破招",
-      "quality": "蓝"
+      "quality": "蓝",
+      "price_pt": 120,
+      "star_cap": 20,
+      "formula_known": false,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "锋利逻辑": {
       "attr": "破招",
-      "quality": "绿"
+      "quality": "绿",
+      "price_pt": 60,
+      "star_cap": 15,
+      "formula_known": false,
+      "has_trait": false,
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.9,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "狮子防守": {
       "attr": "格挡",
-      "quality": "蓝"
+      "quality": "蓝",
+      "price_pt": 120,
+      "star_cap": 20,
+      "formula_known": false,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "精准格挡": {
       "attr": "格挡",
-      "quality": "蓝"
+      "quality": "蓝",
+      "price_pt": 120,
+      "star_cap": 20,
+      "formula_known": false,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "逻辑走位": {
       "attr": "闪避",
-      "quality": "绿"
+      "quality": "绿",
+      "price_pt": 60,
+      "star_cap": 15,
+      "formula_known": false,
+      "has_trait": false,
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.9,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "逻辑防卫": {
       "attr": "格挡",
-      "quality": "绿"
+      "quality": "绿",
+      "price_pt": 60,
+      "star_cap": 15,
+      "formula_known": false,
+      "has_trait": false,
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.9,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "会心一击": {
       "attr": "会心",
-      "quality": "蓝"
+      "quality": "蓝",
+      "price_pt": 120,
+      "star_cap": 20,
+      "formula_known": true,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 3
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "will",
+          "threshold": 300,
+          "target": "self",
+          "stars": 3
+        }
+      ]
     },
     "意志武器": {
       "attr": "会心",
-      "quality": "绿"
+      "quality": "绿",
+      "price_pt": 60,
+      "star_cap": 15,
+      "formula_known": false,
+      "has_trait": false,
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.9,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "限流": {
       "attr": "破招",
@@ -2447,53 +2845,570 @@
         "限流"
       ],
       "condition": "战斗开始时",
-      "effect": "大幅降低对手的所有回复效果"
+      "effect": "大幅降低对手的所有回复效果",
+      "price_pt": 360,
+      "star_cap": 25,
+      "formula_known": true,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 1.0,
+        "extra_step": 0.5
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "钢铁意志": {
       "attr": "格挡",
-      "quality": "绿"
+      "quality": "绿",
+      "price_pt": 60,
+      "star_cap": 15,
+      "formula_known": true,
+      "has_trait": false,
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.9,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "洞察破绽": {
       "attr": "破招",
-      "quality": "绿"
+      "quality": "绿",
+      "price_pt": 60,
+      "star_cap": 15,
+      "formula_known": false,
+      "has_trait": false,
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.9,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "摸头闪避": {
       "attr": "闪避",
-      "quality": "蓝"
+      "quality": "蓝",
+      "price_pt": 120,
+      "star_cap": 20,
+      "formula_known": false,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
-    "暴言": {},
-    "高能时刻": {},
-    "联动": {},
-    "意志避险": {},
+    "暴言": {
+      "attr": "破招",
+      "quality": "紫",
+      "price_pt": 360,
+      "star_cap": 25,
+      "formula_known": true,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 1.0,
+        "extra_step": 0.5
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 2,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "*",
+          "mode": "per_card",
+          "target": "self",
+          "stars": 2
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "logic",
+          "step": 350,
+          "target": "self_and_adj4_attr:破招",
+          "stars": 1
+        }
+      ]
+    },
+    "高能时刻": {
+      "attr": "会心",
+      "quality": "紫",
+      "price_pt": 360,
+      "star_cap": 25,
+      "formula_known": true,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 1.0,
+        "extra_step": 0.5
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self_and_nbr8",
+          "stars": 2
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "will",
+          "threshold": 480,
+          "target": "self_and_adj4",
+          "stars": 1
+        }
+      ]
+    },
+    "联动": {
+      "attr": "会心",
+      "quality": "紫",
+      "price_pt": 360,
+      "star_cap": 25,
+      "formula_known": true,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 2.0,
+        "extra_step": 1.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "nbr8_cards",
+          "attr": "会心",
+          "mode": "exists",
+          "target": "self_and_nbr8",
+          "stars": 3
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "意志避险": {
+      "attr": "闪避",
+      "quality": "蓝",
+      "price_pt": 120,
+      "star_cap": 20,
+      "formula_known": false,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
     "大发明家": {
       "attr": "会心",
       "base_stars": 3,
       "synergy": "row_crit_and_adj_fighter",
-      "effect": "基础3★；每名相邻角色、每张同行其他会心卡各+2★；芯盒逻辑每满450+1★。特性：每回合首次会心回复0.15点行动值（对抗胜利后0.30点）"
+      "effect": "基础3★；每名相邻角色、每张同行其他会心卡各+2★；芯盒逻辑每满450+1★。特性：每回合首次会心回复0.15点行动值（对抗胜利后0.30点）",
+      "quality": "紫",
+      "price_pt": 360,
+      "star_cap": 25,
+      "formula_known": true,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 1.0,
+        "extra_step": 0.5
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 2,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_count",
+          "target": "self",
+          "stars": 2
+        },
+        {
+          "op": "same_row_other",
+          "attr": "会心",
+          "mode": "per_card",
+          "target": "self",
+          "stars": 2
+        },
+        {
+          "op": "box_stat_per",
+          "stat": "logic",
+          "step": 450,
+          "target": "self",
+          "stars": 1
+        }
+      ]
     },
     "讨口子王": {
       "attr": "闪避",
       "base_stars": 3,
       "synergy": "adj_dodge_and_sense",
-      "effect": "基础3★；本卡+3★，相邻有闪避卡再+3★；相邻角色最高感知每满250+1★。特性：每回合首次闪避后2、3号位回复连携值"
+      "effect": "基础3★；本卡+3★，相邻有闪避卡再+3★；相邻角色最高感知每满250+1★。特性：每回合首次闪避后2、3号位回复连携值",
+      "quality": "紫",
+      "price_pt": 360,
+      "star_cap": 25,
+      "formula_known": true,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 1.0,
+        "extra_step": 0.5
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 2,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj4_cards",
+          "attr": "闪避",
+          "mode": "exists",
+          "target": "self",
+          "stars": 3
+        },
+        {
+          "op": "adj_fighter_stat_per",
+          "stat": "sense",
+          "step": 250,
+          "target": "self",
+          "stars": 1
+        }
+      ]
     },
     "抱头蹲防": {
-      "attr": "格挡"
+      "attr": "格挡",
+      "quality": "蓝",
+      "price_pt": 120,
+      "star_cap": 20,
+      "formula_known": false,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "鲸落": {
-      "attr": ""
+      "attr": "会心",
+      "quality": "紫",
+      "price_pt": 360,
+      "star_cap": 25,
+      "formula_known": false,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 1.0,
+        "extra_step": 0.5
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "钓鱼": {
-      "attr": "闪避"
+      "attr": "闪避",
+      "quality": "紫",
+      "price_pt": 360,
+      "star_cap": 25,
+      "formula_known": false,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 1.0,
+        "extra_step": 0.5
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "直觉闪身": {
-      "attr": "闪避"
+      "attr": "闪避",
+      "quality": "绿",
+      "price_pt": 60,
+      "star_cap": 15,
+      "formula_known": false,
+      "has_trait": false,
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.9,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "磨刀石": {
-      "attr": "破招"
+      "attr": "破招",
+      "quality": "绿",
+      "price_pt": 60,
+      "star_cap": 15,
+      "formula_known": false,
+      "has_trait": false,
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.9,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     },
     "洞察要害": {
-      "attr": "会心"
+      "attr": "会心",
+      "quality": "绿",
+      "price_pt": 60,
+      "star_cap": 15,
+      "formula_known": false,
+      "has_trait": false,
+      "adj_fighter_stats": {
+        "atk_l1": 0.0,
+        "atk_step": 0.0,
+        "def_l1": 3.8,
+        "def_step": 1.9,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "adj_fighter_any",
+          "min_fighters": 1,
+          "target": "self",
+          "stars": 2
+        }
+      ]
+    },
+    "心眼": {
+      "attr": "会心",
+      "quality": "蓝",
+      "price_pt": 120,
+      "star_cap": 20,
+      "formula_known": true,
+      "has_trait": true,
+      "adj_fighter_stats": {
+        "atk_l1": 2.8,
+        "atk_step": 1.425,
+        "def_l1": 2.9,
+        "def_step": 1.425,
+        "extra_l1": 0.0,
+        "extra_step": 0.0
+      },
+      "placement_rules": [
+        {
+          "op": "base_level",
+          "base_const": 0,
+          "per_level": 1,
+          "target": "self"
+        },
+        {
+          "op": "same_col_other",
+          "attr": "会心",
+          "mode": "exists",
+          "target": "self",
+          "stars": 4
+        },
+        {
+          "op": "adj_fighter_stat_gte",
+          "stat": "will",
+          "threshold": 100,
+          "target": "self",
+          "stars": 2
+        }
+      ]
     }
   },
   "core_boxes": {

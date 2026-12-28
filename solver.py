@@ -8,7 +8,7 @@ import re
 import time
 from typing import Any
 
-from corebox_solver import solve_core_box
+from corebox_solver import evaluate_cards_on_masks, extract_board_and_bag_specs, resolve_card_spec, solve_core_box
 from schedule_solver import solve_schedule_plan
 from store import (
     ONBOARDING_KEYS,
@@ -17,6 +17,7 @@ from store import (
     compute_team_talents,
     extract_modifiers_from_text,
     get_stream_max_people,
+    parse_card_tooltip_to_dsl,
     resolve_char_alias,
 )
 
@@ -128,17 +129,58 @@ def _preferred_attrs(box_name: str, gamedata: dict[str, Any]) -> list[str]:
     return []
 
 
+def _parse_star_target(ss: dict[str, Any], run: dict[str, Any]) -> int:
+    for src in (_l(ss.get("objectives")), _l(run.get("objectives"))):
+        for it in src:
+            od = _d(it)
+            if od.get("done"):
+                continue
+            m = re.search(r"总星数达到\s*(\d+)", _s(od.get("text")))
+            if m:
+                return int(m.group(1))
+    return 0
+
+
+def _enemy_counter_attr(run: dict[str, Any]) -> str:
+    note = _s(run.get("intel_note")) or _s(_d(run.get("run_state")).get("intel_note"))
+    m = re.search(r"克制(破招|格挡|会心|闪避)", note)
+    if m:
+        return m.group(1)
+    ef = _s(_d(run.get("enemy_intel")).get("first_strategy"))
+    return COUNTERED_BY.get(ef, "")
+
+
+def _bulk_discount(n_items: int, enabled: bool) -> float:
+    if not enabled or n_items < 2:
+        return 1.0
+    if n_items >= 5:
+        return 0.80
+    if n_items == 4:
+        return 0.85
+    if n_items == 3:
+        return 0.90
+    return 0.95
+
+
+def _ranked_members_and_sense_for_eval(run: dict[str, Any], db: dict[str, Any]) -> tuple[list[tuple[str, int, int, int]], int]:
+    members = [_s(m) for m in _l(run.get("members")) if _s(m)]
+    mstats = _d(run.get("member_stats"))
+    chars_db = _d(db.get("characters"))
+    rows: list[tuple[str, int, int, int]] = []
+    for nm in members:
+        st = _d(mstats.get(nm))
+        bs = _d(_d(chars_db.get(nm)).get("base_stats"))
+        rows.append((nm, _i(st.get("will") or bs.get("will") or 220), _i(st.get("logic") or bs.get("logic") or 180), _i(st.get("sense") or bs.get("sense") or 150)))
+    rows.sort(key=lambda t: (t[1] + t[2]), reverse=True)
+    return rows, sum(t[3] for t in rows)
+
+
+def _auto_specs_from_state(cb_state: dict[str, Any], run: dict[str, Any], db: dict[str, Any]) -> list[dict[str, Any]]:
+    return extract_board_and_bag_specs(cb_state, run, db, exclude_in_cart=True)
+
+
 def _onboarding_status(current_run: dict[str, Any], just_done: str = "") -> str:
-    ob = dict(_d(current_run.get("onboarding")))
-    if just_done in ONBOARDING_KEYS:
-        ob[just_done] = True
-    done_cnt = sum(1 for k in ONBOARDING_KEYS if ob.get(k) is True)
-    done_labels = [lbl for k, lbl in _ONBOARDING_LABELS if ob.get(k) is True]
-    next_lbl = next((lbl for k, lbl in _ONBOARDING_LABELS if ob.get(k) is not True), "")
-    checked = "·".join(f"✓{lbl}" for lbl in done_labels) if done_labels else "未建档"
-    if next_lbl:
-        return f"[建档 {done_cnt}/4 {checked}] 下一步点底栏【{next_lbl}】"
-    return "[建档 4/4 已就绪] 可正常推进日程/芯盒"
+    return ""
 
 
 def _member_talents(name: str, current_run: dict[str, Any], gamedata: dict[str, Any]) -> dict[str, int]:
@@ -310,6 +352,19 @@ def auto_harvest_gamedata(screen_state: dict[str, Any], gamedata: dict[str, Any]
                         entry["rarity"] = _s(pd.get("rarity"))
                     patch.setdefault("protocols", {})[pn] = entry
 
+    # Auto-harvest hovered card tooltip (DETAILED INFO / 升级效果预览) into declarative DSL
+    tt = _d(screen_state.get("hovered_tooltip"))
+    tt_lines = [str(x).strip() for x in _l(tt.get("lines")) if str(x).strip()]
+    if tt_lines:
+        cname, cdsl = parse_card_tooltip_to_dsl(
+            tt_lines,
+            level=_i(tt.get("level"), 1),
+            fallback_name=_s(tt.get("name")),
+            fallback_attr=_s(tt.get("attr")),
+        )
+        if cname and cdsl:
+            patch.setdefault("cards", {})[cname] = cdsl
+
     return patch
 
 
@@ -364,7 +419,6 @@ def _solve_team_board(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any
     ]
     if gap_line:
         lines.append(gap_line)
-    lines.append(_onboarding_status(run, just_done="team"))
 
     run_patch = {
         "team_board": {
@@ -403,7 +457,6 @@ def _solve_subtab(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t
             lines.append(f"【中继初始卡】({len(clean_cards)}张): " + "、".join(clean_cards))
         else:
             lines.append("【中继初始卡】(0张): 暂未携带")
-        lines.append(_onboarding_status(run, just_done="relay"))
         title = "团队看板 · 中继空间"
 
     elif tab == "protocol":
@@ -431,7 +484,6 @@ def _solve_subtab(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t
                 lines.append(f"【同播上限】直播上限+{cap_bonus} ➔ 最多 {max_p} 人同播")
         else:
             lines.append("【已激活协议】暂未识别到已装备协议")
-        lines.append(_onboarding_status(run, just_done="protocol"))
         cap = _s(run.get("captain"))
         if cap:
             state_patch["leader_skills"] = f"★{_short(cap)} | 同播{max_p}人"
@@ -444,7 +496,6 @@ def _solve_subtab(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t
             state_patch["intel_note"] = f"记录分{rs}"
         else:
             lines.append("【参赛记录】已记录页面（未检出评分数值）")
-        lines.append(_onboarding_status(run, just_done="record"))
         title = "团队看板 · 参赛记录"
 
     elif tab == "level":
@@ -466,124 +517,227 @@ def _solve_schedule(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any],
 
 def _solve_shop(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:
     sh = _d(ss.get("shop"))
+    cb_state = _d(ss.get("core_box"))
     box_name = _s(sh.get("core_box_name") or run.get("core_box_name"))
     pref = _preferred_attrs(box_name, db)
-    total_pt = _i(sh.get("total_pt"))
-    cart_cost = _i(sh.get("cart_cost"))
-    items = [_d(x) for x in _l(sh.get("items")) if isinstance(x, dict) and _s(x.get("name"))]
-    bag = [_d(x) for x in _l(sh.get("bag_cards")) if isinstance(x, dict) and _s(x.get("name"))]
-
-    cart_cards = [c for c in bag if c.get("in_cart")]
-    idle_bag = [c for c in bag if not c.get("in_cart")]
-
-    # Score shop items: free > owned star-up > preferred attr > others
-    buy_picks: list[str] = []
-    free_items = [it for it in items if it.get("is_free") or _i(it.get("price")) == 0]
-    for it in free_items:
-        buy_picks.append(f"0PT白嫖【{_s(it['name'])}】")
-    for it in items:
-        if it in free_items:
-            continue
-        nm = _s(it["name"])
-        price = _i(it.get("price"))
-        attr = _card_attr(nm, it.get("attr"), db)
-        if it.get("owned"):
-            buy_picks.append(f"升星【{nm}】({price}PT)")
-        elif attr and attr in pref:
-            buy_picks.append(f"{attr}核心【{nm}】({price}PT)")
-
-    over_budget = total_pt > 0 and cart_cost > total_pt
-    gap_pt = max(0, cart_cost - total_pt)
-
-    # Line 1: 【买】
-    if over_budget:
-        # Suggest unchecking the lowest-priority cart card
-        def _drop_prio(c: dict[str, Any]) -> tuple[int, str]:
-            nm = _s(c["name"])
-            attr = _card_attr(nm, c.get("attr"), db)
-            return (1 if (attr and attr in pref) else 0, nm)
-        if cart_cards:
-            drop_nm = _s(min(cart_cards, key=_drop_prio)["name"])
-            buy_line = f"【买】预算超支 {cart_cost}/{total_pt}PT(差{gap_pt})! 先取消购物车【{drop_nm}】"
-            if buy_picks:
-                buy_line += "；优先保" + "、".join(buy_picks[:2])
-        else:
-            buy_line = f"【买】预算超支 {cart_cost}/{total_pt}PT(差{gap_pt})，先取消非核心待购卡"
-    elif buy_picks:
-        buy_line = "【买】" + "、".join(buy_picks[:3])
-    elif items:
-        cheapest = min(items, key=lambda x: _i(x.get("price"), 9999))
-        buy_line = f"【买】无必拿免费/升星卡；按预算补【{_s(cheapest['name'])}】({_i(cheapest.get('price'))}PT)"
-    else:
-        buy_line = "【买】未识别到商品卡（检查画面是否含商店栏）"
-
-    # Line 2: 【卖】
-    if over_budget and idle_bag:
-        def _sell_prio(c: dict[str, Any]) -> tuple[int, str]:
-            nm = _s(c["name"])
-            attr = _card_attr(nm, c.get("attr"), db)
-            if nm in ("闪闪发光", "年功序列", "大发明家", "讨口子王"):
-                return (2, nm)
-            return (1 if (attr and attr in pref) else 0, nm)
-        victim = _s(min(idle_bag, key=_sell_prio)["name"])
-        sell_line = f"【卖】差{gap_pt}PT，若不减购可将无用废卡【{victim}】拖左侧回收(+30PT)，核心卡别卖"
-    elif over_budget:
-        sell_line = f"【卖】差{gap_pt}PT，当前无闲置废卡可回收，必须减购"
-    else:
-        sell_line = "【卖】有用核心卡别卖（仅无用废卡拖左侧回收+30PT/张）"
-
-    # Line 3: 【放】 — only emit coordinates when full 6x6 grid is verified!
-    cb_state = _d(ss.get("core_box"))
-    grid_ok = bool(cb_state.get("grid_locked_ok"))
-    grid_lines: list[str] = []
-    if grid_ok:
-        cb_res = solve_core_box(cb_state, run, db, mode="steady", mode_type="pve")
-        grid_lines = cb_res["grid_lines"]
-        cps = cb_res["card_placements"][:2]
-        if cps:
-            place_txt = "；".join(f"【{c['name']}】→({c['r']},{c['c']})({c['reason']})" for c in cps)
-            place_line = f"【放】{place_txt}"
-        else:
-            place_line = f"【放】优先解锁 {cb_res['unlock_order'][:3]} 贴角色位"
-    else:
-        hint = f"({'/'.join(pref)}优先)" if pref else ""
-        place_line = f"【放】当前非完整6×6盘面，先退回完整芯盒页再看落格坐标{hint}"
-
-    lines = [buy_line, sell_line, place_line]
+    star_target = _parse_star_target(ss, run)
+    counter_attr = _enemy_counter_attr(run)
+    cards_db = _d(db.get("cards"))
     mods = compute_active_modifiers(run, db)
-    extra_notes: list[str] = []
-    if box_name and pref:
-        extra_notes.append(f"{box_name}推荐:{'/'.join(pref)}")
-    if mods.get("cart_bulk_discount"):
-        extra_notes.append("一次买够:2~5张享95%~80%折")
-    rem_pt = total_pt - cart_cost
-    if rem_pt >= 100:
-        sh_lv = _i(sh.get("shop_level"))
-        cap_txt = f"上限={sh_lv}级" if sh_lv > 0 else "上限=商店等级"
-        extra_notes.append(f"余{rem_pt}PT可点【心得升级】(耗60~200PT,{cap_txt})")
-    if extra_notes:
-        lines.append("【提示】" + " | ".join(extra_notes))
+    bulk_disc = bool(mods.get("cart_bulk_discount"))
+
+    total_pt = _i(sh.get("total_pt")) or _i(_d(ss.get("top_bar")).get("pt")) or _i(_d(run.get("resources")).get("pt"))
+    cart_cost = _i(sh.get("cart_cost"))
+    pt_known = total_pt > 0
+    avail_pt = total_pt if pt_known else 0
+    shop_lv = _i(sh.get("shop_level")) or 1
+    items = [_d(x) for x in _l(sh.get("items")) if isinstance(x, dict) and _s(x.get("name"))]
+    base_specs = _auto_specs_from_state(cb_state, run, db)
+
+    # 1) Single baseline joint solve (~18ms) caching top Steiner masks
+    cb_res = solve_core_box(cb_state, run, db, mode="steady", mode_type="pve", star_target=star_target, counter_attr=counter_attr)
+    cached_masks = cb_res.get("cached_top_states") or []
+    has_eval_slots = any(len(cs[1]) >= 2 for cs in cached_masks)
+    ranked_members, team_sense = _ranked_members_and_sense_for_eval(run, db)
+    eval_res = cb_res
+    if not has_eval_slots:
+        # Fallback proxy topology purely for counterfactual item ΔV valuation when live board is occluded/k=0
+        k_eval = max(12, 4 * 3 + max(3, len(base_specs)))
+        eval_res = solve_core_box(
+            {"core_box_name": box_name, "unlockable_k": k_eval, "grid_locked_ok": False, "bag_cards": [
+                {"name": s["name"], "attr": s["attr"], "level": s["level"], "cid": s["cid"]} for s in base_specs
+            ]},
+            run, db, mode="steady", mode_type="pve", star_target=star_target, counter_attr=counter_attr,
+        )
+        cached_masks = eval_res.get("cached_top_states") or []
+    v0 = float(eval_res.get("combat_power") or 0.0)
+    s0 = int(eval_res.get("pred_stars") or 0)
+    grid_ok = bool(cb_state.get("grid_locked_ok")) and has_eval_slots
+    grid_lines = cb_res["grid_lines"] if grid_ok else []
+
+    # 2) Zero-loss sellable analysis WITH epistemic uncertainty gating (real bench cards only, never board_* synth tokens)
+    sellable: list[dict[str, Any]] = []
+    unknown_hold: list[str] = []
+    if cached_masks and base_specs:
+        placed_cids = {str(cp.get("cid")) for cp in (eval_res.get("card_placements") or [])}
+        for sp in base_specs:
+            if str(sp.get("cid") or "").startswith("board_"):
+                continue
+            if not sp["formula_known"]:
+                if sp["cid"] not in placed_cids and sp["name"] not in unknown_hold:
+                    unknown_hold.append(sp["name"])
+                continue
+            if sp["cid"] in placed_cids:
+                continue
+            sub_specs = [x for x in base_specs if x["cid"] != sp["cid"]]
+            ev_m = evaluate_cards_on_masks(box_name, pref, cached_masks, sub_specs, team_sense, star_target=star_target, counter_attr=counter_attr, time_budget_ms=1.8)["ev"]
+            if ev_m["combat_power"] >= v0 - 0.5 and (not star_target or ev_m["star_gate_met"] or ev_m["total_stars"] >= s0):
+                sellable.append(sp)
+
+    # 3) Counterfactual ΔV for each shop item
+    free_items: list[dict[str, Any]] = []
+    paid_cands: list[tuple[float, float, dict[str, Any], dict[str, Any]]] = []  # (dv, ds, item, spec)
+    for idx, it in enumerate(items):
+        nm = _s(it.get("name"))
+        price = _i(it.get("price"))
+        is_free = bool(it.get("is_free")) or price == 0
+        if is_free:
+            free_items.append(it)
+            continue
+        existing_match = next((sp for sp in base_specs if sp["name"] == nm and sp["level"] < shop_lv), None)
+        if existing_match is not None and it.get("owned"):
+            new_sp = resolve_card_spec({"name": nm, "attr": existing_match["attr"], "level": existing_match["level"] + 1, "cid": existing_match["cid"], "price": price}, cards_db)
+            trial_specs = [new_sp if x["cid"] == existing_match["cid"] else x for x in base_specs]
+        else:
+            new_sp = resolve_card_spec({"name": nm, "attr": _s(it.get("attr")), "level": 1, "cid": f"shop_{nm}#{idx}", "price": price}, cards_db)
+            trial_specs = base_specs + [new_sp]
+        if cached_masks:
+            ev_p = evaluate_cards_on_masks(box_name, pref, cached_masks, trial_specs, team_sense, star_target=star_target, counter_attr=counter_attr, time_budget_ms=1.8)["ev"]
+            dv = round(ev_p["combat_power"] - v0, 2)
+            ds = ev_p["total_stars"] - s0
+        else:
+            dv = 20.0 if _card_attr(nm, it.get("attr"), db) in pref else 0.0
+            ds = 0
+        if dv > 0.5:
+            paid_cands.append((dv, ds, it, new_sp))
+
+    # 4) Knapsack subset search over top-6 positive-ΔV items (only when PT budget is known!)
+    paid_cands.sort(key=lambda t: (t[0] / max(60 if not pt_known else 30, _i(t[2].get("price"), 60))), reverse=True)
+    top_cands = paid_cands[:6]
+    max_budget = (avail_pt + 30 * len(sellable)) if pt_known else 0
+    best_plan: dict[str, Any] = {"items": [], "cost": 0, "dv": 0.0, "ds": 0, "sells": [], "placed": eval_res.get("card_placements") or []}
+    best_util = 0.0
+
+    # Reserve PT hint if upgrade quota remains
+    cu_eff = _d(run.get("card_upgrades"))
+    has_upg_quota = _i(cu_eff.get("max")) > _i(cu_eff.get("used"))
+
+    # Add free items automatically into trial baseline
+    free_specs = [resolve_card_spec({"name": _s(fi["name"]), "attr": _s(fi.get("attr")), "level": 1, "cid": f"free_{_s(fi['name'])}#{i}"}, cards_db) for i, fi in enumerate(free_items)]
+    if pt_known and top_cands and cached_masks:
+        subsets: list[tuple[float, int, tuple[int, ...]]] = []
+        for r in range(1, min(len(top_cands), 4) + 1):
+            for comb in itertools.combinations(range(len(top_cands)), r):
+                raw_cost = sum(_i(top_cands[ci][2].get("price")) for ci in comb)
+                eff_cost = int(round(raw_cost * _bulk_discount(r, bulk_disc)))
+                if eff_cost > max_budget:
+                    continue
+                est_dv = sum(top_cands[ci][0] for ci in comb)
+                subsets.append((est_dv, eff_cost, comb))
+        subsets.sort(key=lambda x: x[0] - 0.06 * x[1], reverse=True)
+
+        for _, eff_cost, comb in subsets[:5]:
+            trial_specs = list(base_specs) + list(free_specs)
+            picked_items = []
+            for ci in comb:
+                _, _, it, new_sp = top_cands[ci]
+                picked_items.append(it)
+                if any(x["cid"] == new_sp["cid"] for x in trial_specs):
+                    trial_specs = [new_sp if x["cid"] == new_sp["cid"] else x for x in trial_specs]
+                else:
+                    trial_specs.append(new_sp)
+            # Determine exact number of zero-loss sells needed for this subset
+            shortfall = max(0, eff_cost - avail_pt)
+            n_sell = (shortfall + 29) // 30 if shortfall > 0 else 0
+            sells_used = sellable[:n_sell]
+            sell_cids = {s["cid"] for s in sells_used}
+            trial_specs = [x for x in trial_specs if x["cid"] not in sell_cids]
+            res_j = evaluate_cards_on_masks(box_name, pref, cached_masks, trial_specs, team_sense, star_target=star_target, counter_attr=counter_attr, time_budget_ms=2.2)
+            ev_j = res_j["ev"]
+            dv_j = round(ev_j["combat_power"] - v0, 2)
+            # Small PT opportunity cost (stronger when upgrades remain)
+            pt_penalty = (0.10 if has_upg_quota else 0.05) * eff_cost
+            util = dv_j - pt_penalty
+            if dv_j > 0.5 and util > best_util:
+                best_util = util
+                best_plan = {
+                    "items": picked_items,
+                    "cost": eff_cost,
+                    "dv": dv_j,
+                    "ds": ev_j["total_stars"] - s0,
+                    "sells": sells_used,
+                    "placed": [
+                        {"name": sp["name"], "r": cell // 6 + 1, "c": cell % 6 + 1, "stars": ev_j["card_stars"][pi]}
+                        for pi, (cell, sp) in enumerate(res_j["placed"])
+                    ],
+                }
+
+    # Build crisp output lines
+    lines: list[str] = []
+    buy_parts = [f"0PT白嫖【{_s(fi['name'])}】" for fi in free_items]
+    for it in best_plan["items"]:
+        tag = "升星" if it.get("owned") else "买"
+        buy_parts.append(f"{tag}【{_s(it['name'])}】({_i(it.get('price'))}PT)")
+    if not pt_known:
+        if paid_cands:
+            free_prefix = ("、".join(buy_parts) + "；") if buy_parts else ""
+            single_txt = " > ".join(
+                f"{'升星' if it.get('owned') else '买'}【{_s(it['name'])}】({_i(it.get('price'))}PT,+{int(round(dv))}战力)"
+                for dv, _ds, it, _ in paid_cands[:2]
+            )
+            lines.append(f"【买】{free_prefix}单卡优选: {single_txt} (PT被详情遮挡，移开鼠标按F8算凑单)")
+        elif free_items:
+            lines.append("【买】" + "、".join(buy_parts))
+        elif items:
+            lines.append("【买】当前商品均无净增益(ΔV≤0)，不买省PT")
+        else:
+            lines.append("【买】未识别到商品卡（确认画面含商店栏）")
+    elif cart_cost > total_pt:
+        lines.append(f"【买】当前购物车超支 {cart_cost}/{total_pt}PT! 改按最优: " + ("、".join(buy_parts) if buy_parts else "先减购"))
+    elif buy_parts:
+        delta_txt = f" (预计+{best_plan['ds']}★/战力+{int(round(best_plan['dv']))})" if best_plan["dv"] > 0 else ""
+        lines.append("【买】" + "、".join(buy_parts) + delta_txt)
+    elif items:
+        lines.append("【买】当前商品均无净增益(ΔV≤0)，不买省PT（可点刷新或去升级核心卡）")
+    else:
+        lines.append("【买】未识别到商品卡（确认画面含商店栏）")
+
+    if best_plan["sells"]:
+        sv_names = "、".join(f"【{s['name']}】" for s in best_plan["sells"])
+        lines.append(f"【卖】零损回收 {sv_names} (+{30*len(best_plan['sells'])}PT凑购)，核心卡别卖")
+    elif unknown_hold:
+        lines.append(f"【卖】暂不盲卖；未录词条【{'/'.join(unknown_hold[:2])}】悬停按F6核验后再定")
+    else:
+        lines.append("【卖】无需卖卡（免费白嫖无用卡可直接回收+30PT）")
+
+    if grid_ok and best_plan["placed"]:
+        ptxt = "  ".join(f"{c['name']}→({c['r']},{c['c']})[{c.get('stars', '?')}★]" for c in best_plan["placed"][:3])
+        lines.append(f"【摆】{ptxt} (总预计☆{s0 + max(0, best_plan['ds'])})")
+    else:
+        lines.append(f"【摆】先回完整6×6芯盒看落格坐标" + (f" ({'/'.join(pref)}优先)" if pref else ""))
+
+    alt = cb_res.get("alt_box_tip")
+    if alt:
+        lines.append(f"【换盒】切【{alt['box_name']}】预计战力+{alt['gain_pct']}% (☆{alt['pred_stars']})")
+    elif cb_res.get("suggest_reset"):
+        lines.append("【重置】建议先点顶栏 ↻ 免费重置再按图开格")
+    elif pt_known and total_pt - best_plan["cost"] >= 100 and has_upg_quota:
+        cap_txt = f"上限={shop_lv}级" if shop_lv > 0 else "上限=商店等级"
+        lines.append(f"【提示】余{total_pt - best_plan['cost']}PT可点【心得升级】(耗60~200PT,{cap_txt})")
 
     run_patch: dict[str, Any] = {}
     if box_name:
         run_patch["core_box_name"] = box_name
     if _i(sh.get("stars")) > 0:
         run_patch["stars"] = _i(sh.get("stars"))
-    return _out("SHOP_CORE_BOX", f"商店 · {box_name or '芯盒'}", lines, t0, grid_lines=grid_lines, run_patch=run_patch)
+    return _out("SHOP_CORE_BOX", f"商店 · {box_name or '芯盒'} (联合ΔV)", lines, t0, grid_lines=grid_lines, run_patch=run_patch)
 
 
 def _solve_core_box_scene(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], mode: str, t0: float) -> dict[str, Any]:
     cb_state = _d(ss.get("core_box"))
-    cb_res = solve_core_box(cb_state, run, db, mode=mode, mode_type="pve")
+    star_target = _parse_star_target(ss, run)
+    counter_attr = _enemy_counter_attr(run)
+    cb_res = solve_core_box(cb_state, run, db, mode=mode, mode_type="pve", star_target=star_target, counter_attr=counter_attr)
     box_name = cb_res["core_box_name"]
     order = cb_res["unlock_order"]
     k_tgt = cb_res["unlock_k_target"]
     fit = cb_res["fighters_fit"]
     ftgt = cb_res["fighters_target"]
+    pred_s = int(cb_res.get("pred_stars") or 0)
 
     lines: list[str] = []
     if cb_res["suggest_reset"]:
-        lines.append("【先点顶栏 ↻ 重置】(免费退格，可摆3人/更高分)")
+        lines.append("【先点顶栏 ↻ 重置】(免费退格，重新规划可提战力/人数)")
     order_str = " → ".join(f"({r},{c})" for r, c in order) if order else "无需开格"
     lines.append(f"【开格 {len(order)}/{k_tgt}】{order_str}")
 
@@ -594,8 +748,17 @@ def _solve_core_box_scene(ss: dict[str, Any], db: dict[str, Any], run: dict[str,
 
     cps = cb_res["card_placements"]
     if cps:
-        cp_str = "  ".join(f"{c['name']}→({c['r']},{c['c']})" for c in cps[:4])
-        lines.append(f"【放卡】{cp_str}")
+        cp_str = "  ".join(
+            f"{c['name']}→({c['r']},{c['c']})[{c['stars']}★{'?' if not c.get('formula_known') else ''}]"
+            for c in cps[:4]
+        )
+        lines.append(f"【放卡】{cp_str} (预计☆{pred_s})")
+
+    alt = cb_res.get("alt_box_tip")
+    if alt:
+        lines.append(f"【换盒建议】切【{alt['box_name']}】预计战力+{alt['gain_pct']}% (☆{alt['pred_stars']})")
+    elif star_target > 0 and not cb_res.get("star_gate_met"):
+        lines.append(f"【星数警报】当前预计☆{pred_s} < 目标☆{star_target}，需补卡/升星/开格")
 
     meta = {
         "core_box_name": box_name,
@@ -604,16 +767,17 @@ def _solve_core_box_scene(ss: dict[str, Any], db: dict[str, Any], run: dict[str,
         "fighters_target": ftgt,
         "unlock_count": len(order),
         "unlock_k_target": k_tgt,
+        "pred_stars": pred_s,
         "score": cb_res["score"],
         "solver_ms": cb_res["elapsed_ms"],
     }
     run_patch = {"core_box_name": box_name}
     if _i(cb_state.get("stars")) > 0:
         run_patch["stars"] = _i(cb_state.get("stars"))
-    state_patch = {"core_gap": f"{box_name} {fit}/{ftgt}人"}
+    state_patch = {"core_gap": f"{box_name} {fit}/{ftgt}人 ☆{pred_s}"}
     return _out(
         "CORE_BOX",
-        f"芯盒 · {box_name} ({len(order)}/{k_tgt}格)",
+        f"芯盒 · {box_name} (预计☆{pred_s})",
         lines,
         t0,
         grid_lines=cb_res["grid_lines"],
@@ -646,8 +810,13 @@ def _solve_protocol_warehouse(ss: dict[str, Any], db: dict[str, Any], run: dict[
                 mod_tags.append(f"{tk[:2]}+{int(round(tv*100))}%")
         if mods.get("stream_fans_pct"):
             mod_tags.append(f"直播+{int(round(mods['stream_fans_pct']*100))}%")
+        if mods.get("train_great_prob"):
+            mod_tags.append(f"斐然+{int(round(mods['train_great_prob']*100))}%")
+        if mods.get("stream_hot_prob"):
+            mod_tags.append(f"火热+{int(round(mods['stream_hot_prob']*100))}%")
         suffix = f" ({' / '.join(mod_tags)})" if mod_tags else (f" — {ms[:24]}" if ms else "")
-        lines.append(f"【协议】{hdr}{suffix}")
+        lock_warn = " [⚠未满10级主技未解锁]" if (0 < lv < 10) else ""
+        lines.append(f"【协议】{hdr}{suffix}{lock_warn}")
         if pw.get("is_detail"):
             pdet_in.append({"name": pn, "level": lv, "rarity": rar, "effect": "；".join([ms] + subs)})
     if not lines:
@@ -735,27 +904,141 @@ def _solve_card_upgrade(ss: dict[str, Any], db: dict[str, Any], run: dict[str, A
     sh_lv = _i(cu.get("shop_level")) or _i(_d(ss.get("top_bar")).get("shop_level"))
     lim = _i(cu.get("limit_level")) or sh_lv
     pt = _i(cu.get("pt")) or _i(_d(ss.get("top_bar")).get("pt"))
-    pref = _preferred_attrs(_s(run.get("core_box_name")), db)
+    box_name = _s(run.get("core_box_name"))
+    pref = _preferred_attrs(box_name, db)
+    cards_db = _d(db.get("cards"))
     cards = [_d(c) for c in _l(cu.get("cards")) if isinstance(c, dict) and _s(c.get("name"))]
     cands = [c for c in cards if (lim == 0 or _i(c.get("level"), 0) == 0 or _i(c.get("level"), 0) < lim)]
-    univ = {"闪闪发光", "年功序列", "大发明家", "讨口子王", "高能时刻"}
-    def _prio(c: dict[str, Any]) -> tuple[int, int, str]:
+
+    # Counterfactual upgrade ΔV on realistic topology (guarantee card slots exist for eval)
+    cb_proxy = {"core_box_name": box_name, "unlockable_k": max(12, 4 * 3 + len(cards)), "bag_cards": cards}
+    base_res = solve_core_box(cb_proxy, run, db, mode="steady", star_target=_parse_star_target(ss, run), counter_attr=_enemy_counter_attr(run))
+    cached_masks = base_res.get("cached_top_states") or []
+    ranked_members, team_sense = _ranked_members_and_sense_for_eval(run, db)
+    base_specs = [resolve_card_spec({**c, "level": max(1, _i(c.get("level"), 1)), "cid": f"u_{_s(c['name'])}#{i}"}, cards_db) for i, c in enumerate(cards)]
+    v0 = float(base_res.get("combat_power") or 0.0)
+    s0 = int(base_res.get("pred_stars") or 0)
+
+    ranked_up: list[tuple[float, int, str, int, int]] = []
+    for i, c in enumerate(cards):
         nm = _s(c["name"])
-        attr = _card_attr(nm, c.get("attr"), db)
-        if nm in univ:
-            return (0, _i(c.get("level"), 1), nm)
-        if attr and attr in pref:
-            return (1, _i(c.get("level"), 1), nm)
-        return (2, _i(c.get("level"), 1), nm)
-    cands.sort(key=_prio)
+        lv = max(1, _i(c.get("level"), 1))
+        if lim > 0 and lv >= lim:
+            continue
+        if cached_masks:
+            up_sp = resolve_card_spec({**c, "level": lv + 1, "cid": base_specs[i]["cid"]}, cards_db)
+            trial = [up_sp if j == i else base_specs[j] for j in range(len(base_specs))]
+            ev_u = evaluate_cards_on_masks(box_name, pref, cached_masks, trial, team_sense, star_target=_parse_star_target(ss, run), counter_attr=_enemy_counter_attr(run), time_budget_ms=2.5)["ev"]
+            dv = round(ev_u["combat_power"] - v0, 2)
+            ds = ev_u["total_stars"] - s0
+        else:
+            attr = _card_attr(nm, c.get("attr"), db)
+            dv = 20.0 if attr in pref else 5.0
+            ds = 1
+        ranked_up.append((dv, ds, nm, lv, base_specs[i]["star_cap"]))
+
+    ranked_up.sort(key=lambda t: (t[0], t[1], -t[3]), reverse=True)
     cap_str = f"{lim}级" if lim > 0 else "商店等级"
-    lines = [f"【升级限制】商店等级 {sh_lv or '?'} ➔ 心得卡最高升至 {cap_str} (耗60~200PT/次 · 余{pt}PT)"]
-    if cands:
-        top_txt = "、".join(f"【{_s(c['name'])}】" + (f"(Lv.{_i(c['level'])})" if _i(c.get("level")) > 0 else "") for c in cands[:3])
-        lines.append(f"【优先升星】{top_txt}（先升主力相邻核心卡）")
+    lines = [f"【升级限制】商店等级 {sh_lv or '?'} ➔ 最高升至 {cap_str} (耗60~200PT/次 · 余{pt}PT)"]
+    pos_up = [x for x in ranked_up if x[0] > 0.5]
+    if pos_up:
+        top_txt = "  ".join(f"【{nm}】Lv.{lv}→{lv+1}(+{ds}★/战力+{int(round(dv))})" for dv, ds, nm, lv, _ in pos_up[:3])
+        lines.append(f"【优先升星】{top_txt}")
+    elif cands:
+        lines.append("【优先升星】可见卡当前ΔV≈0（可能已满星或未上盘），建议回商店买核心卡")
     else:
         lines.append("【优先升星】当前可见卡已达升级上限，先提升商店等级或回商店买核心卡")
-    return _out("CARD_UPGRADE", f"心得升级 · 上限{cap_str}", lines, t0)
+    return _out("CARD_UPGRADE", f"心得升级 · 反事实ΔV (上限{cap_str})", lines, t0)
+
+
+def _solve_today_itinerary(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:
+    ti = _d(ss.get("today_itinerary"))
+    rows = [_d(x) for x in _l(ti.get("members")) if isinstance(x, dict) and _s(x.get("name"))]
+    m_stats: dict[str, dict[str, int]] = {}
+    summary: list[str] = []
+    alerts: list[str] = []
+    for r in rows:
+        nm = resolve_char_alias(_s(r["name"]), db)
+        st_val = _i(r.get("stress"))
+        stats = {k: _i(v) for k, v in _d(r.get("stats")).items() if _i(v) > 0}
+        if st_val > 0:
+            stats["stress"] = st_val
+        if stats:
+            m_stats[nm] = stats
+        tags = [str(t) for t in _l(r.get("tags"))]
+        t_str = f"[{'/'.join(tags)}]" if tags else ""
+        summary.append(f"{_short(nm)} 压{st_val}{t_str}")
+        if "爆压" in tags or st_val >= 95:
+            alerts.append(f"{_short(nm)}爆压禁训！")
+    lines = [
+        f"【今日结算】已同步 {len(m_stats)} 名队员最新面板与压力",
+        " | ".join(summary) if summary else "未检出队员列数值",
+    ]
+    if alerts:
+        lines.append("【警报】" + "、".join(alerts) + "（次日优先控压/情绪管理）")
+    else:
+        lines.append("【下一步】点击空白处进入下一天并按 F8/F9 排班")
+    run_patch = {"member_stats": m_stats} if m_stats else {}
+    return _out("TODAY_ITINERARY", "今日行程 · 自动同步", lines, t0, run_patch=run_patch)
+
+
+def _solve_pre_run_roster(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:
+    pr = _d(ss.get("pre_run_roster"))
+    cands = [resolve_char_alias(_s(c), db) for c in _l(pr.get("candidates")) if _s(c)]
+    chars_db = _d(db.get("characters"))
+    cur_mems = set(_l(run.get("members")))
+    cur_tal = {k: 0 for k in TALENT_KEYS}
+    for m in cur_mems:
+        mt = _d(_d(chars_db.get(m)).get("talents"))
+        for k in TALENT_KEYS:
+            cur_tal[k] += _i(mt.get(k))
+    scored: list[tuple[int, str, str]] = []
+    for nm in cands:
+        ch = _d(chars_db.get(nm))
+        mt = _d(ch.get("talents"))
+        gap_fill = sum(2 if (cur_tal[k] == 0 and _i(mt.get(k)) > 0) else 0 for k in TALENT_KEYS)
+        tal_sum = sum(_i(mt.get(k)) for k in TALENT_KEYS)
+        cb = _d(ch.get("captain_buff"))
+        cb_bonus = 6 if cb.get("modifiers") or cb.get("arbitrage") else (3 if cb.get("name") else 0)
+        tag = f"队技:{_s(cb.get('name'))}" if cb.get("name") else _format_talents(mt)
+        scored.append((gap_fill + tal_sum + cb_bonus, nm, tag))
+    scored.sort(reverse=True)
+    if pr.get("is_breakthrough"):
+        lines = [
+            "【命运突破】优先给主力队长（如星瞳升Lv.2免费卡1→2张）或补缺口才艺勋章",
+            "【可见角色】" + (" / ".join(_short(x[1]) for x in scored[:4]) if scored else "未识别"),
+        ]
+    else:
+        top_txt = "  ".join(f"【{_short(nm)}】({tag})" for _, nm, tag in scored[:3])
+        lines = [
+            f"【赛前选人】优先兼顾队长机制与歌/舞/游/杂覆盖",
+            f"【推荐】{top_txt}" if top_txt else "【推荐】翻动列表露出角色名后按 F8 评估",
+        ]
+    return _out("PRE_RUN_ROSTER", "赛前筹备 · 选人与突破", lines, t0)
+
+
+def _solve_pre_run_relay(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:
+    rel = _d(ss.get("pre_run_relay"))
+    cards_db = _d(db.get("cards"))
+    cards = [_d(c) for c in _l(rel.get("cards")) if isinstance(c, dict) and _s(c.get("name"))]
+    # Score each card on a starter 1-fighter 6-cell Day-1 board
+    starter_cb = {"core_box_name": _s(run.get("core_box_name")) or "三角进攻", "unlockable_k": 2, "bag_cards": []}
+    ranked: list[tuple[float, str, int, bool]] = []
+    for c in cards:
+        nm = _s(c["name"])
+        res = solve_core_box({**starter_cb, "bag_cards": [c]}, {"members": ["主力1"]}, db, mode="steady")
+        known = bool(_d(cards_db.get(nm)).get("formula_known"))
+        ranked.append((float(res.get("combat_power") or 0.0), nm, int(res.get("pred_stars") or 0), known))
+    ranked.sort(reverse=True)
+    if ranked:
+        top_txt = "  ".join(f"【{nm}】(开局{st}★{'?' if not kn else ''})" for _, nm, st, kn in ranked[:3])
+        lines = [
+            f"【中继带卡】开局格子紧缺，优先带低格依赖核心卡：",
+            f"【推荐】{top_txt}",
+        ]
+    else:
+        lines = ["【中继带卡】未检出卡牌名，切到【中继空间】露出卡名后按 F8 评估"]
+    return _out("PRE_RUN_RELAY", "中继空间 · 初始/留卡估值", lines, t0)
 
 
 def _solve_settlement(ss: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:
@@ -790,6 +1073,12 @@ def solve_tactics(
         return _solve_subtab(ss, db, run, t0)
     if scene == "PROTOCOL_WAREHOUSE":
         return _solve_protocol_warehouse(ss, db, run, t0)
+    if scene == "TODAY_ITINERARY":
+        return _solve_today_itinerary(ss, db, run, t0)
+    if scene == "PRE_RUN_ROSTER":
+        return _solve_pre_run_roster(ss, db, run, t0)
+    if scene == "PRE_RUN_RELAY":
+        return _solve_pre_run_relay(ss, db, run, t0)
     if scene in ("CHAR_SCHEDULE", "BASE_DAILY", "MATCH_DAY_BASE"):
         return _solve_schedule(ss, db, run, mode, t0)
     if scene == "SHOP_CORE_BOX":

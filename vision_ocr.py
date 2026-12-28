@@ -621,6 +621,12 @@ def _classify_scene(boxes: list[dict[str, Any]], full_text: str, entities: dict[
 
     if any(k in full_text for k in ("战斗风格", "切换风格")):
         return "COMBAT_STYLE"
+    if any(b["ry"] < 0.20 and "今日行程" in b["clean"] for b in boxes):
+        return "TODAY_ITINERARY"
+    if not is_tb and any(k in full_text for k in ("命运链接", "招募规则", "突破预览", "ROLERECRUIT", "选择选手", "上阵选手")):
+        return "PRE_RUN_ROSTER"
+    if not is_tb and any(k in full_text for k in ("中继空间", "RELAYSPACE")) and not has_core_ui:
+        return "PRE_RUN_RELAY"
     if not is_tb and any(k in full_text for k in ("协议详情", "主要技能", "补充技能", "可装备协议", "提升星级", "技能容量占用")):
         return "PROTOCOL_WAREHOUSE"
     if any(k in full_text for k in ("完成安排", "今日安排", "直播要求", "烤棉花糖", "演奏回", "清唱专场")):
@@ -1751,10 +1757,16 @@ def _extract_char_schedule(
             ):
                 card_name = _resolve_text(txt, entities["cards"], CARD_ALIASES, min_ratio=0.72)
 
+        is_hot = any(
+            any(hk in cb["clean"] for hk in ("火爆", "火热", "加成"))
+            for cb in boxes
+            if cx0 <= cb["rx"] <= cx1 and (req_ry - 0.14) <= cb["ry"] <= card_bot
+        )
         streams.append({
             "title": title, "stress": st_cost, "fans": fans, "pt": pt,
             "card": card_name, "reqs": reqs, "unmet_count": unmet,
             "common_bonus": common_bonus, "host_bonus": host_bonus,
+            "is_hot": is_hot,
         })
 
     # Scheduled checkmarks on bottom avatars (detect yellow checks at ry 0.88..0.95)
@@ -2102,11 +2114,20 @@ def _extract_shop_items(arr: np.ndarray, boxes: list[dict[str, Any]], entities: 
     for idx, pb in enumerate(pt_bs, 1):
         is_free = "免费" in pb["clean"]
         price = 0 if is_free else int(re.sub(r"\D", "", pb["clean"]) or 0)
-        ncands = [b for b in boxes if abs(b["rx"] - pb["rx"]) < 0.055 and 0.008 < pb["ry"] - b["ry"] < 0.07 and not any(k in b["clean"] for k in ("已有", "PT", "刷新", "免费", "大厂人脉"))]
+        # Skip the recycle-bin "拖动到此处出售 / 30PT" overlay label (shop prices are 60/120/360 or 0 free)
+        if not is_free and price == 30:
+            continue
+        ncands = [
+            b for b in boxes
+            if abs(b["rx"] - pb["rx"]) < 0.055 and 0.008 < pb["ry"] - b["ry"] < 0.07
+            and not any(k in b["clean"] for k in ("已有", "PT", "刷新", "免费", "大厂人脉", "拖动", "出售", "回收"))
+        ]
         if not ncands:
             continue
         ncands.sort(key=lambda b: pb["ry"] - b["ry"])
         nm = _resolve_text(ncands[0]["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.72)
+        if not nm or nm not in entities["cards"] and any(k in nm for k in ("拖动", "出售", "回收", "此处")):
+            continue
         owned = any("已有" in ob["clean"] and abs(ob["rx"] - pb["rx"]) < 0.05 and 0.01 < pb["ry"] - ob["ry"] < 0.09 for ob in boxes)
         attr = _classify_icon_color(arr, int(w * (pb["rx"] + 0.005)), int(h * max(0.0, pb["ry"] - 0.15)), int(w * min(0.35, pb["rx"] + 0.055)), int(h * max(0.0, pb["ry"] - 0.06)))
         items.append({"slot": idx, "name": nm, "price": price, "is_free": is_free, "owned": owned, "attr": attr})
@@ -2243,6 +2264,152 @@ def _extract_core_and_shop(
     return core_box, shop
 
 
+def _extract_card_tooltip(
+    boxes: list[dict[str, Any]],
+    full_text: str,
+    entities: dict[str, list[str]],
+) -> dict[str, Any]:
+    """Extract hovered card tooltip (DETAILED INFO / 摆放效果) or right upgrade preview."""
+    has_marker = any(k in full_text for k in ("摆放效果", "相邻角色获得"))
+    if not has_marker:
+        return {}
+
+    # For CARD_UPGRADE (升级效果预览), prefer the RIGHT preview column (rx > 0.36)
+    if "升级效果预览" in full_text:
+        anchors = [b for b in boxes if b["rx"] >= 0.34 and any(k in b["clean"] for k in ("摆放效果", "相邻角色获得"))]
+        if not anchors:
+            anchors = [b for b in boxes if any(k in b["clean"] for k in ("摆放效果", "相邻角色获得"))]
+        col_x0 = (min(a["rx0"] for a in anchors) - 0.04) if anchors else 0.35
+        col_x1 = (max(a["rx1"] for a in anchors) + 0.16) if anchors else 0.62
+        top_y = max(0.08, (min(a["ry0"] for a in anchors) - 0.25) if anchors else 0.20)
+        bot_y = min(0.96, (max(a["ry1"] for a in anchors) + 0.22) if anchors else 0.90)
+    else:
+        anchors = [b for b in boxes if any(k in b["clean"] for k in ("摆放效果", "相邻角色获得"))]
+        cx0 = min(a["rx0"] for a in anchors)
+        cx1 = max(a["rx1"] for a in anchors)
+        col_x0 = max(0.0, cx0 - 0.04)
+        col_x1 = min(1.0, max(cx1 + 0.17, cx0 + 0.24))
+        top_y = max(0.08, min(a["ry0"] for a in anchors) - 0.20)
+        bot_y = min(0.96, max(a["ry1"] for a in anchors) + 0.26)
+
+    # Filter out overlapping background noise like 拖动到此处出售 / 30PT / 综合战力
+    skip_words = ("拖动到此处", "30PT", "60PT", "120PT", "360PT", "综合战力", "刷新", "已升级次数", "商店等级")
+    col_bs = [
+        b for b in boxes
+        if col_x0 <= b["rx"] <= col_x1 and top_y <= b["ry"] <= bot_y
+        and not any(sw in b["clean"] for sw in skip_words)
+    ]
+    col_bs.sort(key=lambda b: (round(b["ry"] * 60), b["rx0"]))
+    lines = [b["clean"] for b in col_bs if b["clean"]]
+    if not lines:
+        return {}
+
+    name = ""
+    level = 1
+    attr = ""
+    for ln in lines:
+        m_lv = re.search(r"等级\s*(\d)", ln)
+        if m_lv:
+            level = int(m_lv.group(1))
+        m_at = re.search(r"(破招|格挡|会心|闪避)类心得卡", ln)
+        if m_at:
+            attr = m_at.group(1)
+        if not name:
+            if any(k in ln for k in ("DETAILED", "DETALLED", "OETRILED", "类心得卡", "等级", "相邻角色", "摆放效果", "升级效果")):
+                continue
+            cand = _resolve_text(ln, entities["cards"], CARD_ALIASES, min_ratio=0.76)
+            if cand in entities["cards"]:
+                name = cand
+    # Fallback: pick card name right above 特性XXX or near top of tooltip
+    if not name:
+        col_joined = "".join(lines)
+        mt = re.search(r"特性([^\d，,。:：+\-·\s（）()]{2,8})", col_joined)
+        if mt:
+            cand = _resolve_text(mt.group(1), entities["cards"], CARD_ALIASES, min_ratio=0.72)
+            name = cand if cand in entities["cards"] else mt.group(1)
+    # Handle CARD_UPGRADE where header name sits above left icon
+    if not name and "升级效果预览" in full_text:
+        for b in sorted(boxes, key=lambda x: x["ry"]):
+            if 0.18 <= b["ry"] <= 0.42 and 0.18 <= b["rx"] <= 0.56:
+                cand = _resolve_text(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.78)
+                if cand in entities["cards"]:
+                    name = cand
+                    break
+
+    return {"name": name, "level": level, "attr": attr, "lines": lines}
+
+
+def _extract_today_itinerary(boxes: list[dict[str, Any]], entities: dict[str, list[str]]) -> dict[str, Any]:
+    """Extract 4-column 今日行程 daily settlement (names, stats, stress, 火爆/斐然/心态崩了)."""
+    col_bounds = ((0.06, 0.29), (0.29, 0.51), (0.51, 0.72), (0.72, 0.94))
+    members: list[dict[str, Any]] = []
+    for x0, x1 in col_bounds:
+        cb = [b for b in boxes if x0 <= b["rx"] <= x1 and b["ry"] >= 0.16]
+        if not cb:
+            continue
+        name = ""
+        for b in sorted(cb, key=lambda x: x["ry"]):
+            if b["ry"] > 0.34:
+                break
+            cand = _resolve_text(b["clean"], entities["characters"], CHAR_ALIASES, min_ratio=0.66)
+            if cand in entities["characters"]:
+                name = cand
+                break
+        if not name:
+            continue
+        ctext = " ".join(b["clean"] for b in cb)
+        # Stress: "50/100 >70/100" -> take final number after ">" if present
+        m_st_after = re.search(r"[>＞→]\s*(\d{1,3})\s*/\s*100", ctext)
+        m_st_all = re.findall(r"(\d{1,3})\s*/\s*100", ctext)
+        stress = int(m_st_after.group(1)) if m_st_after else (int(m_st_all[-1]) if m_st_all else 0)
+        stats: dict[str, int] = {}
+        for attr_zh, attr_en in (("意志", "will"), ("逻辑", "logic"), ("感知", "sense")):
+            lbls = [b for b in cb if attr_zh in b["clean"] and 0.40 <= b["ry"] <= 0.62]
+            if lbls:
+                lb = lbls[0]
+                nums = [
+                    b for b in cb
+                    if abs(b["rx"] - lb["rx"]) < 0.045 and 0.015 < (b["ry"] - lb["ry"]) < 0.11
+                    and re.fullmatch(r"\d{2,4}", b["clean"])
+                ]
+                if nums:
+                    nums.sort(key=lambda b: b["ry"])
+                    stats[attr_en] = int(nums[0]["clean"])
+        tags: list[str] = []
+        if "火爆" in ctext or "火热" in ctext:
+            tags.append("火爆")
+        if "斐然" in ctext:
+            tags.append("斐然")
+        if "心态崩了" in ctext or "爆压" in ctext:
+            tags.append("爆压")
+        members.append({"name": name, "stress": stress, "stats": stats, "tags": tags})
+    return {"members": members}
+
+
+def _extract_pre_run_roster(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]]) -> dict[str, Any]:
+    cands: list[str] = []
+    seen: set[str] = set()
+    for b in boxes:
+        if len(b["clean"]) < 2 or len(b["clean"]) > 14:
+            continue
+        nm = _resolve_text(b["clean"], entities["characters"], CHAR_ALIASES, min_ratio=0.72)
+        if nm in entities["characters"] and nm not in seen:
+            seen.add(nm)
+            cands.append(nm)
+    return {"candidates": cands, "is_breakthrough": "突破预览" in full_text}
+
+
+def _extract_pre_run_relay(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]]) -> dict[str, Any]:
+    cards: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for b in boxes:
+        nm = _resolve_text(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.76)
+        if nm in entities["cards"] and nm not in seen:
+            seen.add(nm)
+            cards.append({"name": nm, "level": 1})
+    return {"cards": cards}
+
+
 # ---------------------------------------------------------------------------
 # Public entrypoint (frozen contract)
 # ---------------------------------------------------------------------------
@@ -2276,6 +2443,10 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
         "combat_style": {"character": "", "will": 0, "styles": [], "board_card_attrs": {}},
         "queue_strategy": {"slots": [], "enemy_members": [], "enemy_first_strategy": "", "intel_lines": []},
         "protocol_warehouse": {"is_detail": False, "protocols": []},
+        "hovered_tooltip": {},
+        "today_itinerary": {"members": []},
+        "pre_run_roster": {"candidates": [], "is_breakthrough": False},
+        "pre_run_relay": {"cards": []},
     }
 
     if scene == "TEAM_BOARD":
@@ -2284,12 +2455,19 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
         state["team_board_subtab"] = _extract_team_board_subtab(boxes, full_text, entities)
     elif scene == "PROTOCOL_WAREHOUSE":
         state["protocol_warehouse"] = _extract_protocol_warehouse(boxes, full_text, entities)
+    elif scene == "TODAY_ITINERARY":
+        state["today_itinerary"] = _extract_today_itinerary(boxes, entities)
+    elif scene == "PRE_RUN_ROSTER":
+        state["pre_run_roster"] = _extract_pre_run_roster(boxes, full_text, entities)
+    elif scene == "PRE_RUN_RELAY":
+        state["pre_run_relay"] = _extract_pre_run_relay(boxes, full_text, entities)
     elif scene == "CHAR_SCHEDULE":
         state["schedule"] = _extract_char_schedule(rgb, boxes, full_text, entities, arr=arr)
     elif scene in ("SHOP_CORE_BOX", "CORE_BOX"):
         cb, sp = _extract_core_and_shop(arr, boxes, full_text, entities, is_shop=(scene == "SHOP_CORE_BOX"), hud_rects=hud_rects)
         state["core_box"] = cb
         state["shop"] = sp
+        state["hovered_tooltip"] = _extract_card_tooltip(boxes, full_text, entities)
     elif scene == "CARD_UPGRADE":
         m_sl = re.search(r"商店等级\D{0,3}(\d)", full_text)
         m_lim = re.search(r"升级限制\D{0,3}(\d)", full_text)
@@ -2316,6 +2494,7 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
             "pt": top_bar.get("pt", 0),
             "cards": up_cards,
         }
+        state["hovered_tooltip"] = _extract_card_tooltip(boxes, full_text, entities)
     elif scene == "COMBAT_STYLE":
         left_bs = [b for b in boxes if b["rx"] < 0.34]
         left_txt = " ".join(b["clean"] for b in left_bs)

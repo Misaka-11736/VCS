@@ -111,7 +111,11 @@ def _normalize_streams(sch_streams: list[Any], catalog: dict[str, list[dict[str,
         fans = _i(st.get("fans")) or (_i(matched.get("fans")) if matched else 0)
         pts = _i(st.get("pt") if st.get("pt") is not None else st.get("pts")) or (_i(matched.get("pts")) if matched else 0)
         drop_card = _s(st.get("card")) or (_s(matched.get("drop_card")) if matched else "")
-        norm.append({"title": title, "req": req_vec, "fans": fans, "pts": pts, "common": common, "extra": extra, "drop_card": drop_card})
+        norm.append({
+            "title": title, "req": req_vec, "fans": fans, "pts": pts,
+            "common": common, "extra": extra, "drop_card": drop_card,
+            "is_hot": bool(st.get("is_hot")),
+        })
     return norm
 
 
@@ -237,6 +241,10 @@ def solve_schedule_plan(
     rates = eff_rates
     stream_fans_mult = max(0.2, 1.0 + float(mods.get("stream_fans_pct") or 0.0))
     stream_pt_mult = max(0.2, 1.0 + float(mods.get("stream_pt_pct") or 0.0))
+    # Stochastic crit probabilities from protocol/captain modifiers
+    p_great = min(0.85, max(0.0, 0.10 + float(mods.get("train_great_prob") or 0.0)))
+    p_hot_base = min(0.85, max(0.0, 0.10 + float(mods.get("stream_hot_prob") or 0.0)))
+    great_up_mult = 1.0 + 0.50 * p_great
     stream_d = max(0, sr["stream"])
     train_d = max(5, sr["train"] + int(mods.get("train_stress_delta") or 0))
     rest_d = abs(sr["rest"])
@@ -399,7 +407,14 @@ def solve_schedule_plan(
     for st in streams:
         req = st["req"]
         has_extra = any(st["extra"])
-        fan_hit = 1 if (not has_done and fan_tgt > 0 and cur_fans + st["fans"] >= fan_tgt) else 0
+        is_hot_now = bool(st.get("is_hot"))
+        p_hot = 1.0 if is_hot_now else p_hot_base
+        # Real game 火爆 verified in f_1084.jpg: +30% extra fans (+2898 on 9660)
+        hot_floor_mult = 1.30 if is_hot_now else 1.0
+        hot_exp_mult = 1.30 if is_hot_now else (1.0 + 0.30 * p_hot)
+        fan_floor = int(round(st["fans"] * hot_floor_mult))
+        fan_exp = int(round(st["fans"] * (hot_exp_mult if overdrive else hot_floor_mult)))
+        fan_hit = 1 if (not has_done and fan_tgt > 0 and cur_fans + fan_exp >= fan_tgt) else 0
         dc = _s(st.get("drop_card"))
         dc_bonus = 0
         if dc:
@@ -410,7 +425,7 @@ def solve_schedule_plan(
                 dc_bonus += 45
             else:
                 dc_bonus += 20
-        fp_sum = int(round(st["fans"] * stream_fans_mult)) + int(round(st["pts"] * stream_pt_mult)) + dc_bonus * 10
+        fp_sum = int(round(st["fans"] * stream_fans_mult * hot_exp_mult)) + int(round(st["pts"] * stream_pt_mult)) + dc_bonus * 10
         w_ex, l_ex, s_ex = st["extra"]
         for l_mask, t_mask, dp, ep, th, nc, cr, sr_cnt, sum_ep, max_ep, sq_ep in combos:
             tt = l_tal_cache[l_mask]
@@ -423,15 +438,28 @@ def solve_schedule_plan(
             t_cnt = t_mask.bit_count() + ((l_mask & t_mask).bit_count() if final_round else 0)
             act_inc = 1 if (active_idx >= 0 and ((l_mask | t_mask) & (1 << active_idx))) else 0
             for anchor in hosts:
+                # F8 steady: hard qualification gates use deterministic floor; F9 overdrive uses crit-optimistic rates
+                eval_rates = (
+                    [(int(round(r[0] * (1.0 + 0.50 * (0.55 + 0.45 * p_great)))),
+                      int(round(r[1] * (1.0 + 0.50 * (0.55 + 0.45 * p_great)))),
+                      int(round(r[2] * (1.0 + 0.50 * (0.55 + 0.45 * p_great))))) for r in rates]
+                    if overdrive else rates
+                )
                 kinds, post_s, slot_hit, grade_hit, stat_u = _eval_training(
-                    t_mask, l_mask, anchor, n, stats, carry_idx, rates, st["common"], st["extra"],
+                    t_mask, l_mask, anchor, n, stats, carry_idx, eval_rates, st["common"], st["extra"],
                     team_sense0, gate_th, grade_val, grade_cnt, has_done, has_sense,
                 )
+                # Expected utility rewards 斐然 probability & guaranteed 火爆 bonus
+                stat_eu = stat_u * (great_up_mult if not overdrive else 1.0)
                 hu = ((w_ex + l_ex) * 2.0 if anchor == carry_idx else 0.0) + s_ex * (1.2 if next_slot_pair else 0.6) - sum(stats[anchor]) * 0.001 if (anchor >= 0 and has_extra) else 0.0
-                sc = (met_ok, -gap_sum, fan_hit + grade_hit, slot_hit, nc, cr, t_cnt, sr_cnt, round(stat_u + hu, 2), fp_sum, -sum_ep, -max_ep, -sq_ep, act_inc)
+                sc = (met_ok, -gap_sum, fan_hit + grade_hit, slot_hit, nc, cr, t_cnt, sr_cnt, round(stat_eu + hu, 2), fp_sum, -sum_ep, -max_ep, -sq_ep, act_inc)
                 if best_score is None or sc > best_score:
                     best_score = sc
-                    best = {"st": st, "l": l_mask, "t": t_mask, "a": anchor, "gap": gap, "met": met_ok, "kinds": kinds, "post_s": post_s, "dp": dp, "ep": ep, "th": th, "nc": nc}
+                    best = {
+                        "st": st, "l": l_mask, "t": t_mask, "a": anchor, "gap": gap, "met": met_ok,
+                        "kinds": kinds, "post_s": post_s, "dp": dp, "ep": ep, "th": th, "nc": nc,
+                        "hot_now": is_hot_now, "fan_floor": fan_floor, "slot_hit": slot_hit,
+                    }
 
     if best is None:
         return {"scene": scene, "title": title_hdr, "lines": ["【排班】全员晨压过高，请全部【休息】避免爆压禁训"],
@@ -444,13 +472,14 @@ def solve_schedule_plan(
     if st["title"]:
         host_txt = f"主持:{_short(members[anch])} " if (anch >= 0 and any(st["extra"])) else ""
         drop_txt = f" +送【{st['drop_card']}】" if st.get("drop_card") else ""
-        adj_fans = int(round(st["fans"] * stream_fans_mult)) if (st["fans"] and not _l(sch_streams)) else st["fans"]
+        hot_tag = "[火爆+30%粉]" if best.get("hot_now") else ""
+        adj_fans = int(round(st["fans"] * stream_fans_mult * (1.30 if best.get("hot_now") else 1.0))) if (st["fans"] and not _l(sch_streams)) else int(round(st["fans"] * (1.30 if best.get("hot_now") else 1.0)))
         adj_pts = int(round(st["pts"] * stream_pt_mult)) if (st["pts"] and not _l(sch_streams)) else st["pts"]
         if best["met"]:
-            lines.append(f"【直播】{st['title']} {host_txt}参播:{'+'.join(live_names)} (粉+{adj_fans}/PT+{adj_pts}/压+{stream_d}){drop_txt}")
+            lines.append(f"【直播】{st['title']}{hot_tag} {host_txt}参播:{'+'.join(live_names)} (粉+{adj_fans}/PT+{adj_pts}/压+{stream_d}){drop_txt}")
         else:
             miss = "、".join(f"{TALENT_KEYS[j]}{best['gap'][j]}" for j in range(4) if best["gap"][j] > 0)
-            lines.append(f"【直播】{st['title']} 暂不可开 | 最接近: {'+'.join(live_names) or '无安全人选'}，还差 {miss}{drop_txt}")
+            lines.append(f"【直播】{st['title']}{hot_tag} 暂不可开 | 最接近: {'+'.join(live_names) or '无安全人选'}，还差 {miss}{drop_txt}")
     else:
         lines.append(f"【直播】同播上限{max_p}人 | 推荐参播: {'+'.join(live_names) if live_names else '全休控压'}")
 
@@ -460,7 +489,7 @@ def solve_schedule_plan(
         ts = _TRAIN_SHORT[best["kinds"][i]] if best["kinds"][i] >= 0 else "训"
         parts.append(f"{_short(members[i])}{'播+训(' + ts + ')' if (il and it) else ('播' if il else ('训(' + ts + ')' if it else '休'))}")
     prev_tag = f" [已排:{current_plan} {stress_cur}→{stress_next}]" if (is_preview and current_plan) else ""
-    mode_tag = "终日压榨" if final_round else ("激进" if overdrive else "稳健")
+    mode_tag = "终日压榨" if final_round else ("激进搏上限" if overdrive else "稳健保底")
     lines.append(f"【排班】({mode_tag}·余{days_left}天){prev_tag} " + " / ".join(parts))
 
     eve_txt = f"晚间:夜聊全员-{night_d}(1人-{night_d + 10})" if has_night_chat else f"晚间:情绪管理→{_short(members[best['th']])}-{talk_d}({best['dp'][best['th']]}→{best['ep'][best['th']]})"
@@ -469,9 +498,14 @@ def solve_schedule_plan(
     elif mods.get("has_date") and max(best["dp"]) >= 55:
         eve_txt += " (若有【约会】可先白嫖-15压)"
     op: list[str] = []
+    if p_great > 0.10 or p_hot_base > 0.10:
+        op.append(f"斐然{int(round(p_great*100))}%/火爆{int(round(p_hot_base*100))}%")
     if has_sense and next_slot_pair:
         sl_lbl, sl_th = next_slot_pair
-        op.append(f"今达{sl_lbl}格{sl_th}!" if best["post_s"] >= sl_th else f"距{sl_lbl}格{sl_th}差{sl_th - team_sense0}")
+        if best["post_s"] >= sl_th:
+            op.append(f"{'搏斐然' if overdrive else '今'}达{sl_lbl}格{sl_th}!")
+        else:
+            op.append(f"距{sl_lbl}格{sl_th}差{sl_th - team_sense0}")
     if not has_done and fan_tgt > 0:
         op.append(f"粉标{fan_tgt}")
     if not has_done and grade_val > 0:

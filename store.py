@@ -25,7 +25,7 @@ def app_dir() -> str:
     return os.path.dirname(os.path.abspath(__file__))
 
 
-APP_VERSION = "1.0.4"
+APP_VERSION = "1.0.5"
 
 
 def bump_version_base10(ver: str) -> str:
@@ -235,6 +235,12 @@ def extract_modifiers_from_text(text: str) -> dict[str, Any]:
     m_heal = re.search(r"(?:恢复|降低)[^\d]{0,8}(\d+)\s*压力", s)
     if m_heal:
         mods["daily_stress_heal"] = int(m_heal.group(1))
+    m_great = re.search(r"(?:训练(?:效果)?斐然|斐然)概率\s*[+＋]\s*(\d+(?:\.\d+)?)\s*%", s)
+    if m_great:
+        mods["train_great_prob"] = round(float(m_great.group(1)) / 100.0, 4)
+    m_hot = re.search(r"(?:直播(?:火热|火爆)|火热|火爆)概率\s*[+＋]\s*(\d+(?:\.\d+)?)\s*%", s)
+    if m_hot:
+        mods["stream_hot_prob"] = round(float(m_hot.group(1)) / 100.0, 4)
     if "雇佣兵" in s or "助战" in s:
         mods["has_mercenary"] = True
     if "约会" in s:
@@ -257,7 +263,10 @@ def _merge_modifiers(acc: dict[str, Any], incoming: dict[str, Any]) -> None:
         for tk, tv in tp_in.items():
             if isinstance(tv, (int, float)) and not isinstance(tv, bool):
                 tp[tk] = round(float(tp.get(tk, 0.0)) + float(tv), 4)
-    for fk in ("stream_fans_pct", "stream_pt_pct", "will_growth_pct", "logic_growth_pct", "sense_growth_pct", "train_all_pct"):
+    for fk in (
+        "stream_fans_pct", "stream_pt_pct", "will_growth_pct", "logic_growth_pct",
+        "sense_growth_pct", "train_all_pct", "train_great_prob", "stream_hot_prob",
+    ):
         v = incoming.get(fk)
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             acc[fk] = round(float(acc.get(fk, 0.0)) + float(v), 4)
@@ -281,6 +290,8 @@ def compute_active_modifiers(current_run: dict[str, Any], gamedata: dict[str, An
         "card_upgrade_cap_bonus": 0,
         "stream_fans_pct": 0.0,
         "stream_pt_pct": 0.0,
+        "train_great_prob": 0.0,
+        "stream_hot_prob": 0.0,
         "will_growth_pct": 0.0,
         "logic_growth_pct": 0.0,
         "sense_growth_pct": 0.0,
@@ -673,18 +684,257 @@ def _deep_merge_dict(target: dict[str, Any], patch: dict[str, Any]) -> None:
             target[k] = _clean_str(v) if isinstance(v, str) else copy.deepcopy(v)
 
 
+def parse_card_tooltip_to_dsl(
+    raw_lines: list[str],
+    level: int = 1,
+    fallback_name: str = "",
+    fallback_attr: str = "",
+) -> tuple[str, dict[str, Any]]:
+    """Compile raw Chinese card tooltip lines into normalized declarative DSL."""
+    clean_lines = [re.sub(r"\s+", "", str(x or "")) for x in raw_lines if str(x or "").strip()]
+    joined = "\n".join(clean_lines)
+    full = "".join(clean_lines)
+    if not full or ("摆放效果" not in full and "相邻角色获得" not in full):
+        return "", {}
+
+    lvl = max(1, min(5, int(level or 1)))
+    m_lv = re.search(r"等级\s*(\d)", full)
+    if m_lv:
+        lvl = max(1, min(5, int(m_lv.group(1))))
+
+    attr = _clean_str(fallback_attr)
+    m_attr = re.search(r"(破招|格挡|会心|闪避)类心得卡", full)
+    if m_attr:
+        attr = m_attr.group(1)
+
+    name = _clean_str(fallback_name)
+    if not name:
+        for ln in clean_lines[:4]:
+            if any(k in ln for k in ("DETAILED", "类心得卡", "等级", "相邻角色", "摆放效果")):
+                continue
+            cand = ln.strip("[]【】()（）·•-—+＋:： ")
+            if 2 <= len(cand) <= 8 and not re.search(r"\d", cand):
+                name = cand
+                break
+    m_trait = re.search(r"特性([^\d，,。:：+\-·\s（）()]{2,8})", full)
+    if not name and m_trait:
+        name = m_trait.group(1)
+    if not name:
+        return "", {}
+
+    has_trait = bool(m_trait)
+    # Infer quality & tier defaults from observed stats/name
+    atk_l1 = 0.0
+    atk_step = 0.0
+    def_l1 = 0.0
+    def_step = 0.0
+    extra_l1 = 0.0
+    extra_step = 0.0
+    m_atk = re.search(r"攻击[+＋](\d+(?:\.\d+)?)%", full)
+    if m_atk:
+        obs_atk = float(m_atk.group(1))
+        atk_step = 1.425
+        atk_l1 = round(max(0.5, obs_atk - atk_step * (lvl - 1)), 2)
+    m_def = re.search(r"抗压[+＋](\d+(?:\.\d+)?)%", full)
+    if m_def:
+        obs_def = float(m_def.group(1))
+        def_step = 1.9 if atk_l1 == 0.0 else 1.425
+        def_l1 = round(max(0.5, obs_def - def_step * (lvl - 1)), 2)
+    m_ex = re.search(r"(?:抗压穿透|驻场加成|连携加成)[+＋](\d+(?:\.\d+)?)%", full)
+    if m_ex:
+        obs_ex = float(m_ex.group(1))
+        extra_l1 = round(obs_ex / (0.5 + 0.5 * lvl), 2)
+        extra_step = round(extra_l1 * 0.5, 2)
+
+    if extra_l1 > 0:
+        quality, price_pt, star_cap = "紫", 360, 25
+    elif atk_l1 > 0 and has_trait:
+        quality, price_pt, star_cap = "蓝", 120, 20
+    else:
+        quality, price_pt, star_cap = "绿", 60, 15
+
+    # Parse 摆放效果 segment only (avoid reading combat trait text below)
+    place_txt = joined
+    if "摆放效果" in joined:
+        place_txt = joined.split("摆放效果", 1)[1]
+    for stop_kw in ("特性", "战斗开始后", "战斗开始时", "对抗胜利后"):
+        if stop_kw in place_txt:
+            place_txt = place_txt.split(stop_kw, 1)[0]
+
+    # Collapse wrapped Chinese lines into sentences split on star-trigger boundaries
+    p_flat = re.sub(r"[·•√✓✔▸\-\s]+", "", place_txt)
+    rules: list[dict[str, Any]] = []
+    base_const = 0
+    per_level = 1
+
+    m_bc = re.search(r"本卡[★☆][+＋](\d+)[，,]?每相邻1张([^★☆]{0,6})心得卡再[★☆][+＋](\d+)", p_flat)
+    if m_bc:
+        base_const = int(m_bc.group(1))
+        filt_raw = m_bc.group(2)
+        filt_attr = next((a for a in ("破招", "格挡", "会心", "闪避") if a in filt_raw), "*")
+        rules.append({"op": "adj4_cards", "attr": filt_attr, "mode": "per_card", "target": "self", "stars": int(m_bc.group(3))})
+        p_flat = p_flat[:m_bc.start()] + p_flat[m_bc.end():]
+
+    rules.insert(0, {"op": "base_level", "base_const": base_const, "per_level": per_level, "target": "self"})
+
+    def _parse_target(rhs: str, default_target: str = "self") -> str:
+        if "周围8格" in rhs:
+            return "self_and_nbr8"
+        if "全盘" in rhs:
+            for a in ("破招", "格挡", "会心", "闪避"):
+                if f"{a}卡" in rhs:
+                    return f"board_attr:{a}"
+            return "board_all"
+        if "相邻" in rhs:
+            for a in ("破招", "格挡", "会心", "闪避"):
+                if f"{a}卡" in rhs:
+                    return f"self_and_adj4_attr:{a}"
+            return "self_and_adj4"
+        return default_target
+
+    # Same-col / same-row rules
+    for op_name, kw in (("same_col_other", "同列"), ("same_row_other", "同行")):
+        for m in re.finditer(rf"{kw}有?(其他)?(每张)?(破招|格挡|会心|闪避)?[^:：]{{0,6}}卡(?:每张)?[:：]([^★☆]{{0,18}})[★☆][+＋](\d+)", p_flat):
+            mode = "per_card" if (m.group(2) or "每张" in m.group(0)) else "exists"
+            a_f = m.group(3) or "*"
+            rules.append({"op": op_name, "attr": a_f, "mode": mode, "target": _parse_target(m.group(4)), "stars": int(m.group(5))})
+
+    # Neighbor-8 / Neighbor-4 card rules
+    for m in re.finditer(r"周围8格有(破招|格挡|会心|闪避)?卡[:：]([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
+        rules.append({"op": "nbr8_cards", "attr": m.group(1) or "*", "mode": "exists", "target": _parse_target(m.group(2)), "stars": int(m.group(3))})
+    for m in re.finditer(r"(?<!每)相邻有(破招|格挡|会心|闪避)卡[:：]([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
+        rules.append({"op": "adj4_cards", "attr": m.group(1), "mode": "exists", "target": _parse_target(m.group(2)), "stars": int(m.group(3))})
+
+    # Special cell
+    m_sp = re.search(r"特殊格[^:：]{0,8}[:：]([^★☆]{0,16})[★☆][+＋](\d+)", p_flat)
+    if m_sp:
+        rules.append({"op": "special_cell", "target": _parse_target(m_sp.group(1)), "stars": int(m_sp.group(2))})
+
+    # Adjacent fighter any / count
+    m_ac = re.search(r"每名相邻角色[:：]([^★☆]{0,16})[★☆][+＋](\d+)", p_flat)
+    if m_ac:
+        rules.append({"op": "adj_fighter_count", "target": _parse_target(m_ac.group(1)), "stars": int(m_ac.group(2))})
+    for m in re.finditer(r"相邻有角色[:：]([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
+        rules.append({"op": "adj_fighter_any", "min_fighters": 1, "target": _parse_target(m.group(1)), "stars": int(m.group(2))})
+    for m in re.finditer(r"邻接至少(\d+)名角色[^:：]{0,6}[:：]([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
+        rules.append({"op": "adj_fighter_any", "min_fighters": int(m.group(1)), "target": _parse_target(m.group(2)), "stars": int(m.group(3))})
+
+    # Adjacent fighter stat >= threshold
+    stat_map = {"意志": "will", "逻辑": "logic", "感知": "sense"}
+    for m in re.finditer(r"相邻角色(?:最高)?(意志|逻辑|感知)不低于(\d+)(?:[（(][^）)]*[）)])?[:：]([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
+        rules.append({
+            "op": "adj_fighter_stat_gte", "stat": stat_map[m.group(1)],
+            "threshold": int(m.group(2)), "target": _parse_target(m.group(3)), "stars": int(m.group(4)),
+        })
+
+    # Adjacent fighter stat per step
+    for m in re.finditer(r"相邻角色(?:最高)?(意志|逻辑|感知)每满(\d+)(?:[（(][^）)]*[）)])?[:：]([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
+        rules.append({
+            "op": "adj_fighter_stat_per", "stat": stat_map[m.group(1)],
+            "step": int(m.group(2)), "target": _parse_target(m.group(3)), "stars": int(m.group(4)),
+        })
+
+    # Team sense threshold / box logic per step
+    for m in re.finditer(r"全队感知达到(\d+)[:：]([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
+        rules.append({
+            "op": "team_stat_gte", "stat": "sense", "threshold": int(m.group(1)),
+            "target": _parse_target(m.group(2)), "stars": int(m.group(3)),
+        })
+    for m in re.finditer(r"芯盒逻辑每(?:满|提升)(\d+)[:：]([^★☆]{0,18})[★☆][+＋](\d+)", p_flat):
+        rules.append({
+            "op": "box_stat_per", "stat": "logic", "step": int(m.group(1)),
+            "target": _parse_target(m.group(2)), "stars": int(m.group(3)),
+        })
+
+    dsl_entry: dict[str, Any] = {
+        "attr": attr,
+        "quality": quality,
+        "price_pt": price_pt,
+        "star_cap": star_cap,
+        "formula_known": len(rules) >= 2 or "摆放到芯盒中" in p_flat,
+        "has_trait": has_trait,
+        "adj_fighter_stats": {
+            "atk_l1": atk_l1, "atk_step": atk_step,
+            "def_l1": def_l1, "def_step": def_step,
+            "extra_l1": extra_l1, "extra_step": extra_step,
+        },
+        "placement_rules": rules,
+    }
+    return name, dsl_entry
+
+
+def format_card_dsl_summary(name: str, entry: dict[str, Any]) -> str:
+    """Return compact human-readable one-line summary of a card's DSL."""
+    if not isinstance(entry, dict):
+        return name
+    attr = _clean_str(entry.get("attr")) or "?"
+    qual = _clean_str(entry.get("quality")) or "?"
+    cap = int(entry.get("star_cap") or 20)
+    known = "✓" if entry.get("formula_known") else "?"
+    parts: list[str] = []
+    for r in (entry.get("placement_rules") or []):
+        op = r.get("op")
+        st = int(r.get("stars") or 0)
+        tgt = str(r.get("target") or "self")
+        tgt_zh = (
+            "周围8格" if tgt == "self_and_nbr8"
+            else ("相邻4格" if tgt == "self_and_adj4"
+                  else ("全盘" if tgt == "board_all"
+                        else (f"全盘{tgt.split(':')[1]}" if tgt.startswith("board_attr:")
+                              else (f"邻{tgt.split(':')[1]}" if tgt.startswith("self_and_adj4_attr:") else "本卡"))))
+        )
+        if op == "base_level":
+            bc = int(r.get("base_const") or 0)
+            parts.append(f"L+{bc}★" if bc else "L★")
+        elif op == "always":
+            parts.append(f"常驻{tgt_zh}+{st}★")
+        elif op == "special_cell":
+            parts.append(f"特殊格+{st}★")
+        elif op == "adj_fighter_any":
+            parts.append(f"邻≥{r.get('min_fighters',1)}人→{tgt_zh}+{st}★")
+        elif op == "adj_fighter_count":
+            parts.append(f"每邻人+{st}★")
+        elif op == "same_col_other":
+            a = "" if r.get("attr") in ("", "*") else r.get("attr")
+            parts.append(f"同列{a}+{st}★" + ("/张" if r.get("mode") == "per_card" else ""))
+        elif op == "same_row_other":
+            a = "" if r.get("attr") in ("", "*") else r.get("attr")
+            parts.append(f"同行{a}+{st}★" + ("/张" if r.get("mode") == "per_card" else ""))
+        elif op == "nbr8_cards":
+            a = "" if r.get("attr") in ("", "*") else r.get("attr")
+            parts.append(f"8格{a}→{tgt_zh}+{st}★")
+        elif op == "adj4_cards":
+            a = "" if r.get("attr") in ("", "*") else r.get("attr")
+            parts.append(f"邻{a}卡+{st}★" + ("/张" if r.get("mode") == "per_card" else ""))
+        elif op == "adj_fighter_stat_gte":
+            sn = {"will": "意志", "logic": "逻辑", "sense": "感知"}.get(str(r.get("stat")), "属性")
+            parts.append(f"邻{sn}≥{r.get('threshold')}→{tgt_zh}+{st}★")
+        elif op == "adj_fighter_stat_per":
+            sn = {"will": "意志", "logic": "逻辑", "sense": "感知"}.get(str(r.get("stat")), "属性")
+            parts.append(f"邻{sn}/{r.get('step')}→{tgt_zh}+{st}★")
+        elif op == "team_stat_gte":
+            parts.append(f"队感≥{r.get('threshold')}→{tgt_zh}+{st}★")
+        elif op == "box_stat_per":
+            parts.append(f"盒逻/{r.get('step')}+{st}★")
+    return f"【{name}】({attr}·{qual}·上限{cap}★·{known}): " + (" / ".join(parts) if parts else "待采词条")
+
+
 def load_gamedata() -> dict[str, Any]:
-    """Load gamedata.json, seeding from bundled copy if absent."""
+    """Load gamedata.json, seeding/upgrading from bundled copy when absent or older version."""
+    bundled = resource_path("gamedata.json")
+    bundled_data: dict[str, Any] | None = None
+    if os.path.abspath(bundled) != os.path.abspath(GAMEDATA_PATH) and os.path.exists(bundled):
+        try:
+            with open(bundled, "r", encoding="utf-8") as f:
+                raw_b = json.load(f)
+            if isinstance(raw_b, dict):
+                bundled_data = raw_b
+        except (OSError, json.JSONDecodeError):
+            bundled_data = None
+
     if not os.path.exists(GAMEDATA_PATH):
-        bundled = resource_path("gamedata.json")
-        if os.path.abspath(bundled) != os.path.abspath(GAMEDATA_PATH) and os.path.exists(bundled):
-            try:
-                with open(bundled, "r", encoding="utf-8") as f:
-                    seeded = json.load(f)
-                if isinstance(seeded, dict):
-                    save_gamedata(seeded)
-            except (OSError, json.JSONDecodeError):
-                save_gamedata(copy.deepcopy(DEFAULT_GAMEDATA))
+        if bundled_data is not None:
+            save_gamedata(bundled_data)
         else:
             save_gamedata(copy.deepcopy(DEFAULT_GAMEDATA))
     try:
@@ -694,9 +944,35 @@ def load_gamedata() -> dict[str, Any]:
             data = copy.deepcopy(DEFAULT_GAMEDATA)
     except (OSError, json.JSONDecodeError):
         data = copy.deepcopy(DEFAULT_GAMEDATA)
+
+    upgraded = False
+    if bundled_data is not None and _clean_str(data.get("version")) != _clean_str(bundled_data.get("version")):
+        merged = copy.deepcopy(bundled_data)
+        # Preserve any user-harvested entries (especially formula_known cards) over bundled defaults
+        for sec in ("characters", "protocols", "core_boxes"):
+            if isinstance(data.get(sec), dict):
+                for k, v in data[sec].items():
+                    if k not in merged.setdefault(sec, {}):
+                        merged[sec][k] = copy.deepcopy(v)
+        if isinstance(data.get("cards"), dict):
+            mc = merged.setdefault("cards", {})
+            for cn, cv in data["cards"].items():
+                if not isinstance(cv, dict):
+                    continue
+                if cn not in mc:
+                    mc[cn] = copy.deepcopy(cv)
+                elif cv.get("formula_known") and not mc[cn].get("formula_known"):
+                    mc[cn] = copy.deepcopy(cv)
+        merged["version"] = APP_VERSION
+        data = merged
+        upgraded = True
+
     for key, default_val in DEFAULT_GAMEDATA.items():
         if key not in data or not isinstance(data[key], type(default_val)):
             data[key] = copy.deepcopy(default_val)
+            upgraded = True
+    if upgraded:
+        save_gamedata(data)
     return data
 
 
