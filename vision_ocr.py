@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.9 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
+"""VCS v1.1.0 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
 
 Pure-local offline vision extractor built solely on onnxruntime, NumPy, and Pillow.
 Designed for both clean screenshots and real laptop photos (16:9, 16:10, 21:9,
@@ -648,7 +648,56 @@ def _detect_subtab_kind(boxes: list[dict[str, Any]], full_text: str, entities: d
     return "relay" if "NONE" in full_text else "record"
 
 
-def _classify_scene(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]]) -> str:
+def compute_card_art_code(crop_arr: np.ndarray) -> str:
+    """Compute 86-hex-char grayscale artwork fingerprint (excluding corners & attr badge)."""
+    if crop_arr is None or crop_arr.size == 0 or crop_arr.shape[0] < 12 or crop_arr.shape[1] < 12:
+        return ""
+    im = Image.fromarray(crop_arr).convert("L").resize((48, 48), Image.Resampling.BILINEAR)
+    g = np.asarray(im, dtype=np.float32).reshape(12, 4, 12, 4).mean(axis=(1, 3))
+    out: list[str] = []
+    for r in range(9):
+        for c in range(12):
+            if (r < 4 and c < 4 - r) or (r < 5 and c >= 8):
+                continue
+            v = int(round(float(np.clip((235.0 - g[r, c]) / 165.0, 0.0, 1.0)) * 15.0))
+            out.append(f"{v:x}")
+    return "".join(out)
+
+
+def card_art_diff(a: str, b: str) -> float:
+    """Normalized L1 distance between two card artwork hex codes (0.0 = identical)."""
+    if not a or not b or len(a) != len(b):
+        return 1.0
+    return sum(abs(int(x, 16) - int(y, 16)) for x, y in zip(a, b)) / float(len(a) * 15)
+
+
+def _find_white_square_tiles(
+    arr: np.ndarray,
+    x0: int,
+    y0: int,
+    x1: int,
+    y1: int,
+    min_w: int,
+    max_w: int,
+    ratio_lo: float = 0.84,
+    ratio_hi: float = 1.18,
+    min_fill: float = 0.30,
+) -> list[tuple[int, int, int, int]]:
+    """Detect square white card artwork boxes inside [x0:x1, y0:y1]."""
+    roi = arr[max(0, y0):min(arr.shape[0], y1), max(0, x0):min(arr.shape[1], x1)]
+    if roi.size == 0:
+        return []
+    wm = (roi[:, :, 0] > 205) & (roi[:, :, 1] > 205) & (roi[:, :, 2] > 205)
+    cl = np_morph_close(wm, 5)
+    _, _, st, _ = np_connected_components(cl, connectivity=8)
+    out: list[tuple[int, int, int, int]] = []
+    for bx, by, bw, bh, area in st[1:]:
+        if min_w <= bw <= max_w and ratio_lo <= (bw / float(max(1, bh))) <= ratio_hi and area >= bw * bh * min_fill:
+            out.append((max(0, x0) + int(bx), max(0, y0) + int(by), max(0, x0) + int(bx + bw), max(0, y0) + int(by + bh)))
+    return out
+
+
+def _classify_scene(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]], mean_lum: float = 0.0) -> str:
     has_shop = any(k in full_text for k in ("心得商店", "剩余刷新", "确认交易", "待购买", "重置购买"))
     has_core_ui = any(k in full_text for k in ("可解锁格子数", "装备心得", "更换机体", "保存并退出", "COACHOPERAT", "芯盒特性", "切换芯盒", "骑士直觉", "区域联动", "三段论", "三位一体", "初心共鸣"))
     has_box_name = any(cb in full_text for cb in entities["core_boxes"])
@@ -715,6 +764,19 @@ def _classify_scene(boxes: list[dict[str, Any]], full_text: str, entities: dict[
         return "BASE_DAILY"
     if any(k in full_text for k in ("登录", "开始游戏", "设置", "主菜单")):
         return "OUTER_NON_TACTICAL"
+
+    ft_up = full_text.upper()
+    if (
+        any(k in ft_up for k in ("跳过剧情", "自动播放", "隐藏UI", "隐藏U", "已经历剧情跳过", "虚环超级联赛控制终端", "EMITSYSTEM"))
+        or ("回顾" in full_text and "隐藏" in full_text)
+        or ("CONNECTION" in ft_up and "CHRONOS" in ft_up)
+    ):
+        return "STORY_OR_BATTLE"
+    if (1 <= len(boxes) <= 7) and ("获得心得" not in full_text):
+        if any(re.search(r"^[^:：\d]{2,10}[:：].{2,}", b["clean"]) for b in boxes):
+            return "STORY_OR_BATTLE"
+    if len(boxes) <= 3 and mean_lum >= 14.0 and ("获得心得" not in full_text):
+        return "STORY_OR_BATTLE"
     return "UNKNOWN"
 
 
@@ -2061,7 +2123,30 @@ def _find_grid_anchor(arr: np.ndarray) -> dict[str, float] | None:
             if best_cc is None or area > best_cc[4]:
                 best_cc = (cbx, cby, cbw, cbh, area)
     if best_cc is None:
-        return None
+        # Fallback: yellow star box occluded by HUD -> lock 6x6 directly via 1D dark seams
+        lum = arr.mean(axis=2).astype(np.float32)
+        sr = _local_seam(np.median(lum[:, int(w * 0.35):int(w * 0.72)], axis=1))
+        sc_p = _local_seam(np.median(lum[int(h * 0.45):int(h * 0.92), :], axis=0))
+        ks = np.arange(7)
+        best_fb: tuple[float, float, float, float] | None = None
+        for pitch in np.linspace(0.095 * h, 0.135 * h, 41):
+            y_hi_c = min(int(h * 0.36), h - int(round(5.8 * pitch)))
+            x_hi_c = min(int(w * 0.38), w - int(round(5.8 * pitch)))
+            if y_hi_c <= int(h * 0.18) or x_hi_c <= int(w * 0.32):
+                continue
+            y_cands = np.arange(int(h * 0.18), y_hi_c + 1, 2)
+            x_cands = np.arange(int(w * 0.32), x_hi_c + 1, 2)
+            yi_arr = np.clip(np.round(y_cands[:, None] + ks[None, :] * pitch).astype(int), 0, h - 1)
+            xi_arr = np.clip(np.round(x_cands[:, None] + ks[None, :] * pitch).astype(int), 0, w - 1)
+            y_sc = sr[yi_arr].mean(axis=1)
+            x_sc = sc_p[xi_arr].mean(axis=1)
+            yi, xi = int(np.argmax(y_sc)), int(np.argmax(x_sc))
+            tot = float(y_sc[yi] + x_sc[xi])
+            if best_fb is None or tot > best_fb[0]:
+                best_fb = (tot, float(x_cands[xi]), float(y_cands[yi]), float(pitch))
+        if best_fb is None or best_fb[0] < 24.0:
+            return None
+        return {"x0": best_fb[1], "y0": best_fb[2], "pitch": best_fb[3], "seam_score": round(best_fb[0], 2)}
     cbx, cby, cbw, cbh, _ = best_cc
     sx0, sy0 = x_lo + cbx, y_lo + cby
     sx1, sy1 = sx0 + cbw, sy0 + cbh
@@ -2278,16 +2363,12 @@ def _extract_right_panel_cards(
                 in_cart = any(
                     "待购买" in ob["clean"]
                     and (ax0 - 18) / w <= ob["rx"] <= (ax1 + 18) / w
-                    and (ay0 + int(tw * 0.40)) / h <= ob["ry"] <= (ny1 + 16) / h
+                    and (ay0 + int(tw * 0.35)) / h <= ob["ry"] <= (ny1 + 16) / h
                     for ob in boxes
                 )
-                if not in_cart:
-                    sy_a, sy_b = max(0, ay0 + int(tw * 0.60)), min(h, ay0 + int(tw * 1.00))
-                    sub = arr[sy_a:sy_b, max(0, ax0 + 2):min(w, ax1 - 2)].astype(np.int16)
-                    if sub.size > 0:
-                        lav = (sub[:, :, 2] > 160) & ((sub[:, :, 2] - sub[:, :, 1]) > 25) & (sub[:, :, 0] > sub[:, :, 1]) & ((sub[:, :, 2] - sub[:, :, 0]) > 15)
-                        in_cart = int(lav.sum()) >= max(450, int(tw * tw * 0.06))
-            bag.append({"name": nm, "attr": attr, "stars": 1, "in_cart": in_cart})
+            th = max(1, ay1 - ay0)
+            icon_code = compute_card_art_code(arr[ay0:ay1, ax0:ax1]) if (0.82 <= (tw / float(th)) <= 1.20) else ""
+            bag.append({"name": nm, "attr": attr, "stars": 1, "in_cart": in_cart, "icon_code": icon_code})
 
     # Union with OCR-only known cards in right panel (catches cards missed by white-tile segmentation!)
     for b in sorted(boxes, key=lambda x: (round(x["ry"], 1), x["rx"])):
@@ -2337,7 +2418,20 @@ def _extract_shop_items(arr: np.ndarray, boxes: list[dict[str, Any]], entities: 
             continue
         owned = any("已有" in ob["clean"] and abs(ob["rx"] - pb["rx"]) < 0.05 and 0.01 < pb["ry"] - ob["ry"] < 0.09 for ob in boxes)
         attr = _classify_icon_color(arr, int(w * (pb["rx"] + 0.005)), int(h * max(0.0, pb["ry"] - 0.15)), int(w * min(0.35, pb["rx"] + 0.055)), int(h * max(0.0, pb["ry"] - 0.06)))
-        items.append({"slot": idx, "name": nm, "price": price, "is_free": is_free, "owned": owned, "attr": attr})
+        stiles = _find_white_square_tiles(
+            arr,
+            int(w * max(0.0, pb["rx"] - 0.055)),
+            int(h * max(0.0, pb["ry"] - 0.21)),
+            int(w * min(0.35, pb["rx"] + 0.055)),
+            int(h * max(0.0, pb["ry"] - 0.03)),
+            min_w=max(36, int(w * 0.032)),
+            max_w=int(w * 0.095),
+        )
+        icon_code = ""
+        if stiles:
+            sx0, sy0, sx1, sy1 = max(stiles, key=lambda t: (t[2] - t[0]) * (t[3] - t[1]))
+            icon_code = compute_card_art_code(arr[sy0:sy1, sx0:sx1])
+        items.append({"slot": idx, "name": nm, "price": price, "is_free": is_free, "owned": owned, "attr": attr, "icon_code": icon_code})
     return items
 
 
@@ -2480,6 +2574,121 @@ def _extract_protocol_warehouse(
     return {"is_detail": False, "protocols": items}
 
 
+def _inventory_6x6_board(
+    arr: np.ndarray,
+    boxes: list[dict[str, Any]],
+    entities: dict[str, list[str]],
+    unlockable_limit: int | None,
+    hud_rects: list[tuple[float, float, float, float]] | None,
+    card_icons_db: dict[str, str],
+    cards_meta_db: dict[str, Any],
+    unplaced_names: set[str],
+) -> dict[str, Any]:
+    """Read-only 6x6 inventory pass: counts unlocked cells, fighters & matches card artwork codes.
+
+    Strictly for counting owned cards & spent unlock budget — NEVER passes cell placements
+    into the solver!
+    """
+    empty_inv = {
+        "board_unlocked_cells": 0,
+        "board_fighters": 0,
+        "board_total_cards": 0,
+        "board_matched_cards": [],
+        "board_unknown_count": 0,
+        "hud_occluded_cells": 0,
+    }
+    anchor = _find_grid_anchor(arr)
+    if anchor is None:
+        return empty_inv
+    cells, mechas = _scan_6x6_cells(arr, anchor, boxes, entities, unlockable_limit, hud_rects=hud_rects)
+    h, w, _ = arr.shape
+    pitch = anchor["pitch"]
+    x0, y0 = anchor["x0"], anchor["y0"]
+
+    unlocked_cells = 0
+    occ_cells = 0
+    card_tiles: list[tuple[str, str, int]] = []  # (icon_code, attr, stars)
+    board_wtiles = _find_white_square_tiles(
+        arr,
+        int(max(0, x0 - 4)),
+        int(max(0, y0 - 4)),
+        int(min(w, x0 + 6.0 * pitch + 4)),
+        int(min(h, y0 + 6.0 * pitch + 4)),
+        min_w=int(pitch * 0.72),
+        max_w=int(pitch * 1.08),
+        ratio_lo=0.80,
+        ratio_hi=1.20,
+        min_fill=0.28,
+    )
+    for row in cells:
+        for cell in row:
+            ccx = x0 + (cell["c"] - 0.5) * pitch
+            ccy = y0 + (cell["r"] - 0.5) * pitch
+            if hud_rects and any(hx0 <= ccx / w <= hx1 and hy0 <= ccy / h <= hy1 for hx0, hy0, hx1, hy1 in hud_rects):
+                occ_cells += 1
+            st_s = cell.get("state")
+            if st_s in ("mecha", "card", "empty"):
+                unlocked_cells += 1
+            if st_s == "card":
+                cx0 = int(round(x0 + (cell["c"] - 1) * pitch))
+                cy0 = int(round(y0 + (cell["r"] - 1) * pitch))
+                hit_tile = next(
+                    (t for t in board_wtiles if cx0 - 8 <= (t[0] + t[2]) * 0.5 <= cx0 + pitch + 8 and cy0 - 8 <= (t[1] + t[3]) * 0.5 <= cy0 + pitch + 8),
+                    None,
+                )
+                if hit_tile is not None:
+                    crop = arr[hit_tile[1]:hit_tile[3], hit_tile[0]:hit_tile[2]]
+                else:
+                    crop = arr[
+                        max(0, int(cy0 + 0.05 * pitch)):min(h, int(cy0 + 0.91 * pitch)),
+                        max(0, int(cx0 + 0.07 * pitch)):min(w, int(cx0 + 0.93 * pitch)),
+                    ]
+                cd = compute_card_art_code(crop)
+                card_tiles.append((cd, str(cell.get("attr") or ""), int(cell.get("stars") or 0)))
+
+    # 1-to-1 greedy unique artwork match (excluding right-panel unplaced cards)
+    matched: list[dict[str, Any]] = []
+    if card_tiles and card_icons_db:
+        pair_scores: list[tuple[float, float, int, str]] = []
+        valid_pool = {k: v for k, v in card_icons_db.items() if k not in unplaced_names and isinstance(v, str) and len(v) >= 60}
+        for ti, (cd, cattr, _cstars) in enumerate(card_tiles):
+            if not cd:
+                continue
+            scored: list[tuple[float, str]] = []
+            for cname, ref_cd in valid_pool.items():
+                meta_attr = str((cards_meta_db.get(cname) or {}).get("attr") or "")
+                if cattr in ("破招", "格挡", "会心", "闪避") and meta_attr and meta_attr != cattr:
+                    continue
+                scored.append((card_art_diff(cd, ref_cd), cname))
+            if not scored:
+                continue
+            scored.sort(key=lambda x: x[0])
+            best_d, best_nm = scored[0]
+            second_d = scored[1][0] if len(scored) >= 2 else 1.0
+            gap = second_d - best_d
+            if (best_d <= 0.075 and gap >= 0.026) or (best_d <= 0.095 and gap >= 0.065):
+                pair_scores.append((best_d, -gap, ti, best_nm))
+        pair_scores.sort()
+        used_tiles: set[int] = set()
+        used_names: set[str] = set()
+        for _d, _ng, ti, nm in pair_scores:
+            if ti in used_tiles or nm in used_names:
+                continue
+            used_tiles.add(ti)
+            used_names.add(nm)
+            matched.append({"name": nm, "attr": card_tiles[ti][1], "stars": card_tiles[ti][2]})
+
+    total_cards = len(card_tiles)
+    return {
+        "board_unlocked_cells": unlocked_cells,
+        "board_fighters": len(mechas),
+        "board_total_cards": total_cards,
+        "board_matched_cards": matched,
+        "board_unknown_count": max(0, total_cards - len(matched)),
+        "hud_occluded_cells": occ_cells,
+    }
+
+
 def _extract_core_and_shop(
     arr: np.ndarray,
     boxes: list[dict[str, Any]],
@@ -2487,6 +2696,8 @@ def _extract_core_and_shop(
     entities: dict[str, list[str]],
     is_shop: bool,
     hud_rects: list[tuple[float, float, float, float]] | None = None,
+    card_icons_db: dict[str, str] | None = None,
+    cards_meta_db: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     # 1) Identify box_name strictly from center header OR left-panel trait fingerprints (NEVER from HUD or middle board!)
     hdr_txt = " ".join(b["clean"] for b in boxes if b["ry"] < 0.28 and 0.25 <= b["rx"] <= 0.65)
@@ -2513,20 +2724,17 @@ def _extract_core_and_shop(
     unlockable_k_seen = m_unl is not None
     stars = _parse_star_badge(boxes, full_text)
 
-    # 3) Do NOT scan the middle 6x6 board (avoids mid-drag jitter & saves ~300ms)!
-    cells: list[list[dict[str, Any]]] = []
-    mechas: list[dict[str, Any]] = []
-
-    # 4) Left-panel equipped trait cards + right-panel hand cards + bench characters
+    # 3) Right-panel hand cards + left-panel equipped trait cards (NEVER scan left shelf on SHOP!) + bench chars
     bag_raw = _extract_right_panel_cards(arr, boxes, entities, is_shop=is_shop)
     equipped_trait_cards: list[dict[str, Any]] = []
-    seen_etc = {b["name"] for b in bag_raw}
-    for b in sorted(boxes, key=lambda x: x["ry"]):
-        if b["rx"] < 0.25 and b["ry"] >= 0.66 and 2 <= len(b["clean"]) <= 7:
-            nm = _resolve_known(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.78)
-            if nm and nm not in seen_etc:
-                seen_etc.add(nm)
-                equipped_trait_cards.append({"name": nm, "attr": "", "stars": 1})
+    if not is_shop:
+        seen_etc = {b["name"] for b in bag_raw}
+        for b in sorted(boxes, key=lambda x: x["ry"]):
+            if b["rx"] < 0.25 and b["ry"] >= 0.66 and 2 <= len(b["clean"]) <= 7:
+                nm = _resolve_known(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.78)
+                if nm and nm not in seen_etc:
+                    seen_etc.add(nm)
+                    equipped_trait_cards.append({"name": nm, "attr": "", "stars": 1})
     bench_members: list[str] = []
     if "更换机体" in full_text:
         for b in boxes:
@@ -2535,13 +2743,29 @@ def _extract_core_and_shop(
                 if cm and cm not in bench_members:
                     bench_members.append(cm)
 
+    # 4) Read-only 6x6 inventory pass (counts unlocked cells & matches card artwork; keeps cells=[]!)
+    unplaced_names = {b["name"] for b in bag_raw if not b["in_cart"]}
+    inv = _inventory_6x6_board(
+        arr, boxes, entities,
+        unlockable_k if unlockable_k_seen else None,
+        hud_rects=hud_rects,
+        card_icons_db=card_icons_db or {},
+        cards_meta_db=cards_meta_db or {},
+        unplaced_names=unplaced_names,
+    )
+    cells: list[list[dict[str, Any]]] = []
+    mechas: list[dict[str, Any]] = []
+
     shop_items = _extract_shop_items(arr, boxes, entities) if is_shop else []
 
     m_lv = re.search(r"心得商店\D{0,4}等级\s*(\d)", full_text)
     m_ref = re.search(r"刷新次数\D{0,3}(\d)", full_text)
     m_pt = re.search(r"(\d+)\s*/\s*(\d+)\s*PT", full_text, re.I)
 
-    all_bag = [{"name": b["name"], "attr": b["attr"], "stars": b["stars"]} for b in bag_raw if not b["in_cart"]]
+    all_bag = [
+        {"name": b["name"], "attr": b["attr"], "stars": b["stars"], "icon_code": b.get("icon_code", "")}
+        for b in bag_raw if not b["in_cart"]
+    ]
     for ec in equipped_trait_cards:
         all_bag.append(ec)
 
@@ -2556,6 +2780,7 @@ def _extract_core_and_shop(
         "bag_cards": all_bag,
         "equipped_trait_cards": equipped_trait_cards,
         "bench_members": bench_members,
+        **inv,
     }
     shop = {
         "shop_level": int(m_lv.group(1)) if m_lv else 0,
@@ -2563,12 +2788,16 @@ def _extract_core_and_shop(
         "cart_cost": int(m_pt.group(1)) if m_pt else 0,
         "total_pt": int(m_pt.group(2)) if m_pt else 0,
         "items": shop_items,
-        "bag_cards": [{"name": b["name"], "attr": b["attr"], "in_cart": b["in_cart"]} for b in bag_raw],
+        "bag_cards": [
+            {"name": b["name"], "attr": b["attr"], "in_cart": b["in_cart"], "icon_code": b.get("icon_code", "")}
+            for b in bag_raw
+        ],
         "equipped_trait_cards": equipped_trait_cards,
         "core_box_name": box_name,
         "unlockable_k": unlockable_k,
         "unlockable_k_seen": unlockable_k_seen,
         "stars": stars,
+        **inv,
     }
     return core_box, shop
 
@@ -2804,15 +3033,26 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
     boxes, hud_rects = _filter_hud_boxes(raw_boxes)
     full_text = " ".join(b["clean"] for b in boxes)
 
-    scene = _classify_scene(boxes, full_text, entities)
+    mean_lum = float(arr.mean()) if arr.size else 0.0
+    scene = _classify_scene(boxes, full_text, entities, mean_lum=mean_lum)
     top_bar = _parse_top_bar(boxes, full_text)
     objectives = _parse_objectives(arr, boxes)
+    dropped_cards: list[dict[str, Any]] = []
+    if "获得心得" in full_text:
+        seen_dc: set[str] = set()
+        for b in boxes:
+            if 0.30 <= b["rx"] <= 0.70 and 0.30 <= b["ry"] <= 0.75:
+                dc = _resolve_known(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.76)
+                if dc and dc not in seen_dc:
+                    seen_dc.add(dc)
+                    dropped_cards.append({"name": dc, "level": 1})
 
     state: dict[str, Any] = {
         "scene": scene,
         "elapsed_ms": 0.0,
         "top_bar": top_bar,
         "objectives": objectives,
+        "dropped_cards": dropped_cards,
         "team_board": {"captain": "", "members": [], "team_talents": {}, "captain_buff": {"name": "", "effect": ""}, "passive_record_score": 0, "passive_challenge_level": 0},
         "team_board_subtab": {"tab": "", "record_score": 0, "challenge_level": 0, "cards": [], "protocols": []},
         "schedule": {"character": "", "stress_cur": 0, "stress_next": 0, "stress_bar_est": None, "is_preview": False, "will": 0, "logic": 0, "sense": 0, "current_plan": "", "stream_cap_ui": 0, "scheduled_slots": [], "avatar_talents": [], "sub_mode": "overview", "streams": [], "trainings": [], "has_mercenary_opt": False},
@@ -2855,7 +3095,15 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
             skip_avatar_talents=bool((known_entities or {}).get("skip_avatar_talents")),
         )
     elif scene in ("SHOP_CORE_BOX", "CORE_BOX"):
-        cb, sp = _extract_core_and_shop(arr, boxes, full_text, entities, is_shop=(scene == "SHOP_CORE_BOX"), hud_rects=hud_rects)
+        ci_db = (known_entities or {}).get("card_icons") if isinstance(known_entities, dict) else {}
+        cm_db = (known_entities or {}).get("cards") if isinstance(known_entities, dict) else {}
+        cb, sp = _extract_core_and_shop(
+            arr, boxes, full_text, entities,
+            is_shop=(scene == "SHOP_CORE_BOX"),
+            hud_rects=hud_rects,
+            card_icons_db=ci_db if isinstance(ci_db, dict) else {},
+            cards_meta_db=cm_db if isinstance(cm_db, dict) else {},
+        )
         state["core_box"] = cb
         state["shop"] = sp
         state["hovered_tooltip"] = _extract_card_tooltip(boxes, full_text, entities)
@@ -2863,13 +3111,18 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
         m_sl = re.search(r"商店等级\D{0,3}(\d)", full_text)
         m_lim = re.search(r"升级限制\D{0,3}(\d)", full_text)
         lv_bs = [b for b in boxes if re.search(r"(?:等级|级)\s*(\d)", b["clean"])]
+        up_wtiles = _find_white_square_tiles(
+            arr, 0, int(arr.shape[0] * 0.14), arr.shape[1], int(arr.shape[0] * 0.92),
+            min_w=max(36, int(arr.shape[1] * 0.032)), max_w=int(arr.shape[1] * 0.095),
+        )
+        h_u, w_u = arr.shape[0], arr.shape[1]
         up_cards: list[dict[str, Any]] = []
         seen_uc: set[str] = set()
         for b in sorted(boxes, key=lambda x: (round(x["ry"], 1), x["rx"])):
             if not (2 <= len(b["clean"]) <= 7) or any(w in b["clean"] for w in ("升级", "商店", "预览", "限制", "心得", "等级", "相邻", "攻击", "抗压")):
                 continue
-            nm = _resolve_text(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.76)
-            if nm not in entities["cards"] or nm in seen_uc:
+            nm = _resolve_known(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.76)
+            if not nm or nm in seen_uc:
                 continue
             seen_uc.add(nm)
             lv_val = 0
@@ -2878,7 +3131,15 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
                 near_lvs.sort(key=lambda lb: b["ry"] - lb["ry"])
                 ml = re.search(r"(?:等级|级)\s*(\d)", near_lvs[0]["clean"])
                 lv_val = int(ml.group(1)) if ml else 0
-            up_cards.append({"name": nm, "level": lv_val})
+            icon_code = ""
+            near_tiles = [
+                t for t in up_wtiles
+                if abs(((t[0] + t[2]) * 0.5) / w_u - b["rx"]) < 0.055 and 0.01 <= (b["ry"] - (t[3] / float(h_u))) <= 0.12
+            ]
+            if near_tiles:
+                tx0, ty0, tx1, ty1 = min(near_tiles, key=lambda t: abs(b["ry"] - (t[3] / float(h_u))))
+                icon_code = compute_card_art_code(arr[ty0:ty1, tx0:tx1])
+            up_cards.append({"name": nm, "level": lv_val, "icon_code": icon_code})
         state["card_upgrade"] = {
             "shop_level": int(m_sl.group(1)) if m_sl else top_bar.get("shop_level", 0),
             "limit_level": int(m_lim.group(1)) if m_lim else (int(m_sl.group(1)) if m_sl else 0),

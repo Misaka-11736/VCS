@@ -1,6 +1,6 @@
-"""VCS v1.0.9 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
+"""VCS v1.1.0 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
 
-Read-only F8 Auto Frame-Diff Sync / F9 Snapshot + 6-Row Dossier + Tutorial + Locked 4-Input 6x6 Core Box UI.
+Read-only F8 Auto Sync / F9 Snapshot + Card Inventory Step + Auto-Collapse on Story/Battle + 6x6 Core Box UI.
 Zero network calls, zero memory reads, zero input simulation.
 """
 from __future__ import annotations
@@ -330,6 +330,7 @@ class Bridge(QObject):
     toggle_auto = Signal()
     toggle = Signal()
     collapse_sig = Signal()
+    auto_collapse_sig = Signal(bool)
     result_sig = Signal(dict)
     banner_sig = Signal(str, list)
     state_changed = Signal(dict)
@@ -541,8 +542,8 @@ class TutorialDialog(QDialog):
             ("1. 大厅默认协议怎么记？", "进游戏大厅 ➔ 点【成长之路】➔ 点【协议】➔ 点【可装备协议技能】停半秒，VCS 会自动把你默认带着的协议记住！每次开新局前记得点悬浮窗顶栏 <b>↺</b> 清空上一局的底牌（默认协议和数据库不会被清）。"),
             ("2. 进局后 10 秒同步 7 项底牌", "打开左上【团队看板】，然后按顺序把底栏五个标签<b>每个点开停半秒</b>：<br>① <b>参赛队伍</b>（记住参赛队伍、谁是队长、歌/舞/游/杂勋章）<br>② <b>参赛记录</b>（记住评分和团队信念加成）<br>③ <b>中继空间</b>（记住开局带了哪几张心得卡）<br>④ <b>挑战等级</b>（记住 LV 几）<br>⑤ <b>协议</b>（记住这局额外选了什么协议）<br>VCS 面板上会完整列齐这 7 项，漏哪项会直接提醒你点哪项！"),
             ("3. 养成日怎么让 VCS 给你排班？", "点右下角【选择日程】进去之后，<b>千万别急着等它瞎猜！</b><br>① <b>先点右侧【直播】</b>，如果列表能往下滚，请滚到底停半秒，让 VCS 看全今天有哪几场直播、有没有火爆加成；<br>② <b>再顺手点左下角 4 个头像</b>扫一眼每个人的压力；<br>③ 看全之后 VCS 会直接给你算出：<b>开哪场直播、谁主持、谁参播、剩下的人练什么、每个人的压力怎么变</b>。"),
-            ("4. 比赛日四步走（商店 → 升级 → 芯盒 → 开战）", "① 点右侧<b>【购买心得】</b>：VCS 会算好买哪张最赚、哪张废卡能卖 30PT、有星瞳队长记得领 0PT 免费高品卡；<br>② 有剩余次数就点<b>【心得升级】</b>：优先升主力旁边的核心卡；<br>③ 点<b>【芯盒】</b>：<b>VCS 界面会直接画出 6×6 彩色芯盒成品图！</b>提示要重置就点顶栏 ↻ 免费重置，照着图点青框开格、把 01/02/03 角色和彩色心得卡拖进对应格子；<br>④ 点<b>【前往比赛】</b>。"),
-            ("5. 出发后临战【队列/策略】与改芯盒", "进入选策略页面，记住克制环：<b>破招 &gt; 格挡 &gt; 会心 &gt; 闪避 &gt; 破招</b>（同一小局用过的策略后面不能再用）。VCS 会同时提示你该切什么克制策略，并在界面上<b>继续画出本局克制向的 6×6 芯盒图</b>，进战斗前随时可以点【编辑芯盒】照图调整。"),
+            ("4. 比赛日四步走（商店 → 升级 → 芯盒 → 开战）", "① 点右侧<b>【购买心得】</b>：VCS 会先自动统计盘面已开格数与已学卡图，再算买哪张最赚、哪张废卡能卖 30PT；有星瞳队长记得领 0PT 免费高品卡。<br>② 若提示盘面有<b>首次出现的无字卡</b>，点一下<b>顶栏免费 ↻ 重置</b>或<b>【心得升级】</b>露一次卡名永久记住，之后自动画出完整 6×6 最优图！<br>③ 点<b>【芯盒】</b>照图点青框开格、把 01/02/03 角色和彩色心得卡拖进对应格子。<br>④ 点<b>【前往比赛】</b>。"),
+            ("5. 出发后临战【队列/策略】与自动收起", "进入选策略页面，记住克制环：<b>破招 &gt; 格挡 &gt; 会心 &gt; 闪避 &gt; 破招</b>（同一小局用过的策略后面不能再用）。VCS 会提示克制策略与临战 6×6 芯盒图；<b>一旦过剧情、播片或进 3D 战斗，悬浮窗会自动收起成迷你胶囊不挡画面</b>，回到排班/备战自动展开。"),
             ("6. 快捷键 &amp; 手动修正", "<b>F8</b>：开关后台自动同步（AUTO:ON 时切界面停半秒自动出建议）<br><b>F9</b>：手动拍一张快照立刻分析当前页<br><b>F10</b>：隐藏 / 显示悬浮窗　|　<b>F11</b>：折叠成迷你胶囊（双击窗口也行）<br><b>Ctrl+F12</b>：彻底退出<br><b>底牌</b>按钮：展开 2×2 小格，左键点击可手动改备注，右键点击单项清空。"),
             ("7. 绿色安全说明", "VCS 是 <b>100% 纯本地离线视觉工具</b>：不读内存、不注入游戏、不改封包、不模拟键鼠点击、不联网上传任何东西。请把游戏设为<b>无边框窗口 / 无边框全屏</b>。"),
         ]
@@ -786,6 +787,7 @@ class Overlay(QWidget):
         self._drag_offset = None
         self.mode, self.dock_side = "auto", "left"
         self.is_loading = self.collapsed = self.pills_expanded = False
+        self._auto_collapsed = False
         self._phase = 0.0
 
         self.setWindowFlags(
@@ -882,7 +884,9 @@ class Overlay(QWidget):
 
     def _update_title(self) -> None:
         t = THEME[self.mode]
-        if self.collapsed:
+        if self.collapsed and self._auto_collapsed:
+            self.title_lbl.setText(f'<span style="color:{t["accent"]};">◈</span> VCS <span style="color:#94A3B8;font-size:10px;">· 播片收起</span>')
+        elif self.collapsed:
             self.title_lbl.setText(f'<span style="color:{t["accent"]};">◈</span> VCS')
         else:
             self.title_lbl.setText(f'<span style="color:{t["accent"]};">◈</span> VCS <span style="color:{t["sub"]};">//</span> HUD')
@@ -942,7 +946,21 @@ class Overlay(QWidget):
         self.move(*_clamp_pos(tx, self.y(), self.width(), self.height(), avail))
 
     def toggle_collapse(self) -> None:
+        self._auto_collapsed = False
         self.collapsed = not self.collapsed; self._sync_height()
+
+    def set_auto_collapsed(self, active: bool) -> None:
+        if active:
+            self.board_widget.set_layout_data(None)
+            if not self.collapsed:
+                self._auto_collapsed = True
+                self.collapsed = True
+                self._sync_height()
+        else:
+            if self._auto_collapsed:
+                self._auto_collapsed = False
+                self.collapsed = False
+                self._sync_height()
 
     def set_mode(self, mode: str) -> None:
         if mode in THEME and mode != self.mode:
@@ -960,6 +978,12 @@ class Overlay(QWidget):
         self._sync_height()
 
     def set_result(self, res: dict) -> None:
+        if res.get("auto_collapse"):
+            self.set_auto_collapsed(True)
+            return
+        if self._auto_collapsed:
+            self._auto_collapsed = False
+            self.collapsed = False
         has_board = self.board_widget.set_layout_data(res.get("board_layout"))
         # Suppress ASCII grid_lines when graphical 6x6 CoreBoxBoardWidget is rendered
         g_lines = [] if has_board else [str(x) for x in (res.get("grid_lines") or []) if str(x).strip()]
@@ -1143,6 +1167,17 @@ def solve_local(mode: str, bridge: Bridge, is_auto: bool = False) -> None:
                 if req_epoch == state_epoch and apply_run_patch(current_run, run_patch, state_patch, gamedata):
                     bridge.state_changed.emit(get_display_pills(current_run, gamedata))
 
+        if res.get("auto_collapse"):
+            if is_auto:
+                _last_render_sig = ("STORY_OR_BATTLE",)
+                bridge.auto_collapse_sig.emit(True)
+                return
+            bridge.result_sig.emit(
+                {"scene": scene, "title": title,
+                 "lines": ["当前处于剧情/战斗演出画面，回到排班/商店/芯盒后自动展开建议。"],
+                 "grid_lines": [], "board_layout": None, "elapsed_ms": total_ms})
+            return
+
         if res.get("skip") or (not lines and not grid_lines):
             if is_auto:
                 return
@@ -1199,6 +1234,7 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
     last_scan_ts = 0.0
     last_click_ts = 0.0
     stable_ticks = 0
+    motion_ticks = 0
     did_initial_scan = False
     while not _stop_event.is_set():
         time.sleep(0.15)
@@ -1238,8 +1274,15 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
         step_diff, step_changed = _auto_tile_diff(cur_grid, prev_grid)
         prev_grid = cur_grid
         if step_diff < 2.2 and step_changed <= 2:
+            motion_ticks = 0
             stable_ticks += 1
         else:
+            if step_changed >= 22 or step_diff >= 4.8:
+                motion_ticks += 1
+                if motion_ticks >= 5 and not overlay_ref.collapsed:
+                    bridge.auto_collapse_sig.emit(True)
+            else:
+                motion_ticks = 0
             stable_ticks = 0
             continue
         need_ticks = 1 if (now - last_click_ts) <= 1.2 else 2
@@ -1260,7 +1303,7 @@ def main() -> None:
     sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
     sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.109")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.110")
     except Exception:
         pass
 
@@ -1386,6 +1429,7 @@ def main() -> None:
     bridge.result_sig.connect(overlay.set_result)
     bridge.banner_sig.connect(overlay.set_banner)
     bridge.state_changed.connect(overlay.update_state_view)
+    bridge.auto_collapse_sig.connect(overlay.set_auto_collapsed)
     bridge.done.connect(lambda: overlay.set_loading(False))
 
     def on_trigger(mode: str, is_auto: bool = False) -> None:

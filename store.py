@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.9 local game knowledge base & current-run persistence (pure stdlib)."""
+"""VCS v1.1.0 local game knowledge base & current-run persistence (pure stdlib)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def app_dir() -> str:
     return os.path.dirname(os.path.abspath(__file__))
 
 
-APP_VERSION = "1.0.9"
+APP_VERSION = "1.1.0"
 
 
 def bump_version_base10(ver: str) -> str:
@@ -105,6 +105,7 @@ DEFAULT_GAMEDATA: dict[str, Any] = {
     "characters": {},
     "protocols": {},
     "cards": {},
+    "card_icons": {},
     "core_boxes": {},
     "trophies": {"match_records": {}, "glory_proofs": {}, "relay_rules": {"same_name_star_up": 1}},
     "match_day_rules": {"default_card_upgrades": 2},
@@ -1228,6 +1229,15 @@ def load_gamedata() -> dict[str, Any]:
                     mc[cn] = copy.deepcopy(cv)
                 elif cv.get("formula_known") and not mc[cn].get("formula_known"):
                     mc[cn] = copy.deepcopy(cv)
+        # Preserve & merge card artwork fingerprints (bundled + user-learned)
+        merged_icons: dict[str, str] = {}
+        valid_card_keys = set((merged.get("cards") or {}).keys())
+        for src_icons in (bundled_data.get("card_icons"), data.get("card_icons")):
+            if isinstance(src_icons, dict):
+                for cn, hx in src_icons.items():
+                    if cn in valid_card_keys and isinstance(hx, str) and len(hx) >= 60 and re.fullmatch(r"[0-9a-fA-F]+", hx):
+                        merged_icons[cn] = hx.lower()
+        merged["card_icons"] = merged_icons
         merged["version"] = APP_VERSION
         data = merged
         upgraded = True
@@ -1268,6 +1278,21 @@ def upsert_gamedata(patch: dict[str, Any]) -> list[str]:
             if not had or entry != before:
                 target[name] = entry
                 labels.append(f"{section_label}:{name}")
+    # Merge learned card artwork fingerprints
+    ci_in = patch.get("card_icons")
+    if isinstance(ci_in, dict):
+        cards_map = db.get("cards") if isinstance(db.get("cards"), dict) else {}
+        ci_target = db.setdefault("card_icons", {})
+        for raw_cn, raw_hx in ci_in.items():
+            cn = _clean_str(raw_cn)
+            if not cn or (cards_map and cn not in cards_map):
+                continue
+            if not isinstance(raw_hx, str) or len(raw_hx) < 60 or not re.fullmatch(r"[0-9a-fA-F]+", raw_hx):
+                continue
+            hx = raw_hx.lower()
+            if ci_target.get(cn) != hx:
+                ci_target[cn] = hx
+                labels.append(f"卡图:{cn}")
     # Accept dual-track hall default-equipped protocols
     eq_in = patch.get("equipped_protocol_skills")
     if isinstance(eq_in, list):

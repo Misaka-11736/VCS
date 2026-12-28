@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.8 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
+"""VCS v1.1.0 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
 
 from __future__ import annotations
 
@@ -355,7 +355,7 @@ def solve_schedule_plan(
             else "【② 升心得】有剩余升级次数先点【心得升级】，优先升主力相邻核心卡"
         )
         md_lines = [
-            f"【① 逛商店】点右侧【购买心得】{free_tip}，按 VCS ΔV 买核心卡、仅回收零损废卡(+30PT)",
+            f"【① 逛商店】点右侧【购买心得】{free_tip}，按推荐买能涨战力的卡，仅回收无用废卡(+30PT)",
             upg_line,
             "【③ 摆芯盒】点【芯盒】查看 6×6 彩色布局图：点顶栏 ↻ 免费重置开格，直接按图放角色和心得卡",
             "【④ 进比赛】点【前往比赛】进队列/策略页，看敌方亮牌选克制策略（进战斗前仍可继续改芯盒！）",
