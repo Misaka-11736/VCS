@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.6 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
+"""VCS v1.0.7 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
 
 from __future__ import annotations
 
@@ -227,7 +227,7 @@ def _eval_training(
 
 
 def solve_schedule_plan(
-    screen_state: dict[str, Any], gamedata: dict[str, Any], current_run: dict[str, Any], mode: str = "steady",
+    screen_state: dict[str, Any], gamedata: dict[str, Any], current_run: dict[str, Any], mode: str = "auto",
 ) -> dict[str, Any]:
     """4-bit bitmask (L, T, anchor, h) + Day-2 lookahead cultivation planner."""
     t0 = time.perf_counter()
@@ -270,8 +270,8 @@ def solve_schedule_plan(
     days_left = _i(top_bar.get("days_left")) or _i(run.get("days_left")) or 2
     is_match_day = bool(top_bar.get("is_match_day")) or scene == "MATCH_DAY_BASE"
     final_round = days_left == 1
-    overdrive = mode in ("overdrive", "aggressive")
-    day_cap = (blowout - 1) if (overdrive or final_round) else 85
+    overdrive = False
+    day_cap = (blowout - 1) if final_round else 88
 
     ui_cap = _i(sch.get("stream_cap_ui"))
     calc_cap = max(get_stream_max_people(run, db), 2 + int(mods.get("stream_cap_bonus") or 0))
@@ -497,7 +497,7 @@ def solve_schedule_plan(
         ts = _TRAIN_SHORT[best["kinds"][i]] if best["kinds"][i] >= 0 else "训"
         parts.append(f"{_short(members[i])}{'播+训(' + ts + ')' if (il and it) else ('播' if il else ('训(' + ts + ')' if it else '休'))}")
     prev_tag = f" [已排:{current_plan} {stress_cur}→{stress_next}]" if (is_preview and current_plan) else ""
-    mode_tag = "终日压榨" if final_round else ("激进搏上限" if overdrive else "稳健保底")
+    mode_tag = "终日压榨" if final_round else "全局最优"
     lines.append(f"【排班】({mode_tag}·余{days_left}天){prev_tag} " + " / ".join(parts))
 
     eve_txt = f"晚间:夜聊全员-{night_d}(1人-{night_d + 10})" if has_night_chat else f"晚间:情绪管理→{_short(members[best['th']])}-{talk_d}({best['dp'][best['th']]}→{best['ep'][best['th']]})"

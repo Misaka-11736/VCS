@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.1 pure-ONNXRuntime + NumPy + Pillow OCR engine (PP-OCRv5 mobile).
+"""VCS v1.0.7 pure-ONNXRuntime + NumPy + Pillow OCR engine (PP-OCRv5 mobile).
 
 Pure-local offline OCR engine built solely on onnxruntime, NumPy, and Pillow.
 Thread-safe lazy singleton loading bundled PP-OCRv5 mobile det & rec models.
@@ -59,8 +59,9 @@ def _init_sessions() -> bool:
                 return False
             so = ort.SessionOptions()
             so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-            n_cpu = os.cpu_count() or 2
-            so.intra_op_num_threads = max(1, min(8, n_cpu))
+            so.enable_mem_pattern = False
+            n_cpu = os.cpu_count() or 4
+            so.intra_op_num_threads = max(2, min(4, n_cpu // 2))
             so.inter_op_num_threads = 1
             det_s = ort.InferenceSession(det_path, sess_options=so, providers=["CPUExecutionProvider"])
             rec_s = ort.InferenceSession(rec_path, sess_options=so, providers=["CPUExecutionProvider"])
@@ -84,6 +85,31 @@ def is_ocr_ready() -> bool:
 
 def get_ocr_backend() -> str:
     return "ppocrv5" if _init_sessions() else ""
+
+
+_WIDTH_BUCKETS = (64, 128, 192, 256, 384, 512, 768, 960)
+
+
+def _snap_bucket(w: int, max_w: int = 960) -> int:
+    for b in _WIDTH_BUCKETS:
+        if w <= b:
+            return min(b, max_w)
+    return max_w
+
+
+def warmup_ocr_async() -> None:
+    """Warm up ONNXRuntime det & rec kernels in a daemon thread to avoid first-frame spikes."""
+    def _work() -> None:
+        if not _init_sessions() or _DET_SESS is None or _REC_SESS is None:
+            return
+        with _RUN_LOCK:
+            try:
+                _DET_SESS.run(None, {_DET_IN: np.zeros((1, 3, 512, 960), dtype=np.float32)})
+                _REC_SESS.run(None, {_REC_IN: np.zeros((2, 3, 48, 128), dtype=np.float32)})
+                _REC_SESS.run(None, {_REC_IN: np.zeros((2, 3, 48, 256), dtype=np.float32)})
+            except Exception:
+                pass
+    threading.Thread(target=_work, daemon=True, name="vcs-ocr-warmup").start()
 
 
 # ---------------------------------------------------------------------------
@@ -275,19 +301,23 @@ def ocr_rec_batch(crops: list[Image.Image], max_w: int = 960) -> list[tuple[str,
     if not prepared:
         return results
 
-    # Sort by width and run tight microbatches of 4 (optimal CPU cache & minimal padding)
-    prepared.sort(key=lambda item: item[1])
-    batch_size = 4
+    # Group by snapped fixed width bucket to eliminate ORT arena re-allocation stalls
+    buckets: dict[int, list[tuple[int, int, np.ndarray]]] = {}
+    for item in prepared:
+        bw = _snap_bucket(item[1], max_w=max_w)
+        buckets.setdefault(bw, []).append(item)
+    batch_size = 6
     with _RUN_LOCK:
-        for s_idx in range(0, len(prepared), batch_size):
-            group = prepared[s_idx:s_idx + batch_size]
-            tw = group[-1][1]
-            batch = np.zeros((len(group), 3, 48, tw), dtype=np.float32)
-            for bi, (_, rw, chw) in enumerate(group):
-                batch[bi, :, :, :rw] = chw
-            preds = _REC_SESS.run(None, {_REC_IN: batch})[0]
-            for bi, (orig_i, _, _) in enumerate(group):
-                results[orig_i] = _ctc_decode(preds[bi])
+        for bw in sorted(buckets):
+            items = buckets[bw]
+            for s_idx in range(0, len(items), batch_size):
+                group = items[s_idx:s_idx + batch_size]
+                batch = np.zeros((len(group), 3, 48, bw), dtype=np.float32)
+                for bi, (_, rw, chw) in enumerate(group):
+                    batch[bi, :, :, :rw] = chw
+                preds = _REC_SESS.run(None, {_REC_IN: batch})[0]
+                for bi, (orig_i, _, _) in enumerate(group):
+                    results[orig_i] = _ctc_decode(preds[bi])
     return results
 
 

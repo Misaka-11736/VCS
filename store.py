@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.6 local game knowledge base & current-run persistence (pure stdlib)."""
+"""VCS v1.0.7 local game knowledge base & current-run persistence (pure stdlib)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def app_dir() -> str:
     return os.path.dirname(os.path.abspath(__file__))
 
 
-APP_VERSION = "1.0.6"
+APP_VERSION = "1.0.7"
 
 
 def bump_version_base10(ver: str) -> str:
@@ -65,6 +65,7 @@ _INVALID_MEMBER_SUBSTRINGS = (
     "teamboar", "team", "board", "coach", "virtual", "circle", "pack", "relay",
     "演奏回", "歌会", "专场", "判官", "棉花糖", "练琴", "演出",
     "粉丝", "积分", "意志", "逻辑", "感知", "上次安排", "总览", "技能", "芯盒", "心盒",
+    "来财", "福来财", "详情", "印象", "确定选择", "完成选择", "查看详情", "天赋型选手", "确认选择",
 )
 _INVALID_CARD_NAMES = {
     "none", "null", "pack unit", "association", "virtual circle",
@@ -175,7 +176,7 @@ def resolve_char_alias(name: str, db: dict[str, Any] | None = None) -> str:
     return s
 
 
-def _is_valid_member_name(s: str) -> bool:
+def _is_valid_member_name(s: str, db: dict[str, Any] | None = None) -> bool:
     name = _clean_str(s)
     if not (2 <= len(name) <= 14):
         return False
@@ -187,7 +188,127 @@ def _is_valid_member_name(s: str) -> bool:
     # Reject pure-ASCII OCR watermarks (known aliases like Lulu are already resolved before calling)
     if re.fullmatch(r"[A-Za-z0-9_.\-\s]+", name):
         return False
-    return sum(1 for ch in name if ch.isdigit()) < 3
+    if sum(1 for ch in name if ch.isdigit()) >= 3:
+        return False
+    if isinstance(db, dict) and isinstance(db.get("characters"), dict) and db["characters"]:
+        chars = db["characters"]
+        if name not in chars and not re.fullmatch(r"队员[1-4]", name):
+            return False
+    return True
+
+
+def evaluate_protocol_at(
+    name: str,
+    level: int = 0,
+    stars: int = 0,
+    db: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Evaluate a protocol's EXACT unlocked main skill & sub-slots at (level, stars)."""
+    pname = _clean_str(name)
+    protos = db.get("protocols") if (isinstance(db, dict) and isinstance(db.get("protocols"), dict)) else {}
+    entry = protos.get(pname) if isinstance(protos.get(pname), dict) else None
+    if not entry:
+        return {
+            "found": False, "name": pname, "rarity": "", "level": int(level or 0),
+            "stars": int(stars or 1), "cost": 5, "main_unlock_level": 10,
+            "main_unlocked": False, "main_text": "", "unlocked_subs": [],
+            "locked_subs": [], "active_modifiers": {},
+        }
+    lv = int(level or entry.get("user_level") or entry.get("level") or 0)
+    if lv <= 0:
+        lv = 1
+    lv = max(1, min(int(entry.get("max_level") or 30), lv))
+    st = int(stars or entry.get("user_stars") or entry.get("stars") or 1)
+    st = max(1, min(5, st))
+    cost_by_star = entry.get("cost_by_star")
+    if isinstance(cost_by_star, list) and len(cost_by_star) >= st:
+        cost = int(cost_by_star[st - 1])
+    else:
+        cost = int(entry.get("cost") or 5)
+
+    main_unlock_lv = int(entry.get("main_unlock_level") or 10)
+    main_unlocked = lv >= main_unlock_lv
+    main_text = ""
+    active_mods: dict[str, Any] = {}
+    if main_unlocked:
+        mbl = entry.get("main_by_level")
+        if isinstance(mbl, dict) and mbl:
+            # Pick highest breakpoint key <= lv
+            keys = sorted(int(k) for k in mbl if str(k).isdigit() and int(k) <= lv)
+            if keys:
+                chosen = mbl[str(keys[-1])]
+                if isinstance(chosen, dict):
+                    main_text = _clean_str(chosen.get("text"))
+                    if isinstance(chosen.get("modifiers"), dict):
+                        _merge_modifiers(active_mods, chosen["modifiers"])
+        if not main_text:
+            main_text = _clean_str(entry.get("main_skill") or entry.get("official_desc"))
+        if not active_mods and isinstance(entry.get("main_modifiers"), dict):
+            _merge_modifiers(active_mods, entry["main_modifiers"])
+    else:
+        main_text = f"🔒LV.{main_unlock_lv}解锁: {_clean_str(entry.get('official_desc') or entry.get('main_skill'))}"
+
+    unlocked_subs: list[str] = []
+    locked_subs: list[str] = []
+    slots = entry.get("sub_slots")
+    if isinstance(slots, list) and slots:
+        for sl in slots:
+            if not isinstance(sl, dict):
+                continue
+            ust = int(sl.get("unlock_star") or 1)
+            vals = sl.get("values")
+            val = int(vals[lv - 1]) if (isinstance(vals, list) and len(vals) >= lv) else 0
+            tpl = _clean_str(sl.get("label_tpl")) or "{v}"
+            label = tpl.replace("{v}", str(val))
+            kind = _clean_str(sl.get("kind"))
+            if st >= ust:
+                unlocked_subs.append(label)
+                if kind == "train_will_pct":
+                    _merge_modifiers(active_mods, {"train_pct": {"体能训练": round(val / 100.0, 4)}})
+                elif kind == "train_logic_pct":
+                    _merge_modifiers(active_mods, {"train_pct": {"策略训练": round(val / 100.0, 4)}})
+                elif kind == "train_sense_pct":
+                    _merge_modifiers(active_mods, {"train_pct": {"表演训练": round(val / 100.0, 4)}})
+                elif kind == "stream_pct":
+                    _merge_modifiers(active_mods, {"stream_fans_pct": round(val / 100.0, 4), "stream_pt_pct": round(val / 100.0, 4)})
+                elif kind == "emotion_talk_bonus":
+                    _merge_modifiers(active_mods, {"emotion_talk_bonus": val})
+                elif kind == "train_great_prob":
+                    _merge_modifiers(active_mods, {"train_great_prob": round(val / 100.0, 4)})
+                elif kind == "stream_hot_prob":
+                    _merge_modifiers(active_mods, {"stream_hot_prob": round(val / 100.0, 4)})
+                elif kind in ("init_will", "init_logic", "init_sense", "init_pt", "init_fans"):
+                    _merge_modifiers(active_mods, {kind: val})
+            else:
+                locked_subs.append(f"🔒{ust}星:{label}")
+    elif isinstance(entry.get("sub_skills"), list):
+        # Legacy fallback (slots 1..3 @1*, 4 @2*, 5 @4*)
+        unlock_list = entry.get("sub_skill_unlock_stars") or [1, 1, 1, 2, 4]
+        for idx, txt in enumerate(entry["sub_skills"]):
+            ust = int(unlock_list[idx]) if idx < len(unlock_list) else 1
+            stxt = _clean_str(txt)
+            if not stxt:
+                continue
+            if st >= ust:
+                unlocked_subs.append(stxt)
+                _merge_modifiers(active_mods, extract_modifiers_from_text(stxt))
+            else:
+                locked_subs.append(f"🔒{ust}星:{stxt}")
+
+    return {
+        "found": True,
+        "name": pname,
+        "rarity": _clean_str(entry.get("rarity")),
+        "level": lv,
+        "stars": st,
+        "cost": cost,
+        "main_unlock_level": main_unlock_lv,
+        "main_unlocked": main_unlocked,
+        "main_text": main_text,
+        "unlocked_subs": unlocked_subs,
+        "locked_subs": locked_subs,
+        "active_modifiers": active_mods,
+    }
 
 
 def extract_modifiers_from_text(text: str) -> dict[str, Any]:
@@ -215,17 +336,34 @@ def extract_modifiers_from_text(text: str) -> dict[str, Any]:
     if m_fdown:
         mods["stream_fans_pct"] = round(-float(m_fdown.group(1)) / 100.0, 4)
 
-    for attr_zh, key in (("意志", "will_growth_pct"), ("逻辑", "logic_growth_pct"), ("感知", "sense_growth_pct")):
-        m_dn = re.search(rf"{attr_zh}成长(?:降低|减少)\s*(\d+(?:\.\d+)?)\s*%", s)
+    for attr_zh, key in (("意志", "will_growth_pct"), ("逻辑", "logic_growth_pct"), ("感知", "sense_growth_pct"), ("粉丝", "fans_growth_pct"), ("积分", "pt_growth_pct")):
+        m_dn = re.search(rf"{attr_zh}成长\s*(?:降低|减少|[-－])\s*(\d+(?:\.\d+)?)\s*%", s)
         if m_dn:
             mods[key] = round(-float(m_dn.group(1)) / 100.0, 4)
-        m_up = re.search(rf"{attr_zh}成长(?:提升|增加|[+＋])\s*(\d+(?:\.\d+)?)\s*%", s)
+        m_up = re.search(rf"{attr_zh}成长\s*(?:提升|增加|[+＋])\s*(\d+(?:\.\d+)?)\s*%", s)
         if m_up:
             mods[key] = round(float(m_up.group(1)) / 100.0, 4)
 
-    m_ipt = re.search(r"初始积分[^\d]{0,6}(\d+)", s) or re.search(r"(\d+)\s*(?:点)?\s*初始积分", s)
+    m_ipt = re.search(r"初始积分[^\d+\-＋－]{0,6}([+\-＋－]?)\s*(\d+)", s) or re.search(r"([+\-＋－]?)(\d+)\s*(?:点)?\s*初始积分", s)
     if m_ipt:
-        mods["init_pt"] = int(m_ipt.group(1))
+        sgn = -1 if m_ipt.group(1) in ("-", "－") else 1
+        mods["init_pt"] = sgn * int(m_ipt.group(2))
+    m_ifans = re.search(r"初始粉丝[^\d+\-＋－]{0,6}([+\-＋－]?)\s*(\d+)", s)
+    if m_ifans:
+        sgn = -1 if m_ifans.group(1) in ("-", "－") else 1
+        mods["init_fans"] = sgn * int(m_ifans.group(2))
+    for attr_zh, key in (("意志", "init_will"), ("逻辑", "init_logic"), ("感知", "init_sense")):
+        m_ia = re.search(rf"初始{attr_zh}\s*([+\-＋－]?)\s*(\d+)", s)
+        if m_ia:
+            sgn = -1 if m_ia.group(1) in ("-", "－") else 1
+            mods[key] = sgn * int(m_ia.group(2))
+        else:
+            m_ib = re.search(rf"全员{attr_zh}(?:增加|提升|[+＋])\s*(\d+)", s)
+            if m_ib:
+                mods[key] = int(m_ib.group(1))
+    m_em = re.search(r"情绪管理[^\d]{0,10}(\d+)", s)
+    if m_em:
+        mods["emotion_talk_bonus"] = int(m_em.group(1))
     m_cap = re.search(r"同时参与直播人数上限\s*[+＋]\s*(\d+)", s)
     if m_cap:
         mods["stream_cap_bonus"] = int(m_cap.group(1))
@@ -265,12 +403,18 @@ def _merge_modifiers(acc: dict[str, Any], incoming: dict[str, Any]) -> None:
                 tp[tk] = round(float(tp.get(tk, 0.0)) + float(tv), 4)
     for fk in (
         "stream_fans_pct", "stream_pt_pct", "will_growth_pct", "logic_growth_pct",
-        "sense_growth_pct", "train_all_pct", "train_great_prob", "stream_hot_prob",
+        "sense_growth_pct", "fans_growth_pct", "pt_growth_pct",
+        "train_all_pct", "train_great_prob", "stream_hot_prob",
     ):
         v = incoming.get(fk)
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             acc[fk] = round(float(acc.get(fk, 0.0)) + float(v), 4)
-    for ik in ("stream_cap_bonus", "daily_stress_heal", "init_pt", "free_high_cards", "train_stress_delta", "emotion_talk_bonus", "card_upgrade_cap_bonus", "date_stress_heal"):
+    for ik in (
+        "stream_cap_bonus", "daily_stress_heal", "init_pt", "init_fans",
+        "init_will", "init_logic", "init_sense", "night_chat_lucky_extra",
+        "free_high_cards", "train_stress_delta", "emotion_talk_bonus",
+        "card_upgrade_cap_bonus", "date_stress_heal",
+    ):
         v = incoming.get(ik)
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             acc[ik] = int(acc.get(ik, 0)) + int(v)
@@ -295,9 +439,16 @@ def compute_active_modifiers(current_run: dict[str, Any], gamedata: dict[str, An
         "will_growth_pct": 0.0,
         "logic_growth_pct": 0.0,
         "sense_growth_pct": 0.0,
+        "fans_growth_pct": 0.0,
+        "pt_growth_pct": 0.0,
         "stream_cap_bonus": 0,
         "daily_stress_heal": 0,
+        "night_chat_lucky_extra": 0,
         "init_pt": 0,
+        "init_fans": 0,
+        "init_will": 0,
+        "init_logic": 0,
+        "init_sense": 0,
         "free_high_cards": 0,
         "has_mercenary": False,
         "has_date": False,
@@ -318,36 +469,16 @@ def compute_active_modifiers(current_run: dict[str, Any], gamedata: dict[str, An
 
     for pn in active_pnames:
         det = pdet.get(pn) if isinstance(pdet.get(pn), dict) else {}
-        db_entry = protos_db.get(pn) if isinstance(protos_db.get(pn), dict) else {}
         lv = det.get("level") if isinstance(det.get("level"), int) and det.get("level") > 0 else 0
-        unlock_lv = int(db_entry.get("main_unlock_level") or 10)
-        lv_entry = (db_entry.get("levels") or {}).get(str(lv)) if (lv and isinstance(db_entry.get("levels"), dict)) else None
-        if 1 <= lv < unlock_lv:
-            # LV.1~9: main skill is NOT unlocked yet; only sub-skills apply
-            if isinstance(lv_entry, dict) and isinstance(lv_entry.get("modifiers"), dict):
-                _merge_modifiers(acc, lv_entry["modifiers"])
-            elif isinstance(db_entry.get("sub_modifiers"), dict):
-                _merge_modifiers(acc, db_entry["sub_modifiers"])
-            elif db_entry.get("sub_skills"):
-                _merge_modifiers(acc, extract_modifiers_from_text(" ".join(str(x) for x in db_entry["sub_skills"])))
-            continue
-        if isinstance(lv_entry, dict) and isinstance(lv_entry.get("modifiers"), dict):
-            _merge_modifiers(acc, lv_entry["modifiers"])
-        elif isinstance(db_entry.get("modifiers"), dict) and db_entry.get("modifiers"):
-            _merge_modifiers(acc, db_entry["modifiers"])
-            if isinstance(db_entry.get("main_modifiers"), dict):
-                # Merge any missing main flags (e.g. owned=False entries where modifiers may be omitted)
-                for mk, mv in db_entry["main_modifiers"].items():
-                    if mk not in db_entry["modifiers"]:
-                        _merge_modifiers(acc, {mk: mv})
-        elif isinstance(db_entry.get("main_modifiers"), dict) or isinstance(db_entry.get("sub_modifiers"), dict):
-            _merge_modifiers(acc, db_entry.get("main_modifiers") or {})
-            _merge_modifiers(acc, db_entry.get("sub_modifiers") or {})
+        st = det.get("stars") if isinstance(det.get("stars"), int) and det.get("stars") > 0 else 0
+        ev = evaluate_protocol_at(pn, level=lv, stars=st, db=db)
+        if ev["found"]:
+            _merge_modifiers(acc, ev["active_modifiers"])
         elif det.get("effect"):
             _merge_modifiers(acc, extract_modifiers_from_text(str(det["effect"])))
-        else:
-            txt = " ".join([_clean_str(db_entry.get("main_skill"))] + [str(x) for x in (db_entry.get("sub_skills") or [])])
-            _merge_modifiers(acc, extract_modifiers_from_text(txt))
+
+    if isinstance(run.get("record_modifiers"), dict) and run["record_modifiers"]:
+        _merge_modifiers(acc, run["record_modifiers"])
 
     cap = resolve_char_alias(_clean_str(run.get("captain")), db)
     cb_run = run.get("captain_buff") if isinstance(run.get("captain_buff"), dict) else {}
@@ -394,7 +525,7 @@ def _clean_members(items: Any, db: dict[str, Any] | None = None) -> list[str]:
         s = resolve_char_alias(_clean_str(it), db)
         if not s:
             continue
-        if (re.fullmatch(r"队员\d", s) or _is_valid_member_name(s)) and s not in seen:
+        if (re.fullmatch(r"队员[1-4]", s) or _is_valid_member_name(s, db)) and s not in seen:
             seen.add(s)
             out.append(s)
     return out
@@ -417,7 +548,7 @@ def _clean_member_talents(raw: Any, db: dict[str, Any] | None = None) -> dict[st
     out: dict[str, dict[str, int]] = {}
     for raw_name, raw_t in raw.items():
         name = resolve_char_alias(_clean_str(raw_name), db)
-        if not name or not (re.fullmatch(r"队员\d", name) or _is_valid_member_name(name)):
+        if not name or not (re.fullmatch(r"队员[1-4]", name) or _is_valid_member_name(name, db)):
             continue
         cleaned = _clean_talent_dict(raw_t)
         if cleaned:
@@ -431,7 +562,7 @@ def _clean_member_stats(raw: Any, db: dict[str, Any] | None = None) -> dict[str,
     out: dict[str, dict[str, int]] = {}
     for raw_name, raw_s in raw.items():
         name = resolve_char_alias(_clean_str(raw_name), db)
-        if not name or not (re.fullmatch(r"队员\d", name) or _is_valid_member_name(name)):
+        if not name or not (re.fullmatch(r"队员[1-4]", name) or _is_valid_member_name(name, db)):
             continue
         if not isinstance(raw_s, dict):
             continue
@@ -560,6 +691,7 @@ def _empty_run() -> dict[str, Any]:
             "has_date": False,
             "has_night_chat": False,
         },
+        "record_modifiers": {},
         "days_left": 0,
         "card_upgrades": {"used": 0, "max": 0},
         "objectives": [],
@@ -617,10 +749,13 @@ def _normalize_run(raw: Any, db: dict[str, Any] | None = None) -> dict[str, Any]
             lvl = pv.get("level")
             cleaned_pdet[pn] = {
                 "level": int(lvl) if isinstance(lvl, (int, float)) and not isinstance(lvl, bool) else 0,
+                "stars": int(pv["stars"]) if isinstance(pv.get("stars"), (int, float)) and not isinstance(pv.get("stars"), bool) and int(pv["stars"]) > 0 else 0,
                 "rarity": _clean_str(pv.get("rarity")),
                 "effect": _clean_str(pv.get("effect")),
             }
         run["protocol_details"] = cleaned_pdet
+    if isinstance(raw.get("record_modifiers"), dict):
+        run["record_modifiers"] = copy.deepcopy(raw["record_modifiers"])
     run["protocol_effects"] = _parse_protocol_effects(
         run["protocol_details"], raw.get("protocol_effects"), run["run_protocols"]
     )
@@ -999,12 +1134,33 @@ def load_gamedata() -> dict[str, Any]:
     upgraded = False
     if bundled_data is not None and _clean_str(data.get("version")) != _clean_str(bundled_data.get("version")):
         merged = copy.deepcopy(bundled_data)
-        # Preserve any user-harvested entries (especially formula_known cards) over bundled defaults
-        for sec in ("characters", "protocols", "core_boxes"):
+        # Preserve user-harvested entries & protocol progress over bundled defaults
+        for sec in ("characters", "core_boxes"):
             if isinstance(data.get(sec), dict):
                 for k, v in data[sec].items():
                     if k not in merged.setdefault(sec, {}):
                         merged[sec][k] = copy.deepcopy(v)
+        if isinstance(data.get("protocols"), dict):
+            mp = merged.setdefault("protocols", {})
+            for pn, pv in data["protocols"].items():
+                if not isinstance(pv, dict):
+                    continue
+                if pn not in mp:
+                    mp[pn] = copy.deepcopy(pv)
+                else:
+                    if pv.get("owned"):
+                        mp[pn]["owned"] = True
+                    ulv = int(pv.get("user_level") or pv.get("level") or 0)
+                    if ulv > 0:
+                        mp[pn]["user_level"] = ulv
+                        mp[pn]["level"] = ulv
+                    ust = int(pv.get("user_stars") or pv.get("stars") or 0)
+                    if 1 <= ust <= 5:
+                        mp[pn]["user_stars"] = ust
+                        mp[pn]["stars"] = ust
+                        cbs = mp[pn].get("cost_by_star")
+                        if isinstance(cbs, list) and len(cbs) >= ust:
+                            mp[pn]["cost"] = int(cbs[ust - 1])
         if isinstance(data.get("cards"), dict):
             mc = merged.setdefault("cards", {})
             for cn, cv in data["cards"].items():
@@ -1118,24 +1274,14 @@ def compute_team_talents(
 
 
 def get_stream_max_people(current_run: dict[str, Any], gamedata: dict[str, Any] | None = None) -> int:
-    """Return legal max simultaneous stream participants (base 2 + protocol stream_cap_bonus)."""
-    bonus = 0
-    if isinstance(current_run, dict):
+    """Return legal max simultaneous stream participants (base 2 + protocol stream_cap_bonus, capped at 4)."""
+    mods = compute_active_modifiers(current_run, gamedata)
+    bonus = int(mods.get("stream_cap_bonus") or 0)
+    if bonus == 0 and isinstance(current_run, dict):
         eff = current_run.get("protocol_effects")
         if isinstance(eff, dict) and isinstance(eff.get("stream_cap_bonus"), int):
             bonus = max(bonus, eff["stream_cap_bonus"])
-        pdet = current_run.get("protocol_details")
-        if isinstance(pdet, dict):
-            parsed = _parse_protocol_effects(pdet)
-            bonus = max(bonus, parsed["stream_cap_bonus"])
-        rprotos = current_run.get("run_protocols")
-        if isinstance(rprotos, list) and any("天师Master" in str(p) for p in rprotos) and bonus == 0:
-            bonus = 1
-    if bonus == 0 and isinstance(gamedata, dict):
-        eq = gamedata.get("equipped_protocol_skills")
-        if isinstance(eq, list) and any("天师Master" in str(p) for p in eq):
-            bonus = 1
-    return 2 + max(0, bonus)
+    return min(4, 2 + max(0, bonus))
 
 
 def get_display_pills(run: dict[str, Any], db: dict[str, Any]) -> dict[str, str]:
@@ -1185,7 +1331,7 @@ def apply_run_patch(
         if tb is not None:
             norm["onboarding"]["team"] = True
             cap = resolve_char_alias(_clean_str(tb.get("captain")), db)
-            if cap and _is_valid_member_name(cap):
+            if cap and _is_valid_member_name(cap, db):
                 norm["captain"] = cap
             cb = tb.get("captain_buff")
             if isinstance(cb, dict):
@@ -1242,8 +1388,10 @@ def apply_run_patch(
                             continue
                         pnames.append(pn)
                         lvl = p.get("level")
+                        st_v = p.get("stars")
                         norm["protocol_details"][pn] = {
                             "level": int(lvl) if isinstance(lvl, (int, float)) and not isinstance(lvl, bool) else 0,
+                            "stars": int(st_v) if isinstance(st_v, (int, float)) and not isinstance(st_v, bool) and int(st_v) > 0 else 0,
                             "rarity": _clean_str(p.get("rarity")),
                             "effect": _clean_str(p.get("effect")),
                         }
@@ -1260,6 +1408,9 @@ def apply_run_patch(
                 rs = st_sub.get("record_score")
                 if isinstance(rs, (int, float)) and not isinstance(rs, bool) and rs > 0:
                     norm["record_score"] = int(rs)
+                rm = st_sub.get("record_modifiers")
+                if isinstance(rm, dict) and rm:
+                    norm["record_modifiers"] = copy.deepcopy(rm)
             elif tab == "level":
                 cl = st_sub.get("challenge_level")
                 if isinstance(cl, (int, float)) and not isinstance(cl, bool) and cl > 0:

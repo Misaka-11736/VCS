@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.6 Declarative DSL Core Box 6x6 solver (Canonical Regions + Anytime QAP + 5-Box Exact Rules)."""
+"""VCS v1.0.7 Declarative DSL Core Box 6x6 solver (Canonical Regions + Anytime QAP + 5-Box Exact Rules)."""
 
 from __future__ import annotations
 

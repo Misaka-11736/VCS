@@ -1,7 +1,7 @@
-"""VCS v1.0.6 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
+"""VCS v1.0.7 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
 
-Read-only Pull-Based Snapshot + PP-OCRv5 mobile ONNX + Declarative DSL QAP/Steiner solver.
-Zero network calls, zero memory reads, zero input simulation, zero background polling.
+Read-only F8 Auto-Pilot / Manual Rescan + PP-OCRv5 mobile ONNX (bucketed) + 41-Protocol & 58-Card DB.
+Zero network calls, zero memory reads, zero input simulation.
 """
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import copy, ctypes, html, json, math, os, re, sys, threading, time
 from ctypes import wintypes
 
 import keyboard, mss
+import numpy as np
 from PIL import Image
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
@@ -17,7 +18,7 @@ from PySide6.QtWidgets import (
     QLabel, QLineEdit, QMenu, QPushButton, QSizePolicy, QSystemTrayIcon, QVBoxLayout, QWidget,
 )
 
-from ocr_engine import is_ocr_ready
+from ocr_engine import is_ocr_ready, warmup_ocr_async
 from solver import auto_harvest_gamedata, solve_tactics
 from store import (
     APP_VERSION, RUN_STATE_META, app_dir, apply_run_patch, format_card_dsl_summary,
@@ -32,21 +33,20 @@ LEFT_DOCK_OFFSET_X, TOP_DOCK_OFFSET_Y, RIGHT_DOCK_MARGIN_X, CLAMP_MARGIN = 145, 
 HUD_CHAMFER = 10.0
 
 STARTUP_BANNER = (
-    f"【VCS v{APP_VERSION} · 按需快照就绪】任意界面按热键即刻求解",
-    ["F8 稳健保底 / F9 激进搏上限 / F6 悬停录卡词条（零后台轮询）"],
+    f"【VCS v{APP_VERSION} · 自动窥屏已开启】内置 41 协议 / 58 心得卡库",
+    ["切界面自动识别出建议 | F8 开关自动 · F9 重扫 · F10 隐身 · F11 折叠"],
 )
 RESET_BANNER = (
     "【新局重置完成】随时从选人/协议/中继/日程/芯盒任意页开始",
-    ["按 F8/F9 增量补全底牌与联合求解；悬停新卡按 F6 编译入库"],
+    ["F8 自动窥屏实时跟踪增量建档 | F9 强制立即重扫当前页"],
 )
 THEME = {
-    "steady": {"accent": "#00F0FF", "sub": "#7B61FF", "hl": "#00F0FF", "badge": "STEADY",
-               "badge_bg": "rgba(0,240,255,32)", "sep": (123, 97, 255, 70)},
-    "aggressive": {"accent": "#FF2A6D", "sub": "#FF8FA3", "hl": "#FF2A6D", "badge": "OVERDRIVE",
-                   "badge_bg": "rgba(255,42,109,42)", "sep": (255, 42, 109, 80)},
-    "harvest": {"accent": "#4ADE80", "sub": "#22D3EE", "hl": "#4ADE80", "badge": "HARVEST",
-                "badge_bg": "rgba(74,222,128,36)", "sep": (74, 222, 128, 75)},
+    "auto": {"accent": "#00F0FF", "sub": "#7B61FF", "hl": "#00F0FF", "badge": "AUTO:ON",
+             "badge_bg": "rgba(0,240,255,34)", "sep": (123, 97, 255, 70)},
+    "paused": {"accent": "#64748B", "sub": "#475569", "hl": "#38BDF8", "badge": "AUTO:OFF",
+               "badge_bg": "rgba(100,116,139,28)", "sep": (100, 116, 139, 65)},
 }
+THEME["steady"] = THEME["auto"]
 HIGHLIGHT_RE = re.compile(r"(【[^】]+】|\(\s*\d+\s*,\s*\d+\s*\)|\(\s*\d+\s*行\s*,\s*\d+\s*列\s*\)|\[[^\]]+\]|⚡\s*\d+ms)")
 GRID_TOKEN_RE = re.compile(r"((?<![0-9A-Za-z])0[123](?![0-9A-Za-z])|⚠|开|剑|特|★|空|锁|▪)")
 GRID_TOKEN_STYLES = {
@@ -78,8 +78,11 @@ state_epoch = 0
 gamedata: dict = {}
 current_run: dict = {}
 busy = False
+auto_enabled = True
 _last_capture_viewport: dict = {}
+_last_render_sig: tuple | None = None
 _stop_event = threading.Event()
+_force_auto_rescan = threading.Event()
 
 
 def build_chamfer_path(x0: float, y0: float, x1: float, y1: float, c: float) -> QPainterPath:
@@ -123,7 +126,7 @@ def _format_grid_html(grid_lines: list[str], accent: str) -> str:
 
 
 def format_result_html(scene: str, lines: list[str], grid_lines: list[str], elapsed_ms: float | None, mode: str) -> str:
-    t = THEME.get(mode, THEME["steady"])
+    t = THEME.get(mode, THEME["auto"])
     parts: list[str] = []
     title = (scene or "").strip()
     if title:
@@ -305,7 +308,8 @@ def apply_win32(hwnd: int, exclude_from_capture: bool = True) -> None:
 
 
 class Bridge(QObject):
-    trigger = Signal(str)
+    trigger = Signal(str, bool)
+    toggle_auto = Signal()
     toggle = Signal()
     collapse_sig = Signal()
     result_sig = Signal(dict)
@@ -471,10 +475,10 @@ def _make_keycap(key: str, desc: str) -> QWidget:
 
 
 class Overlay(QWidget):
-    def __init__(self, on_close, on_reset_all, on_edit_single, on_clear_single) -> None:
+    def __init__(self, on_close, on_reset_all, on_edit_single, on_clear_single, on_toggle_auto) -> None:
         super().__init__()
         self._drag_offset = None
-        self.mode, self.dock_side = "steady", "left"
+        self.mode, self.dock_side = "auto", "left"
         self.is_loading = self.collapsed = self.pills_expanded = False
         self._phase = 0.0
 
@@ -491,8 +495,7 @@ class Overlay(QWidget):
         self.title_lbl = QLabel(); self.title_lbl.setTextFormat(Qt.TextFormat.RichText)
         self.title_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.title_lbl.setStyleSheet("color:#E2E8F0; font-family:'Consolas','Microsoft YaHei UI'; font-size:11px; font-weight:bold;")
-        self.mode_badge = QLabel(); self.mode_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.mode_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.auto_btn = self._mk_btn("AUTO:ON", 54, "开关自动窥屏 (F8)", on_toggle_auto)
 
         self.pills_btn = self._mk_btn("底牌", 32, "展开/收起 2×2 底牌抽屉", self.toggle_pills)
         self.dock_btn = self._mk_btn("⇄", 20, "切换贴左/贴右停靠", self.toggle_dock, _BTN_ICON_QSS)
@@ -508,7 +511,7 @@ class Overlay(QWidget):
             "QPushButton:hover { background:#FF2A6D; color:#FFFFFF; border-color:#FF2A6D; }",
         )
         hr.addWidget(self.status_dot); hr.addWidget(self.title_lbl); hr.addStretch()
-        for w in (self.mode_badge, self.pills_btn, self.dock_btn, self.reset_btn, self.collapse_btn, self.close_btn):
+        for w in (self.auto_btn, self.pills_btn, self.dock_btn, self.reset_btn, self.collapse_btn, self.close_btn):
             hr.addWidget(w)
 
         self.body = QWidget()
@@ -531,7 +534,7 @@ class Overlay(QWidget):
         footer.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         footer.setStyleSheet("QWidget#hudFooter { border-top:1px solid rgba(100,116,139,65); }")
         fr = QHBoxLayout(footer); fr.setContentsMargins(0, 5, 0, 0); fr.setSpacing(6)
-        for k, d in (("F6", "录卡"), ("F8", "稳健"), ("F9", "激进"), ("F10", "隐身"), ("F11", "折叠")):
+        for k, d in (("F8", "自动窥屏"), ("F9", "立即重扫"), ("F10", "隐身"), ("F11", "折叠")):
             fr.addWidget(_make_keycap(k, d))
         fr.addStretch()
 
@@ -572,12 +575,13 @@ class Overlay(QWidget):
             self.title_lbl.setText(f'<span style="color:{t["accent"]};">◈</span> VCS <span style="color:{t["sub"]};">//</span> HUD')
 
     def _apply_theme(self) -> None:
-        t = THEME[self.mode]
+        t = THEME.get(self.mode, THEME["auto"])
         self._update_title()
-        self.mode_badge.setText(t["badge"])
-        self.mode_badge.setStyleSheet(
-            f"background:{t['badge_bg']}; color:{t['accent']}; border:1px solid {t['accent']};"
-            " border-radius:2px; padding:0px 4px; font-family:Consolas; font-size:9px; font-weight:bold;"
+        self.auto_btn.setText(t["badge"])
+        self.auto_btn.setStyleSheet(
+            f"QPushButton {{ background:{t['badge_bg']}; color:{t['accent']}; border:1px solid {t['accent']};"
+            " border-radius:2px; padding:0px 3px; font-family:Consolas; font-size:9px; font-weight:bold; }}"
+            f"QPushButton:hover {{ background:rgba(0,240,255,55); color:#FFFFFF; }}"
         )
         self.status_dot.set_state(t["accent"], 0.5 * (1.0 + math.sin(self._phase)))
         self.update()
@@ -585,7 +589,7 @@ class Overlay(QWidget):
     def _sync_height(self) -> None:
         avail = QApplication.primaryScreen().availableGeometry()
         lx, rx, ty = self.x(), self.x() + self.width(), self.y()
-        for w in (self.body, self.mode_badge, self.dock_btn, self.reset_btn, self.pills_btn):
+        for w in (self.body, self.auto_btn, self.dock_btn, self.reset_btn, self.pills_btn):
             w.setVisible(not self.collapsed)
         if self.collapsed:
             self.collapse_btn.setText("展开")
@@ -733,11 +737,28 @@ def _write_scan_debug(scene: str, viewport: dict, elapsed_ms: float, lines: list
         pass
 
 
-def solve_local(mode: str, bridge: Bridge) -> None:
-    global busy
+def _frame_tile_grid(img: Image.Image) -> np.ndarray:
+    """Downsample frame to 96x54 gray and reshape into 12x6 tile means (float32)."""
+    g = np.asarray(img.convert("L").resize((96, 54), Image.Resampling.BILINEAR), dtype=np.float32)
+    return g.reshape(6, 9, 12, 8).mean(axis=(1, 3))
+
+
+def _auto_tile_diff(a: np.ndarray, b: np.ndarray) -> tuple[float, int]:
+    """Return (trimmed_mean_diff, changed_tiles) ignoring top 15% center sway outliers."""
+    diff = np.abs(a - b)
+    # Exclude central 3D sway tiles only when checking small ambient motion
+    flat = np.sort(diff.ravel())
+    trimmed = float(flat[: int(len(flat) * 0.85)].mean())
+    changed = int((diff > 6.5).sum())
+    return trimmed, changed
+
+
+def solve_local(mode: str, bridge: Bridge, is_auto: bool = False) -> None:
+    global busy, _last_render_sig
     try:
         if not is_ocr_ready():
-            bridge.banner_sig.emit("本地OCR未就绪", ["请检查 models/ 下 PP-OCRv5 ONNX 模型文件是否完整。"])
+            if not is_auto:
+                bridge.banner_sig.emit("本地OCR未就绪", ["请检查 models/ 下 PP-OCRv5 ONNX 模型文件是否完整。"])
             return
         t0 = time.perf_counter()
         img = grab_game_image()
@@ -759,32 +780,11 @@ def solve_local(mode: str, bridge: Bridge) -> None:
         except Exception:
             pass
 
-        if mode == "harvest":
-            total_ms = (time.perf_counter() - t0) * 1000.0
-            h_lines: list[str] = []
-            cards_db = db_snap.get("cards") if isinstance(db_snap.get("cards"), dict) else {}
-            if harvested:
-                for lbl in harvested[:4]:
-                    if lbl.startswith("心得卡:"):
-                        cn = lbl.split(":", 1)[1]
-                        h_lines.append("已编译 " + format_card_dsl_summary(cn, cards_db.get(cn, {})))
-                    else:
-                        h_lines.append(f"已更新图鉴 {lbl}")
-            else:
-                ht = screen_state.get("hovered_tooltip") if isinstance(screen_state.get("hovered_tooltip"), dict) else {}
-                ht_name = str(ht.get("name") or "").strip()
-                if ht_name and ht_name in cards_db:
-                    h_lines.append("库中已有 " + format_card_dsl_summary(ht_name, cards_db[ht_name]))
-                else:
-                    h_lines.append("请将鼠标悬停在【心得卡详情 / 升级预览 / 协议详情】上再按 F6")
-            _write_scan_debug("HARVEST", viewport, total_ms, h_lines, [], screen_state.get("top_bar"), harvested)
-            bridge.result_sig.emit({"scene": "HARVEST", "title": "图鉴采集 ✓" if harvested else "图鉴核验", "lines": h_lines, "grid_lines": [], "elapsed_ms": total_ms})
-            return
-
-        res = solve_tactics(screen_state, db_snap, run_snap, mode=mode)
+        res = solve_tactics(screen_state, db_snap, run_snap, mode="auto")
         total_ms = (time.perf_counter() - t0) * 1000.0
         if not isinstance(res, dict):
-            bridge.banner_sig.emit("本地求解异常", ["求解器返回格式无效。"])
+            if not is_auto:
+                bridge.banner_sig.emit("本地求解异常", ["求解器返回格式无效。"])
             return
 
         scene = str(res.get("scene") or "").strip()
@@ -802,24 +802,89 @@ def solve_local(mode: str, bridge: Bridge) -> None:
                     bridge.state_changed.emit(get_display_pills(current_run, gamedata))
 
         if res.get("skip") or (not lines and not grid_lines):
+            if is_auto:
+                return
             bridge.result_sig.emit(
                 {"scene": scene, "title": title,
-                 "lines": lines or ["当前画面无策略操作点，切入【选人/中继/日程/商店/芯盒】后按 F8/F9。"],
+                 "lines": lines or ["当前画面无策略操作点，切入【选人/中继/日程/商店/芯盒】自动推演。"],
                  "grid_lines": [], "elapsed_ms": total_ms})
             return
+
+        render_sig = (scene, title, tuple(lines), tuple(grid_lines))
+        if is_auto and render_sig == _last_render_sig:
+            return
+        _last_render_sig = render_sig
         bridge.result_sig.emit({"scene": scene, "title": title, "lines": lines, "grid_lines": grid_lines, "elapsed_ms": total_ms})
     except Exception as exc:
-        bridge.banner_sig.emit("本地求解出错", [str(exc)])
+        if not is_auto:
+            bridge.banner_sig.emit("本地求解出错", [str(exc)])
     finally:
         busy = False; bridge.done.emit()
 
 
+def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
+    """Smart F8 auto-pilot watcher (foreground-only, click-boosted settle, zero-flicker)."""
+    prev_grid: np.ndarray | None = None
+    last_analyzed_grid: np.ndarray | None = None
+    last_scan_ts = 0.0
+    last_click_ts = 0.0
+    stable_ticks = 0
+    while not _stop_event.is_set():
+        time.sleep(0.20)
+        if not auto_enabled or not overlay_ref.isVisible() or busy:
+            stable_ticks = 0
+            continue
+        try:
+            ov_hwnd = int(overlay_ref.winId())
+        except Exception:
+            ov_hwnd = 0
+        if not is_game_foreground(ov_hwnd):
+            stable_ticks = 0
+            continue
+        now = time.monotonic()
+        # Passive read-only left mouse button check (click-boosted settle, zero simulation)
+        try:
+            if ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000:
+                last_click_ts = now
+        except Exception:
+            pass
+        if _force_auto_rescan.is_set():
+            _force_auto_rescan.clear()
+            last_analyzed_grid = None
+        try:
+            cur_grid = _frame_tile_grid(grab_game_image())
+        except Exception:
+            continue
+        if prev_grid is None:
+            prev_grid = cur_grid
+            stable_ticks = 1
+            continue
+        step_diff, step_changed = _auto_tile_diff(cur_grid, prev_grid)
+        prev_grid = cur_grid
+        if step_diff < 1.8 and step_changed <= 2:
+            stable_ticks += 1
+        else:
+            stable_ticks = 0
+            continue
+        need_ticks = 2 if (now - last_click_ts) <= 1.2 else 3
+        if stable_ticks < need_ticks or (now - last_scan_ts) < 0.55:
+            continue
+        if last_analyzed_grid is not None:
+            ana_diff, ana_changed = _auto_tile_diff(cur_grid, last_analyzed_grid)
+            if ana_diff < 4.0 and ana_changed < 4:
+                continue
+        last_analyzed_grid = cur_grid
+        last_scan_ts = now
+        stable_ticks = 0
+        bridge.trigger.emit("auto", True)
+
+
 def main() -> None:
-    global busy
+    global busy, auto_enabled
     sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
     sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.106")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.107")
     except Exception:
         pass
 
@@ -833,6 +898,7 @@ def main() -> None:
         gamedata.clear(); gamedata.update(load_gamedata())
         current_run.clear(); current_run.update(load_current_run())
         init_pills = get_display_pills(current_run, gamedata)
+    warmup_ocr_async()
 
     tray = QSystemTrayIcon(icon, app); tray.setToolTip(f"VCS v{APP_VERSION} (Pure Local Offline)")
 
@@ -899,18 +965,30 @@ def main() -> None:
         overlay.update_state_view(snap)
 
     def on_reset_all() -> None:
-        global state_epoch
+        global state_epoch, _last_render_sig
         with state_lock:
             state_epoch += 1
+            _last_render_sig = None
             fresh = reset_current_run()
             current_run.clear(); current_run.update(fresh)
             snap = get_display_pills(current_run, gamedata)
+        _force_auto_rescan.set()
         overlay.update_state_view(snap); overlay.set_banner(*RESET_BANNER)
 
     obs_capture_mode = False
+
+    def on_toggle_auto() -> None:
+        global auto_enabled
+        auto_enabled = not auto_enabled
+        overlay.set_mode("auto" if auto_enabled else "paused")
+        if auto_enabled:
+            _force_auto_rescan.set()
+            on_trigger("auto", False)
+
     overlay = Overlay(
         quit_app, on_reset_all,
         lambda k: _mutate_pill(k, False), lambda k: _mutate_pill(k, True),
+        on_toggle_auto,
     )
     overlay.setWindowIcon(icon); overlay.update_state_view(init_pills)
     overlay.show(); apply_win32(int(overlay.winId()), exclude_from_capture=not obs_capture_mode)
@@ -921,22 +999,18 @@ def main() -> None:
     bridge.state_changed.connect(overlay.update_state_view)
     bridge.done.connect(lambda: overlay.set_loading(False))
 
-    def on_trigger(mode: str) -> None:
+    def on_trigger(mode: str, is_auto: bool = False) -> None:
         global busy
         if busy:
             return
         busy = True
-        if overlay.collapsed:
-            overlay.toggle_collapse()
-        overlay.set_mode(mode)
-        msg = (
-            "图鉴采集中 // 编译【悬停词条/协议】写入 gamedata.json..." if mode == "harvest"
-            else ("过载推演中 // 联合求解【激进红线与边界组合】..." if mode == "aggressive"
-                  else "本地推演中 // 联合求解【稳健保底最优解】...")
-        )
-        overlay.set_banner("采集中" if mode == "harvest" else "推演中", [msg])
-        overlay.set_loading(True)
-        threading.Thread(target=solve_local, args=(mode, bridge), daemon=True).start()
+        if not is_auto:
+            if overlay.collapsed:
+                overlay.toggle_collapse()
+            overlay.set_mode("auto" if auto_enabled else "paused")
+            overlay.set_banner("推演中", ["本地推演中 // 正在识别当前界面并联合求解..."])
+            overlay.set_loading(True)
+        threading.Thread(target=solve_local, args=(mode, bridge, is_auto), daemon=True).start()
 
     def on_toggle() -> None:
         overlay.setVisible(not overlay.isVisible())
@@ -973,16 +1047,18 @@ def main() -> None:
     tray.show()
 
     bridge.trigger.connect(on_trigger)
+    bridge.toggle_auto.connect(on_toggle_auto)
     bridge.toggle.connect(on_toggle)
     bridge.collapse_sig.connect(overlay.toggle_collapse)
     bridge.quit_sig.connect(quit_app)
 
-    keyboard.add_hotkey("f6", lambda: bridge.trigger.emit("harvest"))
-    keyboard.add_hotkey("f8", lambda: bridge.trigger.emit("steady"))
-    keyboard.add_hotkey("f9", lambda: bridge.trigger.emit("aggressive"))
+    keyboard.add_hotkey("f8", lambda: bridge.toggle_auto.emit())
+    keyboard.add_hotkey("f9", lambda: bridge.trigger.emit("auto", False))
     keyboard.add_hotkey("f10", lambda: bridge.toggle.emit())
     keyboard.add_hotkey("f11", lambda: bridge.collapse_sig.emit())
     keyboard.add_hotkey("ctrl+f12", lambda: bridge.quit_sig.emit())
+
+    threading.Thread(target=auto_watch_loop, args=(bridge, overlay), daemon=True, name="vcs-auto-watch").start()
 
     sys.exit(app.exec())
 
