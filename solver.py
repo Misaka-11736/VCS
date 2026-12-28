@@ -1,18 +1,29 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.7 deterministic local tactical solver (pure stdlib, < 45 ms)."""
+"""VCS v1.0.8 deterministic local tactical solver (pure stdlib, < 45 ms)."""
 
 from __future__ import annotations
 
+import copy
 import itertools
 import re
 import time
 from typing import Any
 
-from corebox_solver import evaluate_cards_on_masks, extract_board_and_bag_specs, resolve_card_spec, solve_core_box
+from corebox_solver import (
+    _BLOCKS,
+    _match_preset,
+    build_board_layout_payload,
+    evaluate_cards_on_masks,
+    extract_board_and_bag_specs,
+    resolve_card_spec,
+    solve_core_box,
+)
 from schedule_solver import solve_schedule_plan
 from store import (
     ONBOARDING_KEYS,
     TALENT_KEYS,
+    _dedupe_strs,
+    _normalize_run,
     compute_active_modifiers,
     compute_team_talents,
     evaluate_protocol_at,
@@ -311,6 +322,7 @@ def _out(
     t0: float,
     *,
     grid_lines: list[str] | None = None,
+    board_layout: dict[str, Any] | None = None,
     core_box_meta: dict[str, Any] | None = None,
     run_patch: dict[str, Any] | None = None,
     state_patch: dict[str, Any] | None = None,
@@ -321,12 +333,188 @@ def _out(
         "title": title,
         "lines": [ln for ln in lines if ln],
         "grid_lines": list(grid_lines or []),
+        "board_layout": dict(board_layout) if isinstance(board_layout, dict) and board_layout else None,
         "core_box_meta": dict(core_box_meta or {}),
         "run_patch": dict(run_patch or {}),
         "state_patch": dict(state_patch or {}),
         "skip": skip,
         "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
     }
+
+
+def _preview_run(run: dict[str, Any], run_patch: dict[str, Any] | None, db: dict[str, Any]) -> dict[str, Any]:
+    """In-memory preview of current_run after applying run_patch (no disk write)."""
+    eff = _normalize_run(copy.deepcopy(run), db)
+    if not isinstance(run_patch, dict):
+        return eff
+    tb = run_patch.get("team_board")
+    if isinstance(tb, dict):
+        eff["onboarding"]["team"] = True
+        cap = resolve_char_alias(_s(tb.get("captain")), db)
+        if cap:
+            eff["captain"] = cap
+        cb = _d(tb.get("captain_buff"))
+        if _s(cb.get("name")):
+            eff["captain_buff"]["name"] = _s(cb.get("name"))
+        if _s(cb.get("effect")):
+            eff["captain_buff"]["effect"] = _s(cb.get("effect"))
+        mems = []
+        for m in _l(tb.get("members")):
+            if isinstance(m, dict):
+                nm = resolve_char_alias(_s(m.get("name")), db)
+                if nm:
+                    mems.append(nm)
+                    if isinstance(m.get("talents"), dict) and m["talents"]:
+                        eff["member_talents"].setdefault(nm, {}).update(m["talents"])
+                    st = {k: _i(m[k]) for k in ("will", "logic", "sense", "stress") if m.get(k) is not None}
+                    if st:
+                        eff["member_stats"].setdefault(nm, {}).update(st)
+            elif isinstance(m, str) and m.strip():
+                mems.append(resolve_char_alias(m, db))
+        if mems:
+            eff["members"] = mems
+        if isinstance(tb.get("team_talents"), dict) and len(tb["team_talents"]) == 4:
+            eff["team_talents"] = dict(tb["team_talents"])
+        if _i(tb.get("passive_record_score")) > 0:
+            eff["record_score"] = _i(tb["passive_record_score"])
+        if _i(tb.get("passive_challenge_level")) > 0:
+            eff["challenge_level"] = _i(tb["passive_challenge_level"])
+    sub = run_patch.get("team_board_subtab")
+    if isinstance(sub, dict):
+        tab = _s(sub.get("tab")).lower()
+        if tab == "protocol":
+            eff["onboarding"]["protocol"] = True
+            pnames = []
+            for p in _l(sub.get("protocols")):
+                pd = _d(p)
+                pn = _s(pd.get("name"))
+                if pn and pn.upper() != "NONE":
+                    pnames.append(pn)
+                    eff["protocol_details"][pn] = {
+                        "level": _i(pd.get("level")), "stars": _i(pd.get("stars")),
+                        "rarity": _s(pd.get("rarity")), "effect": _s(pd.get("effect")),
+                    }
+            if pnames:
+                eff["run_protocols"] = _dedupe_strs(pnames)
+        elif tab == "relay":
+            eff["onboarding"]["relay"] = True
+            eff["relay_cards"] = [dict(c) for c in _l(sub.get("cards")) if isinstance(c, dict) and _s(c.get("name"))]
+        elif tab == "record":
+            eff["onboarding"]["record"] = True
+            if _i(sub.get("record_score")) > 0:
+                eff["record_score"] = _i(sub["record_score"])
+            if isinstance(sub.get("record_modifiers"), dict) and sub["record_modifiers"]:
+                eff["record_modifiers"] = copy.deepcopy(sub["record_modifiers"])
+        elif tab == "level":
+            if _i(sub.get("challenge_level")) > 0:
+                eff["challenge_level"] = _i(sub["challenge_level"])
+        if _i(sub.get("passive_record_score")) > 0:
+            eff["record_score"] = _i(sub["passive_record_score"])
+        if _i(sub.get("passive_challenge_level")) > 0:
+            eff["challenge_level"] = _i(sub["passive_challenge_level"])
+    if _i(run_patch.get("record_score")) > 0:
+        eff["record_score"] = _i(run_patch["record_score"])
+    if _i(run_patch.get("challenge_level")) > 0:
+        eff["challenge_level"] = _i(run_patch["challenge_level"])
+    if isinstance(run_patch.get("run_protocols"), list) and run_patch["run_protocols"]:
+        eff["run_protocols"] = _dedupe_strs(run_patch["run_protocols"]) if run_patch.get("replace_run_protocols") else _dedupe_strs(list(eff.get("run_protocols") or []) + list(run_patch["run_protocols"]))
+    return eff
+
+
+def _build_run_dossier_lines(eff_run: dict[str, Any], db: dict[str, Any]) -> list[str]:
+    """Unified 6-line Run Dossier covering all 7 synchronized items."""
+    lines: list[str] = []
+    # 1) 选了谁
+    mems = [_s(m) for m in _l(eff_run.get("members")) if _s(m)]
+    cap = resolve_char_alias(_s(eff_run.get("captain")), db)
+    cb_name = _s(_d(eff_run.get("captain_buff")).get("name"))
+    if mems:
+        t_str = compute_team_talents(mems, db, _d(eff_run.get("member_talents")), _d(eff_run.get("team_talents")))
+        cap_tag = f"★{_short(cap)}" + (f"·{cb_name}" if cb_name else "") if cap else "队长待定"
+        roster_str = "/".join(_short(n) for n in mems[:4])
+        lines.append(f"【选了谁】{len(mems)}人({cap_tag}) {roster_str}" + (f" | {t_str}" if t_str else ""))
+    else:
+        lines.append("【选了谁】待同步 → 点底栏【参赛队伍】")
+
+    # 2) 参赛记录 & 加成
+    ob = _d(eff_run.get("onboarding"))
+    rs = _i(eff_run.get("record_score"))
+    rm = _d(eff_run.get("record_modifiers"))
+    if ob.get("record"):
+        mod_txt = _format_mods_brief(rm) if rm else "无额外增减 ✓"
+        lines.append(f"【参赛记录】评分 {rs or '?'} | 加成: {mod_txt}")
+    else:
+        lines.append(f"【参赛记录】评分 {rs or '待扫'} (点底栏【参赛记录】同步信念加成)")
+
+    # 3) 中继空间心得卡
+    rc = [c for c in _l(eff_run.get("relay_cards")) if isinstance(c, dict) and _s(c.get("name"))]
+    if ob.get("relay"):
+        if rc:
+            c_tags = [f"{_s(c['name'])}(Lv.{_i(c['level'])})" if _i(c.get("level")) > 0 else _s(c["name"]) for c in rc[:5]]
+            lines.append(f"【中继心得】已选{len(rc)}张: " + "、".join(c_tags))
+        else:
+            lines.append("【中继心得】未带初始心得卡(0张) ✓")
+    else:
+        lines.append("【中继心得】待同步 → 点底栏【中继空间】")
+
+    # 4) 挑战等级
+    clv = _i(eff_run.get("challenge_level"))
+    lines.append(f"【挑战等级】LV.{clv}" if clv > 0 else "【挑战等级】待同步 → 点底栏【挑战等级】")
+
+    # 5) 本局协议
+    pdet = _d(eff_run.get("protocol_details"))
+    rprotos = _dedupe_strs(_l(eff_run.get("run_protocols")))
+    if rprotos:
+        p_tags = []
+        for pn in rprotos[:4]:
+            pd = _d(pdet.get(pn))
+            ev = evaluate_protocol_at(pn, level=_i(pd.get("level")), stars=_i(pd.get("stars")), db=db)
+            if ev["found"]:
+                br = _format_mods_brief(ev["active_modifiers"])
+                p_tags.append(f"{pn} LV.{ev['level']}" + (f"({br})" if br else ""))
+            else:
+                p_tags.append(pn)
+        lines.append("【本局协议】" + "；".join(p_tags))
+    elif ob.get("protocol"):
+        lines.append("【本局协议】未选附加协议(0) ✓")
+    else:
+        lines.append("【本局协议】待同步 → 点底栏【协议】")
+
+    # 6) 默认携带协议
+    def_protos = _dedupe_strs(_l(db.get("equipped_protocol_skills")))
+    max_p = get_stream_max_people(eff_run, db)
+    if def_protos:
+        d_tags = []
+        for dn in def_protos[:4]:
+            ev = evaluate_protocol_at(dn, db=db)
+            if ev["found"]:
+                br = _format_mods_brief(ev["active_modifiers"])
+                lv_s = f" LV.{ev['level']}" if _i(_d(_d(db.get("protocols")).get(dn)).get("user_level")) > 0 else ""
+                d_tags.append(f"{dn}{lv_s}" + (f"({br})" if br else ""))
+            else:
+                d_tags.append(dn)
+        lines.append(f"【默认协议】" + "；".join(d_tags) + f" ➔ 总同播上限 {max_p} 人")
+    else:
+        lines.append(f"【默认协议】未录入(到大厅【可装备协议技能】停半秒自动记) | 同播上限 {max_p} 人")
+    return lines
+
+
+def _estimate_unlock_k_from_run(run: dict[str, Any], db: dict[str, Any], box_name: str) -> int:
+    """Return total extra unlockable cells above preset init_unlocked."""
+    ubk = _i(run.get("unlocked_budget_k"))
+    if ubk > 0:
+        return ubk
+    _, init_unlocked, _, _, _ = _match_preset(box_name, db, "pve")
+    mstats = _d(run.get("member_stats"))
+    team_sense = sum(_i(_d(v).get("sense")) for v in mstats.values())
+    but = _d(_d(db.get("cultivation_rules")).get("board_unlock_tables"))
+    tbl_key = "cunhaojian_pve" if "村好剑" in (box_name or "") else "standard_pve"
+    raw_tbl = _l(but.get(tbl_key))
+    total_slots = init_unlocked.bit_count()
+    for pair in raw_tbl:
+        if isinstance(pair, (list, tuple)) and len(pair) >= 2 and team_sense >= _i(pair[1]):
+            total_slots = max(total_slots, _i(pair[0]))
+    return max(2, total_slots - init_unlocked.bit_count())
 
 
 # ---------------------------------------------------------------------------
@@ -391,6 +579,15 @@ def auto_harvest_gamedata(screen_state: dict[str, Any], gamedata: dict[str, Any]
                 if subs:
                     entry["sub_skills"] = subs
             patch.setdefault("protocols", {})[pn] = entry
+
+    elif scene == "PROTOCOL_EQUIP":
+        pe = _d(screen_state.get("protocol_equip"))
+        eq_cards = [c for c in _l(pe.get("cards")) if isinstance(c, dict) and c.get("equipped") and _s(c.get("name"))]
+        if eq_cards:
+            eq_sum = sum(_i(c.get("cost")) for c in eq_cards)
+            used_cap = _i(pe.get("used_cap"))
+            patch["equipped_protocol_skills"] = [_s(c["name"]) for c in eq_cards]
+            patch["equipped_protocol_replace"] = bool(used_cap > 0 and eq_sum >= used_cap)
 
     elif scene == "TEAM_BOARD_SUBTAB":
         sub = _d(screen_state.get("team_board_subtab"))
@@ -466,13 +663,6 @@ def _solve_team_board(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any
             weak = min(sums, key=lambda k: sums[k])
             gap_line = f"属性总览: 意志{sums['will']} / 逻辑{sums['logic']} / 感知{sums['sense']} (偏弱:{lbl[weak]})"
 
-    lines = [
-        f"【阵容】{len(names)}人(队:{_short(cap) or '待定'}): {roster_str} | {t_str}",
-        f"【队长技】{bn}" + (f" — {be}" if be else "") if bn else "【队长技】未识别到队长技能描述",
-    ]
-    if gap_line:
-        lines.append(gap_line)
-
     run_patch = {
         "team_board": {
             "captain": cap,
@@ -487,7 +677,11 @@ def _solve_team_board(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any
         "leader_skills": f"★{_short(cap)} | {bn}" if (cap and bn) else (f"★{_short(cap)}" if cap else ""),
         "roster_talent": t_str if t_str != "才艺待识别" else roster_str,
     }
-    return _out("TEAM_BOARD", "参赛队伍 · 建档", lines, t0, run_patch=run_patch, state_patch=state_patch)
+    eff_run = _preview_run(run, run_patch, db)
+    dossier = _build_run_dossier_lines(eff_run, db)
+    if gap_line:
+        dossier.append(gap_line)
+    return _out("TEAM_BOARD", "参赛队伍 · 建档", dossier, t0, run_patch=run_patch, state_patch=state_patch)
 
 
 def _tooltip_db_confirm_line(ss: dict[str, Any], db: dict[str, Any]) -> str:
@@ -633,11 +827,28 @@ def _solve_subtab(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t
         lines.append("【团队看板】子页未分类，请切至【参赛记录/中继空间/协议】")
         title = "团队看板"
 
-    return _out("TEAM_BOARD_SUBTAB", title, lines, t0, run_patch=run_patch, state_patch=state_patch)
+    eff_run = _preview_run(run, run_patch, db)
+    dossier = _build_run_dossier_lines(eff_run, db)
+    if tab == "relay" and len(lines) >= 2:
+        dossier.append(lines[-1])
+    elif tab == "protocol" and any("已在数据库" in ln for ln in lines):
+        dossier.insert(0, "【协议库 ✓ 已在数据库】本局协议已同步")
+    return _out("TEAM_BOARD_SUBTAB", title, dossier, t0, run_patch=run_patch, state_patch=state_patch)
 
 
 def _solve_schedule(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], mode: str, t0: float) -> dict[str, Any]:
     res = solve_schedule_plan(ss, db, run, mode=mode)
+    if _s(ss.get("scene")) == "MATCH_DAY_BASE":
+        bag_seed = _l(run.get("owned_cards")) or _l(run.get("relay_cards"))
+        if bag_seed:
+            bname = _s(run.get("core_box_name")) or "三角进攻"
+            uk = _estimate_unlock_k_from_run(run, db, bname)
+            preview_cb = solve_core_box(
+                {"core_box_name": bname, "unlockable_k": uk, "bag_cards": bag_seed},
+                run, db, mode="auto",
+            )
+            if preview_cb.get("board_layout"):
+                res["board_layout"] = preview_cb["board_layout"]
     res["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
     return res
 
@@ -784,9 +995,10 @@ def _solve_shop(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0:
                     "ds": ev_j["total_stars"] - s0,
                     "sells": sells_used,
                     "placed": [
-                        {"name": sp["name"], "r": cell // 6 + 1, "c": cell % 6 + 1, "stars": ev_j["card_stars"][pi]}
+                        {"name": sp["name"], "attr": sp["attr"], "level": sp["level"], "r": cell // 6 + 1, "c": cell % 6 + 1, "stars": ev_j["card_stars"][pi]}
                         for pi, (cell, sp) in enumerate(res_j["placed"])
                     ],
+                    "winning_state": res_j.get("winning_state"),
                 }
 
     # Build crisp output lines
@@ -850,7 +1062,31 @@ def _solve_shop(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0:
         run_patch["core_box_name"] = box_name
     if _i(sh.get("stars")) > 0:
         run_patch["stars"] = _i(sh.get("stars"))
-    return _out("SHOP_CORE_BOX", f"商店 · {box_name or '芯盒'} (联合ΔV)", lines, t0, grid_lines=grid_lines, run_patch=run_patch)
+    if base_specs:
+        run_patch["owned_cards"] = [{"name": s["name"], "attr": s["attr"], "level": s["level"]} for s in base_specs]
+    if _i(cb_res.get("spent_plus_k")) > 0:
+        run_patch["unlocked_budget_k"] = _i(cb_res["spent_plus_k"])
+    shop_bl = eval_res.get("board_layout")
+    ws = best_plan.get("winning_state")
+    if ws is not None and best_plan.get("placed"):
+        final_m, _cc, f_blocks, sp_mask = ws
+        fp_ws = [
+            {"slot": si + 1, "name": fb[0], "r": _BLOCKS[fb[1]][0] + 1, "c": _BLOCKS[fb[1]][1] + 1}
+            for si, fb in enumerate(f_blocks)
+        ]
+        shop_bl = build_board_layout_payload(
+            box_name=box_name,
+            pred_stars=s0 + max(0, best_plan["ds"]),
+            suggest_reset=bool(cb_res.get("suggest_reset")),
+            unlock_count=len(cb_res.get("unlock_order") or []),
+            unlock_k_target=_i(cb_res.get("unlock_k_target")),
+            fighter_placements=fp_ws,
+            card_placements=best_plan["placed"],
+            base_mask=final_m,
+            added_cells=[],
+            special_mask=sp_mask,
+        )
+    return _out("SHOP_CORE_BOX", f"商店 · {box_name or '芯盒'} (联合ΔV)", lines, t0, grid_lines=grid_lines, board_layout=shop_bl, run_patch=run_patch)
 
 
 def _solve_core_box_scene(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], mode: str, t0: float) -> dict[str, Any]:
@@ -910,9 +1146,14 @@ def _solve_core_box_scene(ss: dict[str, Any], db: dict[str, Any], run: dict[str,
         "score": cb_res["score"],
         "solver_ms": cb_res["elapsed_ms"],
     }
-    run_patch = {"core_box_name": box_name}
+    run_patch: dict[str, Any] = {"core_box_name": box_name}
     if _i(cb_state.get("stars")) > 0:
         run_patch["stars"] = _i(cb_state.get("stars"))
+    owned_list = extract_board_and_bag_specs(cb_state, run, db, exclude_in_cart=True)
+    if owned_list:
+        run_patch["owned_cards"] = [{"name": s["name"], "attr": s["attr"], "level": s["level"]} for s in owned_list]
+    if _i(cb_res.get("spent_plus_k")) > 0:
+        run_patch["unlocked_budget_k"] = _i(cb_res["spent_plus_k"])
     state_patch = {"core_gap": f"{box_name} {fit}/{ftgt}人 ☆{pred_s}"}
     return _out(
         "CORE_BOX",
@@ -920,6 +1161,7 @@ def _solve_core_box_scene(ss: dict[str, Any], db: dict[str, Any], run: dict[str,
         lines,
         t0,
         grid_lines=cb_res["grid_lines"],
+        board_layout=cb_res.get("board_layout"),
         core_box_meta=meta,
         run_patch=run_patch,
         state_patch=state_patch,
@@ -965,23 +1207,9 @@ def _solve_protocol_warehouse(ss: dict[str, Any], db: dict[str, Any], run: dict[
 
 def _solve_pre_run_overview(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:
     ov = _d(ss.get("pre_run_overview"))
-    n_proto = len(_d(db.get("protocols")))
-    n_card = len(_d(db.get("cards")))
     rs = _i(ov.get("record_score"))
     clv = _i(ov.get("challenge_level"))
     protos = [_d(p) for p in _l(ov.get("protocols")) if isinstance(p, dict) and _s(p.get("name"))]
-    lines = [
-        f"【数据库就绪 ✓】已收录 {n_proto} 协议 / {n_card} 心得卡 | 记录分{rs or '?'} · LV.{clv or '?'}",
-    ]
-    if protos:
-        p_parts = []
-        for p in protos[:3]:
-            ev = evaluate_protocol_at(_s(p["name"]), level=_i(p.get("level")), db=db)
-            tag = f"{_s(p['name'])} LV.{ev['level']}"
-            brief = _format_mods_brief(ev["active_modifiers"]) if ev["found"] else ""
-            p_parts.append(f"{tag}({brief})" if brief else tag)
-        lines.append("【当前协议】" + "；".join(p_parts))
-    lines.append("【下一步】点【修改】调整阵容/协议，确认后直接【出发】")
     run_patch: dict[str, Any] = {}
     if rs > 0:
         run_patch["record_score"] = rs
@@ -989,7 +1217,11 @@ def _solve_pre_run_overview(ss: dict[str, Any], db: dict[str, Any], run: dict[st
         run_patch["challenge_level"] = clv
     if protos:
         run_patch["run_protocols"] = [_s(p["name"]) for p in protos]
-    return _out("PRE_RUN_OVERVIEW", "赛前总览 · 整备就绪", lines, t0, run_patch=run_patch)
+        run_patch["replace_run_protocols"] = True
+    eff_run = _preview_run(run, run_patch, db)
+    lines = _build_run_dossier_lines(eff_run, db)
+    lines.append("【下一步】点【修改】调整阵容/协议，确认后点【出发】")
+    return _out("PRE_RUN_OVERVIEW", "赛前总览 · 7项底牌", lines, t0, run_patch=run_patch)
 
 
 def _solve_protocol_equip(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:
@@ -1071,7 +1303,7 @@ def _solve_combat_style(ss: dict[str, Any], db: dict[str, Any], run: dict[str, A
     return _out("COMBAT_STYLE", "流派切换", lines, t0)
 
 
-def _solve_queue_strategy(ss: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:
+def _solve_queue_strategy(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:
     qs = _d(ss.get("queue_strategy"))
     ef = _norm_attr(qs.get("enemy_first_strategy"))
     of = _norm_attr(qs.get("our_strategy"))
@@ -1079,14 +1311,14 @@ def _solve_queue_strategy(ss: dict[str, Any], run: dict[str, Any], t0: float) ->
     burst = _s(qs.get("burst_rule"))
     or_v, er_v = _i(qs.get("our_rating")), _i(qs.get("enemy_rating"))
     hdr = f"【{rnd} · 爆点:{burst}】" if (rnd and burst) else (f"【{rnd}】" if rnd else "【克制环】")
-    lines = [f"{hdr}破招 > 格挡 > 会心 > 闪避 > 破招"]
-    if ef and ef in COUNTERED_BY:
-        need = COUNTERED_BY[ef]
+    lines = [f"{hdr}破招 > 格挡 > 会心 > 闪避 > 破招（用过的策略后续小局不可再用）"]
+    need = COUNTERED_BY.get(ef, "") if ef else ""
+    if need:
         rt_txt = f" ({or_v} VS {er_v})" if (or_v > 0 and er_v > 0) else ""
         if of == need:
             lines.append(f"【首发克制】已用【{of}】完克敌方【{ef}】{rt_txt}，直接开战！")
         else:
-            lines.append(f"【首发克制】敌方【{ef}】 ➔ 我方切【{need}】克制碾压{rt_txt} (可点左上返回→编辑芯盒)")
+            lines.append(f"【首发克制】敌方【{ef}】 ➔ 我方切【{need}】克制碾压{rt_txt}（点【编辑芯盒】微调）")
     else:
         lines.append("【首发克制】未识敌方首发，优先保留主力克制策略")
     slots = _l(qs.get("slots"))
@@ -1098,8 +1330,18 @@ def _solve_queue_strategy(ss: dict[str, Any], run: dict[str, Any], t0: float) ->
             used = "/".join(str(x) for x in _l(sd.get("used_strategies")))
             info.append(f"{nm}(已用:{used})" if used else nm)
         lines.append("【顺位】" + "  ".join(info))
-    state_patch = {"intel_note": f"敌首发{ef}→克制{COUNTERED_BY[ef]}"} if ef in COUNTERED_BY else {}
-    return _out("QUEUE_STRATEGY", f"{rnd or '队列策略'} · 克制", lines, t0, state_patch=state_patch)
+    # Always compute & attach graphical 6x6 pre-battle Core Box layout
+    bname = _s(run.get("core_box_name")) or "三角进攻"
+    uk = _estimate_unlock_k_from_run(run, db, bname)
+    bag_seed = _l(run.get("owned_cards")) or _l(run.get("relay_cards"))
+    q_cb = solve_core_box(
+        {"core_box_name": bname, "unlockable_k": uk, "bag_cards": bag_seed},
+        run, db, mode="auto", counter_attr=(need or of),
+    )
+    bl = q_cb.get("board_layout")
+    lines.append(f"【临战芯盒】《{bname}》预计☆{q_cb.get('pred_stars', 0)} — 若未按此摆，点【编辑芯盒】按上方6×6图开格装填")
+    state_patch = {"intel_note": f"敌首发{ef}→克制{need}"} if need else {}
+    return _out("QUEUE_STRATEGY", f"{rnd or '队列策略'} · 克制与芯盒", lines, t0, board_layout=bl, state_patch=state_patch)
 
 
 def _solve_companion(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:
@@ -1196,8 +1438,12 @@ def _solve_today_itinerary(ss: dict[str, Any], db: dict[str, Any], run: dict[str
     if alerts:
         lines.append("【警报】" + "、".join(alerts) + "（次日优先控压/情绪管理）")
     else:
-        lines.append("【下一步】点击空白处进入下一天并按 F8/F9 排班")
-    run_patch = {"member_stats": m_stats} if m_stats else {}
+        lines.append("【下一步】点击空白处进入下一天，自动引导看【直播】排班")
+    run_patch: dict[str, Any] = {
+        "day_plan_cache": {"days_left": 0, "streams": [], "scanned_members": list(m_stats.keys())},
+    }
+    if m_stats:
+        run_patch["member_stats"] = m_stats
     return _out("TODAY_ITINERARY", "今日行程 · 自动同步", lines, t0, run_patch=run_patch)
 
 
@@ -1322,7 +1568,7 @@ def solve_tactics(
     if scene == "COMBAT_STYLE":
         return _solve_combat_style(ss, db, run, t0)
     if scene == "QUEUE_STRATEGY":
-        return _solve_queue_strategy(ss, run, t0)
+        return _solve_queue_strategy(ss, db, run, t0)
     if scene == "COMPANION_PICK":
         return _solve_companion(ss, db, run, t0)
     if scene == "SETTLEMENT":

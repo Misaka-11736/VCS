@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.7 local game knowledge base & current-run persistence (pure stdlib)."""
+"""VCS v1.0.8 local game knowledge base & current-run persistence (pure stdlib)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def app_dir() -> str:
     return os.path.dirname(os.path.abspath(__file__))
 
 
-APP_VERSION = "1.0.7"
+APP_VERSION = "1.0.8"
 
 
 def bump_version_base10(ver: str) -> str:
@@ -465,7 +465,9 @@ def compute_active_modifiers(current_run: dict[str, Any], gamedata: dict[str, An
 
     pdet = run.get("protocol_details") if isinstance(run.get("protocol_details"), dict) else {}
     rprotos = run.get("run_protocols") if isinstance(run.get("run_protocols"), list) else []
-    active_pnames = _dedupe_strs(rprotos) if rprotos else _dedupe_strs(db.get("equipped_protocol_skills") or [])
+    default_protos = db.get("equipped_protocol_skills") if isinstance(db.get("equipped_protocol_skills"), list) else []
+    # Dual-track: BOTH hall default-equipped protocols AND run-selected extra protocols apply simultaneously!
+    active_pnames = _dedupe_strs(list(default_protos) + list(rprotos))
 
     for pn in active_pnames:
         det = pdet.get(pn) if isinstance(pdet.get(pn), dict) else {}
@@ -701,6 +703,8 @@ def _empty_run() -> dict[str, Any]:
         "challenge_level": 0,
         "core_box_name": "",
         "stars": 0,
+        "unlocked_budget_k": 0,
+        "day_plan_cache": {"days_left": 0, "streams": [], "scanned_members": []},
         "onboarding": {k: False for k in ONBOARDING_KEYS},
         "run_state": {k: "" for k in RUN_STATE_KEYS},
         "resources": {},
@@ -773,9 +777,19 @@ def _normalize_run(raw: Any, db: dict[str, Any] | None = None) -> dict[str, Any]
     run["relay_cards"] = _clean_relay_cards(raw.get("relay_cards"))
     if isinstance(raw.get("owned_cards"), list):
         run["owned_cards"] = [copy.deepcopy(c) for c in raw["owned_cards"] if isinstance(c, dict) and _clean_str(c.get("name"))]
-    for ik in ("record_score", "challenge_level", "stars"):
+    for ik in ("record_score", "challenge_level", "stars", "unlocked_budget_k"):
         iv = raw.get(ik)
         run[ik] = int(iv) if isinstance(iv, (int, float)) and not isinstance(iv, bool) and iv >= 0 else 0
+    dpc = raw.get("day_plan_cache")
+    if isinstance(dpc, dict):
+        dl_c = dpc.get("days_left")
+        st_c = dpc.get("streams") if isinstance(dpc.get("streams"), list) else []
+        sm_c = dpc.get("scanned_members") if isinstance(dpc.get("scanned_members"), list) else []
+        run["day_plan_cache"] = {
+            "days_left": int(dl_c) if isinstance(dl_c, (int, float)) and not isinstance(dl_c, bool) and dl_c >= 0 else 0,
+            "streams": [copy.deepcopy(x) for x in st_c if isinstance(x, dict) and _clean_str(x.get("title"))],
+            "scanned_members": _dedupe_strs(sm_c),
+        }
     # Accept legacy core_box key seamlessly
     run["core_box_name"] = _clean_str(raw.get("core_box_name") or raw.get("core_box"))
     ob = raw.get("onboarding")
@@ -1210,6 +1224,16 @@ def upsert_gamedata(patch: dict[str, Any]) -> list[str]:
             if not had or entry != before:
                 target[name] = entry
                 labels.append(f"{section_label}:{name}")
+    # Accept dual-track hall default-equipped protocols
+    eq_in = patch.get("equipped_protocol_skills")
+    if isinstance(eq_in, list):
+        cleaned_eq = _dedupe_strs(eq_in)
+        if cleaned_eq:
+            old_eq = _dedupe_strs(db.get("equipped_protocol_skills") or [])
+            new_eq = cleaned_eq if patch.get("equipped_protocol_replace") else _dedupe_strs(old_eq + cleaned_eq)
+            if new_eq != old_eq:
+                db["equipped_protocol_skills"] = new_eq
+                labels.append("默认协议:" + "/".join(new_eq))
     if labels:
         save_gamedata(db)
     return labels
@@ -1396,7 +1420,7 @@ def apply_run_patch(
                             "effect": _clean_str(p.get("effect")),
                         }
                     if pnames:
-                        norm["run_protocols"] = _dedupe_strs(norm["run_protocols"] + pnames)
+                        norm["run_protocols"] = _dedupe_strs(pnames)
                     norm["protocol_effects"] = _parse_protocol_effects(
                         norm["protocol_details"], norm["protocol_effects"], norm["run_protocols"]
                     )
@@ -1415,6 +1439,13 @@ def apply_run_patch(
                 cl = st_sub.get("challenge_level")
                 if isinstance(cl, (int, float)) and not isinstance(cl, bool) and cl > 0:
                     norm["challenge_level"] = int(cl)
+            # Passively capture bottom-bar record_score & challenge_level from ANY subtab
+            prs = st_sub.get("passive_record_score")
+            if isinstance(prs, (int, float)) and not isinstance(prs, bool) and prs > 0:
+                norm["record_score"] = int(prs)
+            pcl = st_sub.get("passive_challenge_level")
+            if isinstance(pcl, (int, float)) and not isinstance(pcl, bool) and pcl > 0:
+                norm["challenge_level"] = int(pcl)
 
         # 3. Direct flat keys (used by quick-edit & other scenes)
         cap = resolve_char_alias(_clean_str(run_patch.get("captain")), db)
@@ -1430,10 +1461,16 @@ def apply_run_patch(
             if cm:
                 norm["members"] = cm[:5] if run_patch.get("replace_members") else _clean_members(norm["members"] + cm, db)
         if isinstance(run_patch.get("run_protocols"), list) and run_patch["run_protocols"]:
-            norm["run_protocols"] = _dedupe_strs(norm["run_protocols"] + run_patch["run_protocols"])
+            if run_patch.get("replace_run_protocols"):
+                norm["run_protocols"] = _dedupe_strs(run_patch["run_protocols"])
+            else:
+                norm["run_protocols"] = _dedupe_strs(norm["run_protocols"] + run_patch["run_protocols"])
             norm["protocol_effects"] = _parse_protocol_effects(
                 norm["protocol_details"], norm["protocol_effects"], norm["run_protocols"]
             )
+        ubk = run_patch.get("unlocked_budget_k")
+        if isinstance(ubk, (int, float)) and not isinstance(ubk, bool) and ubk > 0:
+            norm["unlocked_budget_k"] = int(ubk)
         if isinstance(run_patch.get("member_stats"), dict):
             for nm, sv in _clean_member_stats(run_patch["member_stats"], db).items():
                 norm["member_stats"].setdefault(nm, {}).update(sv)
@@ -1470,7 +1507,19 @@ def apply_run_patch(
             if isinstance(tb_in, dict):
                 dl_raw = tb_in.get("days_left")
         if isinstance(dl_raw, (int, float)) and not isinstance(dl_raw, bool) and dl_raw > 0:
-            norm["days_left"] = int(dl_raw)
+            new_dl = int(dl_raw)
+            norm["days_left"] = new_dl
+            if "day_plan_cache" not in run_patch:
+                cur_c = norm.get("day_plan_cache") or {}
+                if int(cur_c.get("days_left") or 0) not in (0, new_dl):
+                    norm["day_plan_cache"] = {"days_left": new_dl, "streams": [], "scanned_members": []}
+        if isinstance(run_patch.get("day_plan_cache"), dict):
+            dpc_in = run_patch["day_plan_cache"]
+            norm["day_plan_cache"] = {
+                "days_left": int(dpc_in.get("days_left") or 0),
+                "streams": [copy.deepcopy(x) for x in (dpc_in.get("streams") or []) if isinstance(x, dict) and _clean_str(x.get("title"))],
+                "scanned_members": _dedupe_strs(dpc_in.get("scanned_members") or []),
+            }
         if "objectives" in run_patch:
             cleaned_objs = _clean_objectives(run_patch.get("objectives"))
             if cleaned_objs:

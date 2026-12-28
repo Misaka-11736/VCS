@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.6 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
+"""VCS v1.0.8 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
 
 Pure-local offline vision extractor built solely on onnxruntime, NumPy, and Pillow.
 Designed for both clean screenshots and real laptop photos (16:9, 16:10, 21:9,
@@ -675,7 +675,7 @@ def _classify_scene(boxes: list[dict[str, Any]], full_text: str, entities: dict[
         return "CARD_UPGRADE"
     if any(k in full_text for k in ("进入比赛", "前往比赛", "购买心得", "心得升级", "MATCHDAY")) or ("比赛日" in full_text and not is_tb_header):
         return "MATCH_DAY_BASE"
-    if any(k in full_text for k in ("准备出发", "选择日程", "开始日程")) and not is_tb:
+    if any(k in full_text for k in ("准备出发", "选择日程", "安排日程", "开始日程")) and not is_tb:
         return "BASE_DAILY"
 
     # TEAM_BOARD vs TEAM_BOARD_SUBTAB
@@ -976,6 +976,48 @@ def _extract_stat_in_col(col_boxes: list[dict[str, Any]], label: str) -> int:
     return 0
 
 
+def _norm_record_score(val: int) -> int:
+    """Fix PP-OCRv5 reading the thin '|' separator in '评分|40650' as leading digit '1'."""
+    if 110000 <= val <= 199999:
+        return val - 100000
+    return val
+
+
+def _extract_bottom_bar_meta(boxes: list[dict[str, Any]], full_text: str) -> tuple[int, int]:
+    """Extract (record_score, challenge_level) accurately from 团队看板 bottom bar or PRE_RUN_OVERVIEW."""
+    m_score = re.search(r"评分\s*[|｜Il]?\s*(\d{3,6})", full_text)
+    rec_score = _norm_record_score(int(m_score.group(1))) if m_score else 0
+    if not rec_score:
+        rec_tab = next((b for b in boxes if "参赛记录" in b["clean"] and b["ry"] >= 0.72), None)
+        if rec_tab is not None:
+            for b in boxes:
+                if abs(b["rx"] - rec_tab["rx"]) <= 0.12 and 0.0 < abs(rec_tab["ry"] - b["ry"]) <= 0.10:
+                    mn = re.search(r"[|｜Il]?\s*(\d{4,6})", b["clean"])
+                    if mn:
+                        rec_score = _norm_record_score(int(mn.group(1)))
+                        break
+
+    clv = 0
+    lvl_tab = next((b for b in boxes if "挑战等级" in b["clean"] and b["ry"] >= 0.72), None)
+    if lvl_tab is not None:
+        for b in boxes:
+            if b is lvl_tab:
+                continue
+            if abs(b["rx"] - lvl_tab["rx"]) <= 0.10 and 0.0 < abs(lvl_tab["ry"] - b["ry"]) <= 0.10:
+                ml = re.search(r"L[VWUY]\.?\s*(\d{1,2})", b["clean"], re.I)
+                if ml:
+                    clv = int(ml.group(1))
+                    break
+    if not clv:
+        for b in boxes:
+            if b["ry"] >= 0.80:
+                ml = re.fullmatch(r"L[VWUY]\.?\s*(\d{1,2})", b["clean"], re.I)
+                if ml:
+                    clv = int(ml.group(1))
+                    break
+    return rec_score, clv
+
+
 def _extract_team_board(
     rgb: Image.Image,
     boxes: list[dict[str, Any]],
@@ -1077,15 +1119,14 @@ def _extract_team_board(
         elif buff_name and title_ry + 0.015 < b["ry"] < 0.85 and cl != "队长" and not any(k in cl.upper() for k in ("TEAMBOARD", "TEAMBOAR", "COACH")) and "养成状态" not in cl:
             buff_eff_parts.append(cl)
 
-    m_score = re.search(r"评分\D{0,2}(\d{3,6})", full_text)
-    m_clv = re.search(r"LV\.?\s*(\d{1,2})(?=挑战|$|\s)", full_text, re.I)
+    p_score, p_clv = _extract_bottom_bar_meta(boxes, full_text)
     return {
         "captain": captain_name,
         "members": members,
         "team_talents": team_talents,
         "captain_buff": {"name": buff_name, "effect": "".join(buff_eff_parts)},
-        "passive_record_score": int(m_score.group(1)) if m_score else 0,
-        "passive_challenge_level": int(m_clv.group(1)) if m_clv else 0,
+        "passive_record_score": p_score,
+        "passive_challenge_level": p_clv,
     }
 
 
@@ -1149,8 +1190,8 @@ def _extract_team_board_subtab(
                 cards.append({"name": nm, "level": lv})
 
     elif tab == "record":
-        m = re.search(r"评分\D{0,2}(\d{3,6})", full_text)
-        record_score = int(m.group(1)) if m else 0
+        m = re.search(r"评分\s*[|｜Il]?\s*(\d{3,6})", full_text)
+        record_score = _norm_record_score(int(m.group(1))) if m else 0
         # Parse right-panel 团队信念加成 key/value pairs (e.g. 初始积分 +120, 初始逻辑 -15, 粉丝成长 +12%)
         rec_mods: dict[str, Any] = {}
         right_bs = sorted([b for b in boxes if b["rx"] >= 0.72 and 0.36 <= b["ry"] <= 0.96], key=lambda x: x["ry"])
@@ -1187,17 +1228,23 @@ def _extract_team_board_subtab(
                 val_str = val_str.translate(str.maketrans("＋－", "+-"))
                 num_v = int(val_str)
                 rec_mods[mod_k] = round(num_v * mult, 4) if mult != 1.0 else num_v
+        p_score, p_clv = _extract_bottom_bar_meta(boxes, full_text)
         return {
             "tab": tab,
-            "record_score": record_score,
+            "record_score": record_score or p_score,
             "challenge_level": 0,
             "cards": cards,
             "protocols": protocols,
             "record_modifiers": rec_mods,
+            "passive_record_score": p_score,
+            "passive_challenge_level": p_clv,
         }
     elif tab == "level":
-        m = re.search(r"(?:挑战等级|LV\.?)\s*(\d{1,3})", full_text, re.I)
+        m = re.search(r"(?:挑战等级|L[VWUY]\.?)\s*(\d{1,2})", full_text, re.I)
         challenge_level = int(m.group(1)) if m else 0
+    p_score, p_clv = _extract_bottom_bar_meta(boxes, full_text)
+    if tab == "level" and challenge_level == 0:
+        challenge_level = p_clv
 
     return {
         "tab": tab,
@@ -1205,6 +1252,8 @@ def _extract_team_board_subtab(
         "challenge_level": challenge_level,
         "cards": cards,
         "protocols": protocols,
+        "passive_record_score": p_score,
+        "passive_challenge_level": p_clv,
     }
 
 
@@ -2514,7 +2563,7 @@ def _extract_today_itinerary(boxes: list[dict[str, Any]], entities: dict[str, li
 
 
 def _extract_pre_run_overview(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]]) -> dict[str, Any]:
-    m_score = re.search(r"评分\D{0,2}(\d{3,6})", full_text)
+    m_score = re.search(r"评分\s*[|｜Il]?\s*(\d{3,6})", full_text)
     m_clv = re.search(r"LV\.?\s*(\d{1,2})", full_text, re.I)
     protos: list[dict[str, Any]] = []
     seen_p: set[str] = set()
@@ -2529,7 +2578,7 @@ def _extract_pre_run_overview(boxes: list[dict[str, Any]], full_text: str, entit
             seen_p.add(nm)
             protos.append({"name": nm, "level": lv})
     return {
-        "record_score": int(m_score.group(1)) if m_score else 0,
+        "record_score": _norm_record_score(int(m_score.group(1))) if m_score else 0,
         "challenge_level": int(m_clv.group(1)) if m_clv else 0,
         "protocols": protos,
     }
@@ -2621,10 +2670,13 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
         "protocol_equip": {"used_cap": 0, "max_cap": 16, "cards": []},
         "pre_run_roster": {"candidates": [], "is_breakthrough": False},
         "pre_run_relay": {"cards": []},
+        "base_daily": {"ready_depart": False},
     }
 
     if scene == "TEAM_BOARD":
         state["team_board"] = _extract_team_board(rgb, boxes, full_text, entities, arr=arr)
+    elif scene == "BASE_DAILY":
+        state["base_daily"] = {"ready_depart": "准备出发" in full_text}
     elif scene == "TEAM_BOARD_SUBTAB":
         state["team_board_subtab"] = _extract_team_board_subtab(boxes, full_text, entities)
     elif scene == "PROTOCOL_WAREHOUSE":

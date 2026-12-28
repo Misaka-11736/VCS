@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.7 Declarative DSL Core Box 6x6 solver (Canonical Regions + Anytime QAP + 5-Box Exact Rules)."""
+"""VCS v1.0.8 Declarative DSL Core Box 6x6 solver (Canonical Regions + Anytime QAP + 5-Box Exact Rules)."""
 
 from __future__ import annotations
 
@@ -1393,7 +1393,9 @@ def evaluate_cards_on_masks(
     deadline = time.perf_counter() + (time_budget_ms / 1000.0)
     best_ev: dict[str, Any] | None = None
     best_placed: list[tuple[int, dict[str, Any]]] = []
-    for final_m, card_cells, f_blocks, sp_mask in cached_states:
+    best_state: tuple[int, list[int], list[tuple[str, int, int, int, int]], int] | None = None
+    for st_tup in cached_states:
+        final_m, card_cells, f_blocks, sp_mask = st_tup
         placed, ev = _qap_place_cards(
             box_name, preferred_attrs, sp_mask, f_blocks, card_cells, specs, team_sense,
             star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, deadline=deadline,
@@ -1401,6 +1403,7 @@ def evaluate_cards_on_masks(
         if best_ev is None or ev["key"] > best_ev["key"]:
             best_ev = ev
             best_placed = placed
+            best_state = st_tup
         if time.perf_counter() >= deadline:
             break
     if best_ev is None:
@@ -1408,7 +1411,7 @@ def evaluate_cards_on_masks(
             box_name, preferred_attrs, 0, [], [], team_sense,
             star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
         )
-    return {"ev": best_ev, "placed": best_placed}
+    return {"ev": best_ev, "placed": best_placed, "winning_state": best_state}
 
 
 def _render_grid_lines(
@@ -1446,6 +1449,46 @@ def _render_grid_lines(
     return lines
 
 
+def build_board_layout_payload(
+    box_name: str,
+    pred_stars: int,
+    suggest_reset: bool,
+    unlock_count: int,
+    unlock_k_target: int,
+    fighter_placements: list[dict[str, Any]],
+    card_placements: list[dict[str, Any]],
+    base_mask: int,
+    added_cells: list[int],
+    special_mask: int,
+) -> dict[str, Any]:
+    """Build structured 6x6 board layout payload for native QPainter CoreBoxBoardWidget."""
+    return {
+        "box_name": str(box_name or ""),
+        "pred_stars": int(pred_stars or 0),
+        "suggest_reset": bool(suggest_reset),
+        "unlock_count": int(unlock_count or 0),
+        "unlock_k_target": int(unlock_k_target or 0),
+        "fighters": [
+            {"slot": int(f["slot"]), "name": str(f["name"]), "r": int(f["r"]), "c": int(f["c"])}
+            for f in fighter_placements
+        ],
+        "cards": [
+            {
+                "name": str(cp["name"]),
+                "attr": str(cp.get("attr") or ""),
+                "level": int(cp.get("level") or 1),
+                "r": int(cp["r"]),
+                "c": int(cp["c"]),
+                "stars": int(cp.get("stars") or 0),
+            }
+            for cp in card_placements
+        ],
+        "base_mask": int(base_mask),
+        "added_cells": [int(x) for x in added_cells],
+        "special_mask": int(special_mask),
+    }
+
+
 def _format_bundle_output(
     chosen_sol: dict[str, Any],
     chosen_base: int,
@@ -1456,6 +1499,7 @@ def _format_bundle_output(
     star_target: int,
     alt_box_tip: dict[str, Any] | None,
     t0: float,
+    spent_plus_k: int = 0,
 ) -> dict[str, Any]:
     ev = chosen_sol["ev"]
     order = order_of(chosen_base, chosen_sol["added"])
@@ -1497,6 +1541,18 @@ def _format_bundle_output(
         })
 
     grid_lines = _render_grid_lines(chosen_base, chosen_sol["added"], special_mask, fighter_placements)
+    board_layout = build_board_layout_payload(
+        box_name=box_name,
+        pred_stars=ev["total_stars"],
+        suggest_reset=suggest_reset,
+        unlock_count=len(order),
+        unlock_k_target=chosen_sol["k_target"],
+        fighter_placements=fighter_placements,
+        card_placements=card_placements,
+        base_mask=chosen_base,
+        added_cells=chosen_sol["added"],
+        special_mask=special_mask,
+    )
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     return {
         "core_box_name": box_name,
@@ -1505,9 +1561,11 @@ def _format_bundle_output(
         "fighters_target": target_b,
         "unlock_order": order,
         "unlock_k_target": chosen_sol["k_target"],
+        "spent_plus_k": int(spent_plus_k),
         "fighter_placements": fighter_placements,
         "card_placements": card_placements,
         "grid_lines": grid_lines,
+        "board_layout": board_layout,
         "score": round(ev["combat_power"], 2),
         "combat_power": ev["combat_power"],
         "pred_stars": ev["total_stars"],
@@ -1621,5 +1679,6 @@ def solve_core_box(
         alt_box_tip = best_alt
 
     return _format_bundle_output(
-        chosen_sol, chosen_base, special_mask, box_name, target_b, suggest_reset, star_target, alt_box_tip, t0
+        chosen_sol, chosen_base, special_mask, box_name, target_b, suggest_reset, star_target, alt_box_tip, t0,
+        spent_plus_k=k_total,
     )

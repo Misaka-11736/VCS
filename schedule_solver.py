@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.7 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
+"""VCS v1.0.8 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
 
 from __future__ import annotations
 
@@ -342,9 +342,109 @@ def solve_schedule_plan(
         run_patch["avatar_talents"] = av_tals
 
     title_hdr = "比赛日整备" if is_match_day else "日程规划"
+    # Dedicated Match-Day 4-step workflow guide
+    if is_match_day:
+        cu_eff = _d(run_patch.get("card_upgrades")) or _d(run.get("card_upgrades"))
+        u_used, u_max = _i(cu_eff.get("used")), _i(cu_eff.get("max"))
+        cap_nm = resolve_char_alias(_s(run.get("captain")), db)
+        free_n = int(mods.get("free_high_cards") or 0)
+        free_tip = f"（★{_short(cap_nm)}先领{free_n}张0PT免费高品卡！）" if free_n > 0 else ""
+        upg_line = (
+            f"【② 升心得】尚余 {u_max - u_used}/{u_max} 次额度（耗60~200PT·上限=商店等级），优先升主力相邻核心卡"
+            if (u_max > 0 and u_used < u_max)
+            else "【② 升心得】有剩余升级次数先点【心得升级】，优先升主力相邻核心卡"
+        )
+        md_lines = [
+            f"【① 逛商店】点右侧【购买心得】{free_tip}，按 VCS ΔV 买核心卡、仅回收零损废卡(+30PT)",
+            upg_line,
+            "【③ 摆芯盒】点【芯盒】查看 6×6 彩色布局图：点顶栏 ↻ 免费重置开格，直接按图放角色和心得卡",
+            "【④ 进比赛】点【前往比赛】进队列/策略页，看敌方亮牌选克制策略（进战斗前仍可继续改芯盒！）",
+        ]
+        return {"scene": scene, "title": "比赛日 · 四步整备指引", "lines": md_lines, "grid_lines": [],
+                "core_box_meta": {}, "run_patch": run_patch, "state_patch": {}, "skip": False,
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2)}
+
+    # Dedicated Base-Daily guide (unstarted vs ready to depart)
+    if scene == "BASE_DAILY":
+        bd = _d(ss.get("base_daily"))
+        if bd.get("ready_depart"):
+            lines_bd = [
+                "【日程已排完】请点击右下角【准备出发】进入选人同行 / 晚间事件",
+                "【同行提醒】优先补才艺缺口或主力高好感；带【雇佣兵】协议遇接头必拿助战位",
+            ]
+            return {"scene": scene, "title": "养成日 · 准备出发", "lines": lines_bd, "grid_lines": [],
+                    "core_box_meta": {}, "run_patch": run_patch, "state_patch": {}, "skip": False,
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2)}
+        roster_tip = (
+            f"【已同步】{'/'.join(_short(m) for m in members)} | 同播上限 {max_p} 人"
+            if members else "【未同步】可先点左上【团队看板】把底栏挨个点一遍建档"
+        )
+        lines_bd = [
+            "【养成日第1步】请点击右下角【选择日程】（或点任意队员）进入排班面板",
+            "【同步流程】进去后先点右侧【直播】（可下拉看全今日场次），再点左下4个头像扫一遍各自压力，VCS 自动给出直播人选与训练安排！",
+            roster_tip,
+        ]
+        return {"scene": scene, "title": "养成日 · 进入排班", "lines": lines_bd, "grid_lines": [],
+                "core_box_meta": {}, "run_patch": run_patch, "state_patch": {}, "skip": False,
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2)}
+
     if n == 0:
-        return {"scene": scene, "title": title_hdr, "lines": ["【排班】尚未建档队员，请先打开【参赛队伍】按 F8 建档"],
+        return {"scene": scene, "title": title_hdr, "lines": ["【排班】尚未建档队员，请先打开左上【团队看板】扫一遍底栏建档"],
                 "grid_lines": [], "core_box_meta": {}, "run_patch": run_patch, "state_patch": {}, "skip": False,
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2)}
+
+    # Same-day stream & member pressure accumulation cache (day_plan_cache)
+    dcache = _d(run.get("day_plan_cache"))
+    c_dl = _i(dcache.get("days_left"))
+    if c_dl not in (0, days_left):
+        cached_streams: list[dict[str, Any]] = []
+        scanned_mems: list[str] = []
+    else:
+        cached_streams = [dict(x) for x in _l(dcache.get("streams")) if isinstance(x, dict) and _s(x.get("title"))]
+        scanned_mems = [m for m in _l(dcache.get("scanned_members")) if isinstance(m, str) and m.strip()]
+
+    if char_name and (sch.get("stress_cur") is not None or _i(sch.get("will")) > 0) and char_name not in scanned_mems:
+        scanned_mems.append(char_name)
+
+    sch_streams = _l(sch.get("streams"))
+    for raw_st in sch_streams:
+        st_d = _d(raw_st)
+        tt = _s(st_d.get("title"))
+        if not tt:
+            continue
+        idx_ex = next((i for i, x in enumerate(cached_streams) if _s(x.get("title")) == tt), None)
+        if idx_ex is None:
+            cached_streams.append(dict(st_d))
+        else:
+            merged_st = dict(cached_streams[idx_ex])
+            for mk, mv in st_d.items():
+                if mv and (mk not in merged_st or not merged_st[mk] or mk in ("is_hot", "fans", "pt", "reqs")):
+                    merged_st[mk] = mv
+            cached_streams[idx_ex] = merged_st
+
+    run_patch["day_plan_cache"] = {
+        "days_left": days_left,
+        "streams": cached_streams,
+        "scanned_members": scanned_mems,
+    }
+    unscanned = [m for m in members if m not in scanned_mems]
+
+    # CRITICAL GUARD: when today's streams have NOT been viewed yet, guide user to click 【直播】!
+    if not cached_streams:
+        guide_lines: list[str] = []
+        if char_name:
+            guide_lines.append(
+                f"【已记面板】{_short(char_name)} 压力{stress_cur}/100 (意{stats[active_idx][0]}/逻{stats[active_idx][1]}/感{stats[active_idx][2]}) | 压力已扫 {len([m for m in members if m in scanned_mems])}/{n}人"
+            )
+        else:
+            guide_lines.append(f"【压力同步】已扫 {len([m for m in members if m in scanned_mems])}/{n}人")
+        guide_lines.append("【👉请点右侧：直播】先点开【直播】（若列表可下拉请滚到底），让我看完今天提供的全部直播与火爆加成！")
+        if unscanned:
+            guide_lines.append(f"【👉顺手扫压力】点击左下角头像切一遍待扫队员（{'/'.join(_short(x) for x in unscanned)}），齐了立即给出最优直播人选与训练安排")
+        else:
+            guide_lines.append("【✓ 压力已齐】点开右侧【直播】即可立即给出完整排班方案！")
+        return {"scene": scene, "title": "日程规划 · 等看今日直播", "lines": guide_lines, "grid_lines": [],
+                "core_box_meta": {}, "run_patch": run_patch, "state_patch": {}, "skip": False,
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2)}
 
     carry_idx = max(range(n), key=lambda i: (stats[i][0] + stats[i][1], -i))
@@ -356,10 +456,7 @@ def solve_schedule_plan(
     has_done, fan_tgt, grade_val, grade_cnt = _parse_objectives(_l(ss.get("objectives")) or _l(run.get("objectives")), grades)
     cur_fans = int(round(float(top_bar.get("fans_k") or 0) * 1000))
 
-    sch_streams = _l(sch.get("streams"))
-    streams = _normalize_streams(sch_streams, _catalog_by_title(db)) if sch_streams else [
-        {"title": "", "req": [0, 0, 0, 0], "fans": 0, "pts": 0, "common": (0, 0, 0), "extra": (0, 0, 0)}
-    ]
+    streams = _normalize_streams(cached_streams, _catalog_by_title(db))
     full_mask = (1 << n) - 1
     safe_l = [m for m in range(1, full_mask + 1) if m.bit_count() <= max_p and all(stresses[i] + stream_d <= day_cap for i in range(n) if m & (1 << i))]
     if not safe_l:
@@ -484,10 +581,10 @@ def solve_schedule_plan(
         adj_fans = int(round(st["fans"] * stream_fans_mult * (1.30 if best.get("hot_now") else 1.0))) if (st["fans"] and not _l(sch_streams)) else int(round(st["fans"] * (1.30 if best.get("hot_now") else 1.0)))
         adj_pts = int(round(st["pts"] * stream_pt_mult)) if (st["pts"] and not _l(sch_streams)) else st["pts"]
         if best["met"]:
-            lines.append(f"【直播】{st['title']}{hot_tag} {host_txt}参播:{'+'.join(live_names)} (粉+{adj_fans}/PT+{adj_pts}/压+{stream_d}){drop_txt}")
+            lines.append(f"【直播人选】(已扫{len(cached_streams)}场) 开【{st['title']}】{hot_tag} {host_txt}参播:{'+'.join(live_names)} (粉+{adj_fans}/PT+{adj_pts}/压+{stream_d}){drop_txt}")
         else:
             miss = "、".join(f"{TALENT_KEYS[j]}{best['gap'][j]}" for j in range(4) if best["gap"][j] > 0)
-            lines.append(f"【直播】{st['title']}{hot_tag} 暂不可开 | 最接近: {'+'.join(live_names) or '无安全人选'}，还差 {miss}{drop_txt}")
+            lines.append(f"【直播人选】(已扫{len(cached_streams)}场) 【{st['title']}】{hot_tag} 暂不可开 | 最接近: {'+'.join(live_names) or '无安全人选'}，还差 {miss}{drop_txt}")
     else:
         lines.append(f"【直播】同播上限{max_p}人 | 推荐参播: {'+'.join(live_names) if live_names else '全休控压'}")
 
@@ -495,10 +592,11 @@ def solve_schedule_plan(
     for i in range(n):
         il, it = bool(l_m & (1 << i)), bool(t_m & (1 << i))
         ts = _TRAIN_SHORT[best["kinds"][i]] if best["kinds"][i] >= 0 else "训"
-        parts.append(f"{_short(members[i])}{'播+训(' + ts + ')' if (il and it) else ('播' if il else ('训(' + ts + ')' if it else '休'))}")
+        act_lbl = '播+训(' + ts + ')' if (il and it) else ('播' if il else ('训(' + ts + ')' if it else '休'))
+        parts.append(f"{_short(members[i])}({stresses[i]}→{best['dp'][i]}){act_lbl}")
     prev_tag = f" [已排:{current_plan} {stress_cur}→{stress_next}]" if (is_preview and current_plan) else ""
     mode_tag = "终日压榨" if final_round else "全局最优"
-    lines.append(f"【排班】({mode_tag}·余{days_left}天){prev_tag} " + " / ".join(parts))
+    lines.append(f"【训练与排班】({mode_tag}·余{days_left}天){prev_tag} " + " / ".join(parts))
 
     eve_txt = f"晚间:夜聊全员-{night_d}(1人-{night_d + 10})" if has_night_chat else f"晚间:情绪管理→{_short(members[best['th']])}-{talk_d}({best['dp'][best['th']]}→{best['ep'][best['th']]})"
     if mods.get("has_miracle_cup") and not final_round:
@@ -520,7 +618,9 @@ def solve_schedule_plan(
         op.append(f"感标≥{grade_val}")
     if not final_round:
         op.append(f"明日可播{best['nc']}人")
-    lines.append(f"【控压/目标】{eve_txt} | " + (" · ".join(op) if op else f"峰值{max(best['dp'])}≤{day_cap}"))
+    lines.append(f"【晚间/目标】{eve_txt} | " + (" · ".join(op) if op else f"峰值{max(best['dp'])}≤{day_cap}"))
+    if unscanned:
+        lines.append(f"【同步提示】待点左下头像确认压力: {'/'.join(_short(x) for x in unscanned)}（直播列表未滑到底也可继续下拉）")
     if is_match_day:
         cu_eff = _d(run_patch.get("card_upgrades")) or _d(run.get("card_upgrades"))
         u_used, u_max = _i(cu_eff.get("used")), _i(cu_eff.get("max"))

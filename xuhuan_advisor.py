@@ -1,6 +1,6 @@
-"""VCS v1.0.7 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
+"""VCS v1.0.8 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
 
-Read-only F8 Auto-Pilot / Manual Rescan + PP-OCRv5 mobile ONNX (bucketed) + 41-Protocol & 58-Card DB.
+Read-only F8 Auto Frame-Diff Sync / F9 Snapshot + 7-Item Dossier + Tutorial + 6x6 Graphical Core Box UI.
 Zero network calls, zero memory reads, zero input simulation.
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout,
-    QLabel, QLineEdit, QMenu, QPushButton, QSizePolicy, QSystemTrayIcon, QVBoxLayout, QWidget,
+    QLabel, QLineEdit, QMenu, QPushButton, QScrollArea, QSizePolicy, QSystemTrayIcon, QVBoxLayout, QWidget,
 )
 
 from ocr_engine import is_ocr_ready, warmup_ocr_async
@@ -27,18 +27,18 @@ from store import (
 )
 from vision_ocr import extract_screen_state
 
-HUD_WIDTH, MINI_WIDTH, MINI_HEIGHT = 386, 196, 32
+HUD_WIDTH, MINI_WIDTH, MINI_HEIGHT = 398, 196, 32
 CONTENT_WIDTH = HUD_WIDTH - 22
 LEFT_DOCK_OFFSET_X, TOP_DOCK_OFFSET_Y, RIGHT_DOCK_MARGIN_X, CLAMP_MARGIN = 145, 10, 14, 4
 HUD_CHAMFER = 10.0
 
 STARTUP_BANNER = (
-    f"【VCS v{APP_VERSION} · 自动窥屏已开启】内置 41 协议 / 58 心得卡库",
-    ["切界面自动识别出建议 | F8 开关自动 · F9 重扫 · F10 隐身 · F11 折叠"],
+    f"【VCS v{APP_VERSION} · 自动同步已开启】41 协议 / 58 心得卡库就绪",
+    ["不懂怎么操作点顶栏【教程】 | F8 自动 · F9 快照 · F10 隐身 · F11 折叠"],
 )
 RESET_BANNER = (
-    "【新局重置完成】随时从选人/协议/中继/日程/芯盒任意页开始",
-    ["F8 自动窥屏实时跟踪增量建档 | F9 强制立即重扫当前页"],
+    "【新局重置完成】打开【团队看板】把底栏挨个点一遍即可同步 7 项底牌",
+    ["F8 自动同步 | F9 手动快照 | 点顶栏【教程】看傻瓜版全流程"],
 )
 THEME = {
     "auto": {"accent": "#00F0FF", "sub": "#7B61FF", "hl": "#00F0FF", "badge": "AUTO:ON",
@@ -79,6 +79,8 @@ gamedata: dict = {}
 current_run: dict = {}
 busy = False
 auto_enabled = True
+modal_open = False
+obs_capture_mode = False
 _last_capture_viewport: dict = {}
 _last_render_sig: tuple | None = None
 _stop_event = threading.Event()
@@ -229,9 +231,10 @@ def find_game_hwnd() -> int:
                 if cls.lower() in _EXCLUDED_CLASSES or any(t in title.lower() for t in _EXCLUDED_TITLES):
                     return True
                 hi = int(hwnd)
-                if cls == "UnityWndClass":
-                    (exact_unity if "虚环" in title else other_unity).append(hi)
-                elif title == "虚环":
+                tlow = title.lower()
+                if cls in ("UnityWndClass", "UnrealWindow"):
+                    (exact_unity if ("虚环" in title or "virtual circle" in tlow or "virtualcircle" in tlow) else other_unity).append(hi)
+                elif "虚环" in title or "virtual circle" in tlow or "virtualcircle" in tlow:
                     exact_title.append(hi)
             except Exception:
                 pass
@@ -474,8 +477,296 @@ def _make_keycap(key: str, desc: str) -> QWidget:
     return w
 
 
+class TutorialDialog(QDialog):
+    """Plain-language step-by-step Cyber-HUD tutorial for 《虚环》 + VCS."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._drag_offset = None
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Dialog | Qt.WindowType.WindowStaysOnTopHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setFixedWidth(480)
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 12, 16, 14)
+        lay.setSpacing(8)
+
+        hdr_row = QHBoxLayout()
+        hdr = QLabel('<span style="color:#00F0FF;">◈</span> VCS <span style="color:#7B61FF;">//</span> 傻瓜版使用教程（人话版）')
+        hdr.setTextFormat(Qt.TextFormat.RichText)
+        hdr.setStyleSheet("color:#E2E8F0; font-family:'Consolas','Microsoft YaHei UI'; font-size:13px; font-weight:bold;")
+        x_btn = QPushButton("×")
+        x_btn.setFixedSize(22, 22)
+        x_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        x_btn.setStyleSheet(
+            "QPushButton { background:rgba(100,116,139,35); color:#CBD5E1; border:1px solid rgba(100,116,139,100); border-radius:3px; font-family:Consolas; font-size:13px; font-weight:bold; }"
+            "QPushButton:hover { background:#FF2A6D; color:#FFFFFF; border-color:#FF2A6D; }"
+        )
+        x_btn.clicked.connect(self.accept)
+        hdr_row.addWidget(hdr); hdr_row.addStretch(); hdr_row.addWidget(x_btn)
+        lay.addLayout(hdr_row)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setMinimumHeight(420)
+        scroll.setMaximumHeight(500)
+        scroll.setStyleSheet(
+            "QScrollArea { background:transparent; border:1px solid rgba(0,240,255,65); border-radius:4px; }"
+            "QScrollBar:vertical { width:6px; background:rgba(15,23,42,120); }"
+            "QScrollBar::handle:vertical { background:rgba(0,240,255,110); border-radius:3px; }"
+        )
+        inner = QWidget()
+        inner.setStyleSheet("background:#0B101D;")
+        ilay = QVBoxLayout(inner)
+        ilay.setContentsMargins(12, 10, 12, 10)
+        ilay.setSpacing(6)
+
+        sections = [
+            ("1. 大厅默认协议怎么记？", "进游戏大厅 ➔ 点【成长之路】➔ 点【协议】➔ 点【可装备协议技能】停半秒，VCS 会自动把你默认带着的协议记住！每次开新局前记得点悬浮窗顶栏 <b>↺</b> 清空上一局的底牌（默认协议和数据库不会被清）。"),
+            ("2. 进局后 10 秒同步 7 项底牌", "打开左上【团队看板】，然后按顺序把底栏五个标签<b>每个点开停半秒</b>：<br>① <b>参赛队伍</b>（记住选了谁、谁是队长、歌/舞/游/杂勋章）<br>② <b>参赛记录</b>（记住评分和团队信念加成）<br>③ <b>中继空间</b>（记住开局带了哪几张心得卡）<br>④ <b>挑战等级</b>（记住 LV 几）<br>⑤ <b>协议</b>（记住这局额外选了什么协议）<br>VCS 面板上会完整列齐这 7 项，漏哪项会直接提醒你点哪项！"),
+            ("3. 养成日怎么让 VCS 给你排班？", "点右下角【选择日程】进去之后，<b>千万别急着等它瞎猜！</b><br>① <b>先点右侧【直播】</b>，如果列表能往下滚，请滚到底停半秒，让 VCS 看全今天有哪几场直播、有没有火爆加成；<br>② <b>再顺手点左下角 4 个头像</b>扫一眼每个人的压力；<br>③ 看全之后 VCS 会直接给你算出：<b>开哪场直播、谁主持、谁参播、剩下的人练什么、每个人的压力怎么变</b>。"),
+            ("4. 比赛日四步走（商店 → 升级 → 芯盒 → 开战）", "① 点右侧<b>【购买心得】</b>：VCS 会算好买哪张最赚、哪张废卡能卖 30PT、有星瞳队长记得领 0PT 免费高品卡；<br>② 有剩余次数就点<b>【心得升级】</b>：优先升主力旁边的核心卡；<br>③ 点<b>【芯盒】</b>：<b>VCS 界面会直接画出 6×6 彩色芯盒成品图！</b>提示要重置就点顶栏 ↻ 免费重置，照着图点青框开格、把 01/02/03 角色和彩色心得卡拖进对应格子；<br>④ 点<b>【前往比赛】</b>。"),
+            ("5. 出发后临战【队列/策略】与改芯盒", "进入选策略页面，记住克制环：<b>破招 &gt; 格挡 &gt; 会心 &gt; 闪避 &gt; 破招</b>（同一小局用过的策略后面不能再用）。VCS 会同时提示你该切什么克制策略，并在界面上<b>继续画出本局克制向的 6×6 芯盒图</b>，进战斗前随时可以点【编辑芯盒】照图调整。"),
+            ("6. 快捷键 &amp; 手动修正", "<b>F8</b>：开关后台自动同步（AUTO:ON 时切界面停半秒自动出建议）<br><b>F9</b>：手动拍一张快照立刻分析当前页<br><b>F10</b>：隐藏 / 显示悬浮窗　|　<b>F11</b>：折叠成迷你胶囊（双击窗口也行）<br><b>Ctrl+F12</b>：彻底退出<br><b>底牌</b>按钮：展开 2×2 小格，左键点击可手动改备注，右键点击单项清空。"),
+            ("7. 绿色安全说明", "VCS 是 <b>100% 纯本地离线视觉工具</b>：不读内存、不注入游戏、不改封包、不模拟键鼠点击、不联网上传任何东西。请把游戏设为<b>无边框窗口 / 无边框全屏</b>。"),
+        ]
+        for stitle, sbody in sections:
+            lbl = QLabel(
+                f'<p style="margin:0 0 2px 0; color:#00F0FF; font-weight:bold; font-size:12px;">{stitle}</p>'
+                f'<p style="margin:0 0 6px 0; color:#E2E8F0; font-size:11.5px; line-height:145%;">{sbody}</p>'
+            )
+            lbl.setWordWrap(True)
+            lbl.setTextFormat(Qt.TextFormat.RichText)
+            ilay.addWidget(lbl)
+        ilay.addStretch()
+        scroll.setWidget(inner)
+        lay.addWidget(scroll)
+
+        ok_row = QHBoxLayout()
+        ok_row.addStretch()
+        ok_btn = QPushButton("看懂了，开始使用")
+        ok_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        ok_btn.setStyleSheet(
+            "QPushButton { background:rgba(0,240,255,34); color:#00F0FF; border:1px solid #00F0FF;"
+            " border-radius:3px; padding:5px 20px; font-family:'Microsoft YaHei UI'; font-size:12px; font-weight:bold; }"
+            "QPushButton:hover { background:rgba(0,240,255,68); color:#FFFFFF; }"
+        )
+        ok_btn.clicked.connect(self.accept)
+        ok_row.addWidget(ok_btn)
+        ok_row.addStretch()
+        lay.addLayout(ok_row)
+
+        self.adjustSize()
+        geo = QApplication.primaryScreen().availableGeometry()
+        self.move(*_clamp_pos(geo.center().x() - self.width() // 2, geo.center().y() - self.height() // 2, self.width(), self.height(), geo))
+
+    def paintEvent(self, _e) -> None:
+        p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        path = build_chamfer_path(1.5, 1.5, self.width() - 1.5, self.height() - 1.5, 12.0)
+        p.fillPath(path, QColor(11, 16, 29, 248))
+        p.setPen(QPen(QColor(0, 240, 255, 200), 1.5)); p.drawPath(path)
+
+    def mousePressEvent(self, e) -> None:
+        if e.button() == Qt.MouseButton.LeftButton:
+            self._drag_offset = e.globalPosition().toPoint() - self.frameGeometry().topLeft(); e.accept()
+
+    def mouseMoveEvent(self, e) -> None:
+        if self._drag_offset is not None and (e.buttons() & Qt.MouseButton.LeftButton):
+            pos = e.globalPosition().toPoint() - self._drag_offset
+            self.move(*_clamp_pos(pos.x(), pos.y(), self.width(), self.height())); e.accept()
+
+    def mouseReleaseEvent(self, e) -> None:
+        self._drag_offset = None; super().mouseReleaseEvent(e)
+
+
+_ATTR_COLORS = {
+    "破招": ("#451A03", "#F59E0B", "#FDE68A"),
+    "格挡": ("#2E1065", "#8B5CF6", "#DDD6FE"),
+    "会心": ("#4C0519", "#F43F5E", "#FECDD3"),
+    "闪避": ("#083344", "#06B6D4", "#A5F3FC"),
+}
+
+
+class CoreBoxBoardWidget(QWidget):
+    """Native QPainter 6x6 graphical Core Box layout (2x2 fighters + colored cards + unlock highlights)."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self._layout: dict | None = None
+        self.setFixedSize(CONTENT_WIDTH, 236)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setVisible(False)
+
+    def set_layout_data(self, data: dict | None) -> bool:
+        if isinstance(data, dict) and (data.get("fighters") or data.get("cards") or data.get("base_mask")):
+            self._layout = dict(data)
+            self.setVisible(True)
+            self.update()
+            return True
+        self._layout = None
+        self.setVisible(False)
+        return False
+
+    def paintEvent(self, _e) -> None:
+        if not self._layout:
+            return
+        d = self._layout
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        w, h = float(self.width()), float(self.height())
+        bg_path = QPainterPath()
+        bg_path.addRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 4.0, 4.0)
+        p.fillPath(bg_path, QColor(5, 9, 20, 235))
+        p.setPen(QPen(QColor(0, 240, 255, 110), 1.0))
+        p.drawPath(bg_path)
+
+        # Header strip
+        box_name = str(d.get("box_name") or "芯盒")
+        pred_s = int(d.get("pred_stars") or 0)
+        hdr_f = QFont("Microsoft YaHei UI", 8)
+        hdr_f.setBold(True)
+        p.setFont(hdr_f)
+        p.setPen(QColor("#00F0FF"))
+        p.drawText(QRectF(8, 3, w - 135, 16), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, f"❖ 《{box_name}》 预计★{pred_s}")
+        leg_f = QFont("Microsoft YaHei UI", 7)
+        p.setFont(leg_f)
+        p.setPen(QColor("#94A3B8"))
+        p.drawText(QRectF(w - 134, 3, 126, 16), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, "青框=点开 ◆=特殊格")
+
+        # Grid geometry
+        ox, oy = 18.0, 34.0
+        gap = 2.0
+        cw = (w - ox - 6.0 - gap * 5.0) / 6.0
+        ch = (h - oy - 5.0 - gap * 5.0) / 6.0
+
+        # Column headers 1..6 & Row headers 1..6
+        ax_f = QFont("Consolas", 8)
+        ax_f.setBold(True)
+        p.setFont(ax_f)
+        p.setPen(QColor("#64748B"))
+        for c in range(6):
+            p.drawText(QRectF(ox + c * (cw + gap), 19.0, cw, 13.0), Qt.AlignmentFlag.AlignCenter, str(c + 1))
+        for r in range(6):
+            p.drawText(QRectF(2.0, oy + r * (ch + gap), 14.0, ch), Qt.AlignmentFlag.AlignCenter, str(r + 1))
+
+        base_mask = int(d.get("base_mask") or 0)
+        added_set = {int(x) for x in (d.get("added_cells") or [])}
+        special_mask = int(d.get("special_mask") or 0)
+
+        fighter_cells: set[int] = set()
+        for fp in (d.get("fighters") or []):
+            r0, c0 = int(fp["r"]) - 1, int(fp["c"]) - 1
+            for dr in (0, 1):
+                for dc in (0, 1):
+                    fighter_cells.add((r0 + dr) * 6 + (c0 + dc))
+        card_map: dict[int, dict] = {}
+        for cp in (d.get("cards") or []):
+            idx = (int(cp["r"]) - 1) * 6 + (int(cp["c"]) - 1)
+            card_map[idx] = cp
+
+        # 1) Draw individual cells (locked / empty / added / placed cards)
+        for r in range(6):
+            for c in range(6):
+                idx = r * 6 + c
+                if idx in fighter_cells:
+                    continue
+                rect = QRectF(ox + c * (cw + gap), oy + r * (ch + gap), cw, ch)
+                bit = 1 << idx
+                is_added = idx in added_set
+                is_sp = bool(special_mask & bit)
+                is_open = bool(base_mask & bit) or is_added
+                cp = card_map.get(idx)
+
+                if cp is not None:
+                    attr = str(cp.get("attr") or "")
+                    bg_hex, bd_hex, tx_hex = _ATTR_COLORS.get(attr, ("#1E293B", "#38BDF8", "#F1F5F9"))
+                    p.fillRect(rect, QColor(bg_hex))
+                    pen = QPen(QColor("#00F0FF" if is_added else bd_hex), 1.8 if is_added else 1.2)
+                    p.setPen(pen)
+                    p.drawRect(rect.adjusted(0.6, 0.6, -0.6, -0.6))
+                    nm = str(cp.get("name") or "")
+                    f_sz = 7.2 if len(nm) >= 5 else (8.0 if len(nm) >= 4 else 8.5)
+                    nf = QFont("Microsoft YaHei UI")
+                    nf.setPointSizeF(f_sz)
+                    nf.setBold(True)
+                    p.setFont(nf)
+                    p.setPen(QColor("#FFFFFF"))
+                    p.drawText(QRectF(rect.x() + 1, rect.y() + 2, rect.width() - 2, rect.height() * 0.52), Qt.AlignmentFlag.AlignCenter, nm[:5])
+                    sf = QFont("Consolas")
+                    sf.setPointSizeF(7.3)
+                    sf.setBold(True)
+                    p.setFont(sf)
+                    p.setPen(QColor("#FDE047"))
+                    sub_txt = f"★{int(cp.get('stars') or 0)}{attr[:1]}" + ("·开" if is_added else "")
+                    p.drawText(QRectF(rect.x() + 1, rect.y() + rect.height() * 0.52, rect.width() - 2, rect.height() * 0.44), Qt.AlignmentFlag.AlignCenter, sub_txt)
+                    if is_sp:
+                        p.setPen(QColor("#FACC15"))
+                        p.drawText(QRectF(rect.x() + 1, rect.y() + 0.5, 9, 9), Qt.AlignmentFlag.AlignCenter, "◆")
+                elif is_added:
+                    p.fillRect(rect, QColor(0, 240, 255, 28))
+                    pen = QPen(QColor("#00F0FF"), 1.3, Qt.PenStyle.DashLine)
+                    p.setPen(pen)
+                    p.drawRect(rect.adjusted(0.7, 0.7, -0.7, -0.7))
+                    tf = QFont("Microsoft YaHei UI")
+                    tf.setPointSizeF(7.5)
+                    tf.setBold(True)
+                    p.setFont(tf)
+                    p.setPen(QColor("#00F0FF"))
+                    p.drawText(rect, Qt.AlignmentFlag.AlignCenter, "◆点开" if is_sp else "点开")
+                elif is_open:
+                    p.fillRect(rect, QColor("#1E293B"))
+                    p.setPen(QPen(QColor("#FACC15" if is_sp else "#475569"), 1.0))
+                    p.drawRect(rect.adjusted(0.5, 0.5, -0.5, -0.5))
+                    ef = QFont("Microsoft YaHei UI")
+                    ef.setPointSizeF(7.2)
+                    p.setFont(ef)
+                    p.setPen(QColor("#FDE047" if is_sp else "#64748B"))
+                    p.drawText(rect, Qt.AlignmentFlag.AlignCenter, "◆空" if is_sp else "空")
+                else:
+                    p.fillRect(rect, QColor("#090D16"))
+                    p.setPen(QPen(QColor("#334155" if not is_sp else "#854D0E"), 0.8))
+                    p.drawRect(rect.adjusted(0.4, 0.4, -0.4, -0.4))
+                    if is_sp:
+                        ef = QFont("Microsoft YaHei UI")
+                        ef.setPointSizeF(7.0)
+                        p.setFont(ef)
+                        p.setPen(QColor("#CA8A04"))
+                        p.drawText(rect, Qt.AlignmentFlag.AlignCenter, "◆特")
+
+        # 2) Draw merged 2x2 fighter blocks on top
+        for fp in (d.get("fighters") or []):
+            r0, c0 = int(fp["r"]) - 1, int(fp["c"]) - 1
+            rect = QRectF(ox + c0 * (cw + gap), oy + r0 * (ch + gap), cw * 2.0 + gap, ch * 2.0 + gap)
+            grad = QLinearGradient(rect.topLeft(), rect.bottomRight())
+            grad.setColorAt(0.0, QColor(6, 78, 59, 235))
+            grad.setColorAt(1.0, QColor(14, 116, 144, 225))
+            p.fillRect(rect, grad)
+            p.setPen(QPen(QColor("#4ADE80"), 2.0))
+            p.drawRect(rect.adjusted(1.0, 1.0, -1.0, -1.0))
+
+            raw_nm = str(fp.get("name") or "")
+            for full_n, short_n in (("七海Nana7mi", "七海"), ("雪糕cheese", "雪糕"), ("东爱璃Lovely", "东爱璃"), ("宣小纸不怕火", "宣小纸"), ("白神遥Haruka", "白神遥"), ("恬豆发芽了", "恬豆"), ("伊万酱哒油", "伊万")):
+                if raw_nm == full_n:
+                    raw_nm = short_n
+                    break
+            ff1 = QFont("Consolas")
+            ff1.setPointSizeF(9.5)
+            ff1.setBold(True)
+            p.setFont(ff1)
+            p.setPen(QColor("#86EFAC"))
+            p.drawText(QRectF(rect.x(), rect.y() + 10, rect.width(), rect.height() * 0.36), Qt.AlignmentFlag.AlignCenter, f"0{int(fp['slot'])}")
+            ff2 = QFont("Microsoft YaHei UI")
+            ff2.setPointSizeF(10.0)
+            ff2.setBold(True)
+            p.setFont(ff2)
+            p.setPen(QColor("#FFFFFF"))
+            p.drawText(QRectF(rect.x() + 2, rect.y() + rect.height() * 0.42, rect.width() - 4, rect.height() * 0.42), Qt.AlignmentFlag.AlignCenter, raw_nm[:4])
+
+
 class Overlay(QWidget):
-    def __init__(self, on_close, on_reset_all, on_edit_single, on_clear_single, on_toggle_auto) -> None:
+    def __init__(self, on_close, on_reset_all, on_edit_single, on_clear_single, on_toggle_auto, on_open_tutorial) -> None:
         super().__init__()
         self._drag_offset = None
         self.mode, self.dock_side = "auto", "left"
@@ -495,7 +786,12 @@ class Overlay(QWidget):
         self.title_lbl = QLabel(); self.title_lbl.setTextFormat(Qt.TextFormat.RichText)
         self.title_lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.title_lbl.setStyleSheet("color:#E2E8F0; font-family:'Consolas','Microsoft YaHei UI'; font-size:11px; font-weight:bold;")
-        self.auto_btn = self._mk_btn("AUTO:ON", 54, "开关自动窥屏 (F8)", on_toggle_auto)
+        self.tutorial_btn = self._mk_btn(
+            "教程", 34, "打开傻瓜版使用教程", on_open_tutorial,
+            "QPushButton { background:rgba(123,97,255,36); color:#C4B5FD; border:1px solid rgba(167,139,250,150); border-radius:2px; font-family:'Microsoft YaHei UI'; font-size:10px; font-weight:bold; padding:0px; }"
+            "QPushButton:hover { background:rgba(123,97,255,85); color:#FFFFFF; border-color:#C4B5FD; }",
+        )
+        self.auto_btn = self._mk_btn("AUTO:ON", 54, "开关后台自动同步 (F8)", on_toggle_auto)
 
         self.pills_btn = self._mk_btn("底牌", 32, "展开/收起 2×2 底牌抽屉", self.toggle_pills)
         self.dock_btn = self._mk_btn("⇄", 20, "切换贴左/贴右停靠", self.toggle_dock, _BTN_ICON_QSS)
@@ -511,7 +807,7 @@ class Overlay(QWidget):
             "QPushButton:hover { background:#FF2A6D; color:#FFFFFF; border-color:#FF2A6D; }",
         )
         hr.addWidget(self.status_dot); hr.addWidget(self.title_lbl); hr.addStretch()
-        for w in (self.auto_btn, self.pills_btn, self.dock_btn, self.reset_btn, self.collapse_btn, self.close_btn):
+        for w in (self.tutorial_btn, self.auto_btn, self.pills_btn, self.dock_btn, self.reset_btn, self.collapse_btn, self.close_btn):
             hr.addWidget(w)
 
         self.body = QWidget()
@@ -522,6 +818,8 @@ class Overlay(QWidget):
         for i, (k, _) in enumerate(RUN_STATE_META):
             dg.addWidget(self.pills[k], i // 2, i % 2)
         self.drawer.setVisible(False)
+
+        self.board_widget = CoreBoxBoardWidget(self.body)
 
         self.label = QLabel()
         self.label.setWordWrap(True); self.label.setFixedWidth(CONTENT_WIDTH)
@@ -534,11 +832,11 @@ class Overlay(QWidget):
         footer.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         footer.setStyleSheet("QWidget#hudFooter { border-top:1px solid rgba(100,116,139,65); }")
         fr = QHBoxLayout(footer); fr.setContentsMargins(0, 5, 0, 0); fr.setSpacing(6)
-        for k, d in (("F8", "自动窥屏"), ("F9", "立即重扫"), ("F10", "隐身"), ("F11", "折叠")):
+        for k, d in (("F8", "自动"), ("F9", "快照"), ("F10", "隐身"), ("F11", "折叠")):
             fr.addWidget(_make_keycap(k, d))
         fr.addStretch()
 
-        bl.addWidget(self.drawer); bl.addWidget(self.label); bl.addWidget(footer)
+        bl.addWidget(self.drawer); bl.addWidget(self.board_widget); bl.addWidget(self.label); bl.addWidget(footer)
         root = QVBoxLayout(self); root.setContentsMargins(12, 7, 10, 8); root.setSpacing(3)
         root.addWidget(self.header); root.addWidget(self.body)
 
@@ -589,7 +887,7 @@ class Overlay(QWidget):
     def _sync_height(self) -> None:
         avail = QApplication.primaryScreen().availableGeometry()
         lx, rx, ty = self.x(), self.x() + self.width(), self.y()
-        for w in (self.body, self.auto_btn, self.dock_btn, self.reset_btn, self.pills_btn):
+        for w in (self.body, self.tutorial_btn, self.auto_btn, self.dock_btn, self.reset_btn, self.pills_btn):
             w.setVisible(not self.collapsed)
         if self.collapsed:
             self.collapse_btn.setText("展开")
@@ -642,14 +940,18 @@ class Overlay(QWidget):
         self.update()
 
     def set_banner(self, scene: str, lines: list[str]) -> None:
+        self.board_widget.set_layout_data(None)
         self.label.setText(format_result_html(scene, lines, [], None, self.mode))
         self._sync_height()
 
     def set_result(self, res: dict) -> None:
+        has_board = self.board_widget.set_layout_data(res.get("board_layout"))
+        # Suppress ASCII grid_lines when graphical 6x6 CoreBoxBoardWidget is rendered
+        g_lines = [] if has_board else [str(x) for x in (res.get("grid_lines") or []) if str(x).strip()]
         rendered = format_result_html(
             str(res.get("title") or res.get("scene") or "战术建议"),
             [str(x) for x in (res.get("lines") or []) if str(x).strip()],
-            [str(x) for x in (res.get("grid_lines") or []) if str(x).strip()],
+            g_lines,
             res.get("elapsed_ms"), self.mode,
         )
         self.label.setText(rendered); self._sync_height()
@@ -810,11 +1112,15 @@ def solve_local(mode: str, bridge: Bridge, is_auto: bool = False) -> None:
                  "grid_lines": [], "elapsed_ms": total_ms})
             return
 
-        render_sig = (scene, title, tuple(lines), tuple(grid_lines))
+        render_sig = (scene, title, tuple(lines), tuple(grid_lines), json.dumps(res.get("board_layout") or {}, sort_keys=True, ensure_ascii=False))
         if is_auto and render_sig == _last_render_sig:
             return
         _last_render_sig = render_sig
-        bridge.result_sig.emit({"scene": scene, "title": title, "lines": lines, "grid_lines": grid_lines, "elapsed_ms": total_ms})
+        bridge.result_sig.emit({
+            "scene": scene, "title": title, "lines": lines,
+            "grid_lines": grid_lines, "board_layout": res.get("board_layout"),
+            "elapsed_ms": total_ms,
+        })
     except Exception as exc:
         if not is_auto:
             bridge.banner_sig.emit("本地求解出错", [str(exc)])
@@ -822,24 +1128,44 @@ def solve_local(mode: str, bridge: Bridge, is_auto: bool = False) -> None:
         busy = False; bridge.done.emit()
 
 
+def _mask_overlay_tiles(grid: np.ndarray, overlay_ref) -> np.ndarray:
+    """Zero out difference contribution from overlay rect when OBS capture mode is active."""
+    if not obs_capture_mode or not _last_capture_viewport:
+        return grid
+    try:
+        vp = _last_capture_viewport
+        vw, vh = float(vp.get("width") or 0), float(vp.get("height") or 0)
+        if vw <= 0 or vh <= 0:
+            return grid
+        vl, vt = float(vp.get("left") or 0), float(vp.get("top") or 0)
+        geo = overlay_ref.frameGeometry()
+        x0 = max(0, int(((geo.left() - vl) / vw) * 12))
+        y0 = max(0, int(((geo.top() - vt) / vh) * 6))
+        x1 = min(12, int(math.ceil(((geo.right() - vl) / vw) * 12)))
+        y1 = min(6, int(math.ceil(((geo.bottom() - vt) / vh) * 6)))
+        if x1 > x0 and y1 > y0:
+            out = grid.copy()
+            out[y0:y1, x0:x1] = 0.0
+            return out
+    except Exception:
+        pass
+    return grid
+
+
 def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
-    """Smart F8 auto-pilot watcher (foreground-only, click-boosted settle, zero-flicker)."""
+    """True background frame-diff polling thread (F8 toggle, click-boosted settle, zero deadlock)."""
     prev_grid: np.ndarray | None = None
     last_analyzed_grid: np.ndarray | None = None
     last_scan_ts = 0.0
     last_click_ts = 0.0
     stable_ticks = 0
+    did_initial_scan = False
     while not _stop_event.is_set():
-        time.sleep(0.20)
-        if not auto_enabled or not overlay_ref.isVisible() or busy:
+        time.sleep(0.25)
+        if not auto_enabled or not overlay_ref.isVisible() or busy or modal_open:
             stable_ticks = 0
             continue
-        try:
-            ov_hwnd = int(overlay_ref.winId())
-        except Exception:
-            ov_hwnd = 0
-        if not is_game_foreground(ov_hwnd):
-            stable_ticks = 0
+        if not is_ocr_ready():
             continue
         now = time.monotonic()
         # Passive read-only left mouse button check (click-boosted settle, zero simulation)
@@ -851,9 +1177,19 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
         if _force_auto_rescan.is_set():
             _force_auto_rescan.clear()
             last_analyzed_grid = None
+            did_initial_scan = False
         try:
-            cur_grid = _frame_tile_grid(grab_game_image())
+            raw_grid = _frame_tile_grid(grab_game_image())
+            cur_grid = _mask_overlay_tiles(raw_grid, overlay_ref)
         except Exception:
+            continue
+        if not did_initial_scan:
+            did_initial_scan = True
+            prev_grid = cur_grid
+            last_analyzed_grid = cur_grid
+            last_scan_ts = now
+            stable_ticks = 0
+            bridge.trigger.emit("auto", True)
             continue
         if prev_grid is None:
             prev_grid = cur_grid
@@ -861,17 +1197,17 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
             continue
         step_diff, step_changed = _auto_tile_diff(cur_grid, prev_grid)
         prev_grid = cur_grid
-        if step_diff < 1.8 and step_changed <= 2:
+        if step_diff < 2.2 and step_changed <= 2:
             stable_ticks += 1
         else:
             stable_ticks = 0
             continue
-        need_ticks = 2 if (now - last_click_ts) <= 1.2 else 3
-        if stable_ticks < need_ticks or (now - last_scan_ts) < 0.55:
+        need_ticks = 1 if (now - last_click_ts) <= 1.2 else 2
+        if stable_ticks < need_ticks or (now - last_scan_ts) < 0.45:
             continue
         if last_analyzed_grid is not None:
             ana_diff, ana_changed = _auto_tile_diff(cur_grid, last_analyzed_grid)
-            if ana_diff < 4.0 and ana_changed < 4:
+            if ana_diff < 2.8 and ana_changed < 2:
                 continue
         last_analyzed_grid = cur_grid
         last_scan_ts = now
@@ -880,11 +1216,11 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
 
 
 def main() -> None:
-    global busy, auto_enabled
+    global busy, auto_enabled, modal_open, obs_capture_mode
     sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
     sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.107")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.108")
     except Exception:
         pass
 
@@ -924,9 +1260,11 @@ def main() -> None:
             except Exception:
                 pass
             dlg = QuickStateDialog(key, title, run_snap, db_snap)
+            modal_open = True
             try:
                 accepted = dlg.exec() == QDialog.DialogCode.Accepted
             finally:
+                modal_open = False
                 try:
                     if prev_hwnd and prev_hwnd not in (int(overlay.winId()), int(dlg.winId())):
                         ctypes.windll.user32.SetForegroundWindow(wintypes.HWND(prev_hwnd))
@@ -985,10 +1323,19 @@ def main() -> None:
             _force_auto_rescan.set()
             on_trigger("auto", False)
 
+    def on_open_tutorial() -> None:
+        global modal_open
+        dlg = TutorialDialog()
+        modal_open = True
+        try:
+            dlg.exec()
+        finally:
+            modal_open = False
+
     overlay = Overlay(
         quit_app, on_reset_all,
         lambda k: _mutate_pill(k, False), lambda k: _mutate_pill(k, True),
-        on_toggle_auto,
+        on_toggle_auto, on_open_tutorial,
     )
     overlay.setWindowIcon(icon); overlay.update_state_view(init_pills)
     overlay.show(); apply_win32(int(overlay.winId()), exclude_from_capture=not obs_capture_mode)
@@ -1018,7 +1365,7 @@ def main() -> None:
             apply_win32(int(overlay.winId()), exclude_from_capture=not obs_capture_mode)
 
     def on_obs_capture_toggled(checked: bool) -> None:
-        nonlocal obs_capture_mode
+        global obs_capture_mode
         obs_capture_mode = bool(checked)
         apply_win32(int(overlay.winId()), exclude_from_capture=not obs_capture_mode)
 
@@ -1031,6 +1378,7 @@ def main() -> None:
     )
     for label, slot in (
         ("显示/隐藏悬浮窗", on_toggle),
+        ("傻瓜版使用教程", on_open_tutorial),
         ("新开一局(清空底牌)", on_reset_all),
         ("打开运行目录", lambda: os.startfile(app_dir())),
     ):
