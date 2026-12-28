@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.3 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
+"""VCS v1.0.4 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
 
 Pure-local offline vision extractor built solely on onnxruntime, NumPy, and Pillow.
 Designed for both clean screenshots and real laptop photos (16:9, 16:10, 21:9,

@@ -1,4 +1,4 @@
-"""VCS v1.0.3 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
+"""VCS v1.0.4 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
 
 Read-only capture + PP-OCRv5 mobile ONNX + BV1P7SgzLEnS-inspired Core Box solver.
 Zero network calls, zero memory reads, zero input simulation.
@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 from ocr_engine import is_ocr_ready
 from solver import auto_harvest_gamedata, solve_tactics
 from store import (
-    RUN_STATE_META, app_dir, apply_run_patch, get_display_pills,
+    APP_VERSION, RUN_STATE_META, app_dir, apply_run_patch, get_display_pills,
     load_current_run, load_gamedata, reset_current_run, resource_path,
     save_current_run, upsert_gamedata,
 )
@@ -158,12 +158,23 @@ def make_fallback_icon() -> QIcon:
     pix.fill(Qt.GlobalColor.transparent)
     p = QPainter(pix)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    path = build_chamfer_path(3.0, 3.0, 61.0, 61.0, 12.0)
-    p.fillPath(path, QColor(13, 16, 26, 248))
-    p.setPen(QPen(QColor("#00F0FF"), 3.0))
-    p.drawPath(path)
-    p.setFont(QFont("Microsoft YaHei UI", 24, QFont.Weight.Bold))
-    p.drawText(pix.rect(), Qt.AlignmentFlag.AlignCenter, "虚")
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor("#121418"))
+    p.drawRoundedRect(QRectF(2.0, 2.0, 60.0, 60.0), 14.0, 14.0)
+    ring = QPen(QColor("#FFFFFF"), 4.2)
+    p.setPen(ring)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawEllipse(QRectF(15.0, 15.0, 34.0, 34.0))
+    tri = QPainterPath()
+    tri.moveTo(27.0, 23.0)
+    tri.lineTo(42.0, 32.0)
+    tri.lineTo(27.0, 41.0)
+    tri.closeSubpath()
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor("#FFFFFF"))
+    p.drawPath(tri)
+    p.setBrush(QColor("#00F0FF"))
+    p.drawEllipse(QRectF(36.0, 19.0, 8.0, 8.0))
     p.end()
     return QIcon(pix)
 
@@ -846,7 +857,7 @@ def main() -> None:
     sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
     sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.4")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.104")
     except Exception:
         pass
 
@@ -861,7 +872,7 @@ def main() -> None:
         current_run.clear(); current_run.update(load_current_run())
         init_pills = get_display_pills(current_run, gamedata)
 
-    tray = QSystemTrayIcon(icon, app); tray.setToolTip("VCS v4.0 (Pure Local Offline)")
+    tray = QSystemTrayIcon(icon, app); tray.setToolTip(f"VCS v{APP_VERSION} (Pure Local Offline)")
 
     def quit_app() -> None:
         _stop_event.set()

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.3 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
+"""VCS v1.0.4 4-bit bitmask schedule, host & Day-2 lookahead optimizer (pure stdlib, < 3 ms)."""
 
 from __future__ import annotations
 

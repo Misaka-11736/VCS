@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.3 deterministic local tactical solver (pure stdlib, < 15 ms)."""
+"""VCS v1.0.4 deterministic local tactical solver (pure stdlib, < 15 ms)."""
 
 from __future__ import annotations
 
