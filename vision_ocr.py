@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.8 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
+"""VCS v1.0.9 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
 
 Pure-local offline vision extractor built solely on onnxruntime, NumPy, and Pillow.
 Designed for both clean screenshots and real laptop photos (16:9, 16:10, 21:9,
@@ -54,7 +54,7 @@ DEFAULT_STYLES: tuple[str, ...] = ("心之渊", "鲨之海", "七杀", "破军",
 DEFAULT_STREAMS: tuple[str, ...] = (
     "弹唱歌会", "外卖判官", "Boss挑战", "练琴回", "主题歌会", "特别演出",
     "演奏回", "烤棉花糖", "清唱专场", "DD歌会", "游戏直播", "杂谈回", "歌回", "舞蹈回",
-    "天台歌会", "女团团综", "速通挑战", "比赛解说", "灯光秀",
+    "天台歌会", "女团团综", "速通挑战", "比赛解说", "灯光秀", "热门网游",
 )
 DEFAULT_TRAININGS: tuple[str, ...] = ("体能训练", "策略训练", "表演训练")
 DEFAULT_PROTOCOLS: tuple[str, ...] = (
@@ -90,6 +90,7 @@ STREAM_ALIASES: dict[str, str] = {
     "演奥回": "演奏回", "演赛回": "演奏回", "烤棉": "烤棉花糖", "棉花糖": "烤棉花糖",
     "弹唱": "弹唱歌会", "外卖": "外卖判官", "boss": "Boss挑战", "boss战": "Boss挑战",
     "练琴": "练琴回", "主题歌": "主题歌会", "特别演": "特别演出",
+    "热门网": "热门网游", "网游": "热门网游",
 }
 _STREAM_CANON_REQS: dict[str, tuple[str, ...]] = {
     "演奏回": ("舞",),
@@ -102,18 +103,23 @@ TRAINING_ALIASES: dict[str, str] = {"体能": "体能训练", "策略": "策略�
 
 _PUNCT_RE = re.compile(r"[\s·•.,，。:：;；!！?？\"'“”‘’()（）\[\]【】<>《》/\\|_\-~`]+")
 _HUD_TOKEN_RE = re.compile(
-    r"(?:VCS\s*//\s*HUD|OVCS|ST[AE]NDY|STEADY|OVERDRIVE|TEAM[_\s]*BOARD[_\s]*SUBTAB"
+    r"(?:VCS\s*[/I\\|]*\s*HUD|OVCS|ST[AE]NDY|STEADY|OVERDRIVE|TEAM[_\s]*BOARD[_\s]*SUBTAB"
     r"|\[?(?:TEAM[_\s]*BOARD|SHOP[_\s]*CORE[_\s]*BOX|CORE[_\s]*BOX|CHAR[_\s]*SCHEDULE)\]?"
     r"|建[档碗]|\d/\d.*(?:参赛队伍|中继空间|协议)|下一步点底栏|请依次补点|已记录"
-    r"|F6\s*录|录库.*云端|F10\s*隐|F11\s*折|API\s*Key|云端深[问间]|本地毫秒"
+    r"|【选了谁】|【参赛队伍】|【参赛记录】|【中继心得】|【挑战等级】|【本局协议】|【默认协议】"
+    r"|【协议库|【芯盒[·•]|【先点顶栏|【开格|【摆人?3/3|【放卡】|【直播[人选]|【训练与排班】|【晚间"
+    r"|【团队(?:看板|石板)|团队石板|已在数据库|青框=点开|预计[★☆]\d+|在盘格挡卡|总同播上限"
+    r"|免费退格|重新规划可提战力|全局最优[·•]余|已扫\d+场|距\d+格\d+差|明可播|晚间[:：]情绪"
+    r"|教程\s*AUTO|AUTO\s*[:：]\s*(?:ON|OFF)|底牌.{0,2}收起|^\s*教程\s*$"
+    r"|F6\s*录|录库.*云端|F8\s*自动|F9\s*快照|F10\s*隐|F11\s*折|API\s*Key|云端深[问间]|本地毫秒"
     r"|队[长]?/协议|阵容/才艺|芯盒/星[数效]|有程/敌情|首推【|缺1要求|目标[已日]达标|可双排"
     r"|少上2名主力|2[×x]2空位|白嫖免费|回收卖卡|三段论[：:]|左上[（(]1?行"
     r"|^\d{3,4}m[s5]$|^底牌收起$|^收起$|^底牌$|^稳健$|^激进$|^隐身$|^折叠$|^A:ON$|^AUTO\)"
     r"|^\d\s*[锁创员剑页].*[锁创员剑页]$|^123456$|解锁[（(]\d+/\d+|优选[（(]|^买\[已有\])",
     re.I,
 )
-_HUD_START_RE = re.compile(r"(?:VCS\s*[/I\\|]*\s*HUD|OVCS|STEADY|A:ON.*底牌|底牌.*收起)", re.I)
-_HUD_END_RE = re.compile(r"(?:F11\s*折|F10\s*隐.*F11|F[89].*F1[01]|^AUTO\)$)", re.I)
+_HUD_START_RE = re.compile(r"(?:VCS\s*[/I\\|]*\s*HUD|OVCS|STEADY|教程\s*AUTO|AUTO\s*[:：]\s*(?:ON|OFF)|A:ON.*底牌|底牌.{0,2}收起)", re.I)
+_HUD_END_RE = re.compile(r"(?:F11\s*折|F10\s*隐.*F11|F[89].*F1[01]|F8\s*自动|^AUTO\)$)", re.I)
 _UI_REJECT_WORDS = ("等级", "限流", "高能时刻", "训练", "直播", "休息", "心得", "商店", "参赛", "中继", "协议", "挑战", "刷新", "回收", "确认", "选择", "队伍", "看板", "情报", "NONE", "COACH", "PACK")
 _RELAY_NOISE_SET = {"NONE", "PACKUNIT", "PACKBNIT", "PACK", "ASSOCIATION", "VIRTUALCIRCLE", "TEAMBOARD", "COACH", "RELAYSPACE", "中继空间"}
 
@@ -149,19 +155,19 @@ def _filter_hud_boxes(boxes: list[dict[str, Any]]) -> tuple[list[dict[str, Any]]
         for sb in starts:
             cands = [
                 eb for eb in ends
-                if eb["ry0"] > sb["ry0"] + 0.04 and eb["ry0"] - sb["ry0"] < 0.52
-                and eb["rx1"] > sb["rx0"] - 0.12 and eb["rx0"] < sb["rx1"] + 0.25
+                if eb["ry0"] > sb["ry0"] + 0.04 and eb["ry0"] - sb["ry0"] < 0.88
+                and eb["rx1"] > sb["rx0"] - 0.14 and eb["rx0"] < sb["rx1"] + 0.30
             ]
             if cands:
                 eb = min(cands, key=lambda x: x["ry0"] - sb["ry0"])
-                x0 = min(sb["rx0"], eb["rx0"]) - 0.008
-                y0 = sb["ry0"] - 0.015
-                x1 = max(sb["rx1"], eb["rx1"]) + 0.008
-                y1 = eb["ry1"] + 0.010
+                x0 = min(sb["rx0"], eb["rx0"]) - 0.012
+                y0 = sb["ry0"] - 0.018
+                x1 = max(sb["rx1"], eb["rx1"], x0 + 0.22) + 0.010
+                y1 = eb["ry1"] + 0.012
                 # Expand right edge ONLY for explicit HUD-text lines inside this vertical band
                 for b in boxes:
-                    if y0 <= b["ry"] <= y1 and _is_hud_text(b["clean"]) and b["rx0"] < x1 + 0.08:
-                        x1 = max(x1, b["rx1"] + 0.005)
+                    if y0 <= b["ry"] <= y1 and _is_hud_text(b["clean"]) and b["rx0"] < min(x0 + 0.36, x1 + 0.12):
+                        x1 = max(x1, b["rx1"] + 0.006)
                 hud_rects.append((x0, y0, x1, y1))
 
     out: list[dict[str, Any]] = []
@@ -174,7 +180,8 @@ def _filter_hud_boxes(boxes: list[dict[str, Any]]) -> tuple[list[dict[str, Any]]
     return out, hud_rects
 
 
-def _resolve_text(raw: str, known: list[str] | tuple[str, ...], aliases: dict[str, str] | None = None, min_ratio: float = 0.72) -> str:
+def _resolve_known(raw: str, known: list[str] | tuple[str, ...], aliases: dict[str, str] | None = None, min_ratio: float = 0.72) -> str:
+    """Resolve raw OCR strictly to a known entity name; return '' on miss."""
     cleaned = _clean_text(raw)
     if not cleaned:
         return ""
@@ -198,7 +205,15 @@ def _resolve_text(raw: str, known: list[str] | tuple[str, ...], aliases: dict[st
         sc = difflib.SequenceMatcher(None, norm, cn).ratio()
         if sc >= best_s:
             best_s, best_c = sc, cand
-    return best_c or cleaned
+    return best_c
+
+
+def _resolve_text(raw: str, known: list[str] | tuple[str, ...], aliases: dict[str, str] | None = None, min_ratio: float = 0.72) -> str:
+    cleaned = _clean_text(raw)
+    if not cleaned:
+        return ""
+    hit = _resolve_known(cleaned, known, aliases=aliases, min_ratio=min_ratio)
+    return hit or cleaned
 
 
 def _fuzzy_find(text: str, candidates: list[str] | tuple[str, ...], aliases: dict[str, str] | None = None, min_ratio: float = 0.56) -> str:
@@ -264,12 +279,9 @@ def _match_character_name(raw: str, chars: list[str]) -> str:
     # Reject pure-ASCII OCR watermarks (known aliases already matched above)
     if re.fullmatch(r"[A-Za-z0-9_.\-\s]+", cleaned):
         return ""
-    m = _fuzzy_find(cleaned, chars, CHAR_ALIASES, min_ratio=0.58)
+    m = _fuzzy_find(cleaned, chars, CHAR_ALIASES, min_ratio=0.60)
     if m:
         return m
-    if 2 <= len(cleaned) <= 12 and not any(w in cleaned for w in _UI_REJECT_WORDS):
-        if sum(1 for c in cleaned if c.isdigit()) <= len(cleaned) * 0.5:
-            return cleaned
     return ""
 
 
@@ -595,52 +607,66 @@ def normalize_game_viewport(img: Image.Image) -> tuple[Image.Image, dict[str, An
 # ---------------------------------------------------------------------------
 
 def _detect_subtab_kind(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]]) -> str:
-    # 0) Record markers FIRST (remember bottom tab bar ry>=0.85 always lists all tab names!)
+    # 0) Challenge level FIRST (must beat "参赛记录评分更高" substring!)
+    if (
+        "CHALLENGERATING" in full_text.upper()
+        or "挑战所需评分" in full_text
+        or "更严苛的参赛条件" in full_text
+        or "参赛记录评分更高" in full_text
+        or any("挑战等级" in b["clean"] and b["ry"] < 0.80 for b in boxes)
+    ):
+        return "level"
+    # 1) Record markers (ignore bottom tab bar ry>=0.85 and "参赛记录评分更高")
     if (
         any(k in full_text for k in ("团队信念加成", "作战记录", "继承"))
         or "印象" in full_text
-        or any("参赛记录" in b["clean"] and b["ry"] < 0.75 for b in boxes)
+        or any("参赛记录" in b["clean"] and "评分更高" not in b["clean"] and b["ry"] < 0.75 for b in boxes)
     ):
         return "record"
-    # 1) Protocol markers (NEVER let LV.30 on "LV.30 天师Master" hijack into level!)
+    # 2) Relay space markers
+    if (
+        "参赛记录总评分" in full_text
+        or "ASSOCIATION" in full_text.upper()
+        or any("中继空间" in b["clean"] and b["ry"] < 0.80 for b in boxes)
+        or re.search(r"PACK\s*[UB]?NIT|RELAY\s*SPACE", full_text, re.I)
+        or any(re.fullmatch(r"等级\s*\d+", b["clean"]) for b in boxes)
+    ):
+        return "relay"
+    # 3) Protocol markers (NEVER let LV.30 on "LV.30 天师Master" hijack into level!)
     has_proto = (
         "详情" in full_text
         or "协议技能" in full_text
         or any(re.fullmatch(r"(?:SSR|SR|R)", b["clean"], re.I) for b in boxes)
         or any(re.search(r"L[VWUY]\.?\s*\d+\s*[^\d\s]{2,}", b["clean"], re.I) for b in boxes)
-        or any(k in full_text for k in ("直播人数上限", "夜聊", "初始积分", "雇佣兵助战", "额外日程"))
+        or any(k in full_text for k in ("直播人数上限", "夜聊", "初始积分", "雇佣兵助战", "额外日程", "指定队员", "约会"))
         or any(p in full_text for p in entities["protocols"] if len(p) >= 3)
     )
     if has_proto:
         return "protocol"
-    # 2) Relay space markers
-    if any("中继空间" in b["clean"] and b["ry"] < 0.80 for b in boxes) or re.search(r"PACK\s*[UB]?NIT|RELAY\s*SPACE", full_text, re.I):
-        return "relay"
-    if any(re.fullmatch(r"等级\s*\d+", b["clean"]) for b in boxes):
-        return "relay"
-    # 3) Challenge level
-    if any("挑战等级" in b["clean"] and b["ry"] < 0.80 for b in boxes) or "挑战等级" in full_text:
+    if "挑战等级" in full_text:
         return "level"
     return "relay" if "NONE" in full_text else "record"
 
 
 def _classify_scene(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]]) -> str:
     has_shop = any(k in full_text for k in ("心得商店", "剩余刷新", "确认交易", "待购买", "重置购买"))
-    has_core_ui = any(k in full_text for k in ("可解锁格子数", "装备心得", "更换机体", "保存并退出", "COACHOPERAT"))
+    has_core_ui = any(k in full_text for k in ("可解锁格子数", "装备心得", "更换机体", "保存并退出", "COACHOPERAT", "芯盒特性", "切换芯盒", "骑士直觉", "区域联动", "三段论", "三位一体", "初心共鸣"))
     has_box_name = any(cb in full_text for cb in entities["core_boxes"])
     header_text = "".join(b["clean"] for b in boxes if b["ry"] < 0.22)
     is_tb_header = ("团队看板" in header_text or "TEAMBOARD" in header_text)
     is_tb = ("参赛队伍" in full_text or "养成状态加成" in full_text or is_tb_header)
-    is_record_subtab = ("团队信念加成" in full_text) or ("印象" in full_text and "参赛记录" in full_text)
+    is_record_subtab = ("团队信念加成" in full_text) or ("印象" in full_text and any("参赛记录" in b["clean"] and "评分更高" not in b["clean"] for b in boxes))
 
     if any(k in full_text for k in ("战斗风格", "切换风格")):
         return "COMBAT_STYLE"
     if any(b["ry"] < 0.20 and "今日行程" in b["clean"] for b in boxes):
         return "TODAY_ITINERARY"
+    if ("协议技能装备详情" in full_text) or ("可装备协议技能" in full_text) or (not is_tb and "技能容量占用" in full_text and ("已装备" in full_text or "稀有度" in full_text)):
+        return "PROTOCOL_EQUIP"
+    if is_tb and "养成状态加成" in full_text:
+        return "TEAM_BOARD"
     if is_record_subtab:
         return "TEAM_BOARD_SUBTAB"
-    if ("可装备协议技能" in full_text) or ("技能容量占用" in full_text and "稀有度" in full_text):
-        return "PROTOCOL_EQUIP"
     if ("出发" in full_text and "修改" in full_text) and any(k in full_text for k in ("中继空间", "参赛记录", "挑战等级")):
         return "PRE_RUN_OVERVIEW"
     if any(k in full_text for k in ("组建队伍", "名选手")) or ("完成选择" in full_text and "查看详情" in full_text):
@@ -1142,15 +1168,35 @@ def _extract_team_board_subtab(
     challenge_level = 0
 
     if tab == "protocol":
+        seen_p: set[str] = set()
         for b in boxes:
-            m = re.search(r"L[VWUY]\.?\s*(\d{1,3})\s*(.+)", b["clean"], re.I)
-            if not m:
+            m = re.search(r"L[VWUY]\.?\s*(\d{1,3})\s*([^\d\s].*)", b["clean"], re.I)
+            nm = ""
+            lv = 0
+            if m:
+                lv = int(m.group(1))
+                raw_nm = _clean_text(m.group(2))
+                if not raw_nm or raw_nm.upper() == "NONE":
+                    continue
+                nm = _resolve_known(raw_nm, entities["protocols"], min_ratio=0.70)
+            else:
+                ms = re.fullmatch(r"L[VWUY]\.?\s*(\d{1,3})", b["clean"], re.I)
+                if not ms:
+                    continue
+                lv = int(ms.group(1))
+                row_cands = [
+                    ob for ob in boxes
+                    if ob is not b and abs(ob["ry"] - b["ry"]) <= 0.03 and 0.0 < (ob["rx"] - b["rx"]) <= 0.16
+                ]
+                row_cands.sort(key=lambda ob: ob["rx"] - b["rx"])
+                for ob in row_cands:
+                    cand = _resolve_known(ob["clean"], entities["protocols"], min_ratio=0.70)
+                    if cand:
+                        nm = cand
+                        break
+            if not nm or nm in seen_p:
                 continue
-            lv = int(m.group(1))
-            raw_nm = _clean_text(m.group(2))
-            if not raw_nm or raw_nm.upper() == "NONE":
-                continue
-            nm = _resolve_text(raw_nm, entities["protocols"], min_ratio=0.70)
+            seen_p.add(nm)
             # Find rarity badge near right edge of the same card
             rarity = ""
             for ob in boxes:
@@ -1162,7 +1208,7 @@ def _extract_team_board_subtab(
                 ob for ob in boxes
                 if abs(ob["rx"] - b["rx"]) < 0.16 and 0.04 < ob["ry"] - b["ry"] < 0.24
                 and not re.fullmatch(r"(?:详情|NONE|SSR|SR|R|COACH|TEAMM?BOARD)", ob["clean"], re.I)
-                and not re.search(r"LV\.?\s*\d+", ob["clean"], re.I)
+                and not re.search(r"L[VWUY]\.?\s*\d+", ob["clean"], re.I)
             ]
             eff_bs.sort(key=lambda x: x["ry"])
             eff = eff_bs[0]["clean"] if eff_bs else ""
@@ -1171,30 +1217,42 @@ def _extract_team_board_subtab(
     elif tab == "relay":
         lvl_boxes = [b for b in boxes if re.fullmatch(r"等级\s*(\d+)", b["clean"])]
         used_names: set[str] = set()
-        for lb in lvl_boxes:
-            lv = int(re.search(r"(\d+)", lb["clean"]).group(1))  # type: ignore[union-attr]
-            cands = [
-                ob for ob in boxes
-                if abs(ob["rx"] - lb["rx"]) < 0.06 and 0.0 < (ob["ry"] - lb["ry"]) < 0.12
-                and _norm_cmp(ob["clean"]).upper() not in _RELAY_NOISE_SET
-                and not re.fullmatch(r"(?:等级\s*\d+|\d+)", ob["clean"])
-                and len(ob["clean"]) >= 2
-            ]
-            if not cands:
+        for b in sorted(boxes, key=lambda x: (round(x["ry"], 1), x["rx"])):
+            if not (0.18 <= b["rx"] <= 0.82 and 0.35 <= b["ry"] <= 0.78):
                 continue
-            cands.sort(key=lambda ob: ob["ry"] - lb["ry"])
-            raw_nm = _clean_text(cands[0]["clean"])
-            nm = _resolve_text(raw_nm, entities["cards"], CARD_ALIASES, min_ratio=0.72)
-            if nm and _norm_cmp(nm).upper() not in _RELAY_NOISE_SET and nm not in used_names:
-                used_names.add(nm)
-                cards.append({"name": nm, "level": lv})
+            if _norm_cmp(b["clean"]).upper() in _RELAY_NOISE_SET or re.fullmatch(r"(?:等级\s*\d+|\d+)", b["clean"]):
+                continue
+            nm = _resolve_known(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.72)
+            if not nm or nm in used_names:
+                continue
+            used_names.add(nm)
+            lv = 0
+            near_lvs = [lb for lb in lvl_boxes if abs(lb["rx"] - b["rx"]) < 0.06 and 0.005 <= (b["ry"] - lb["ry"]) <= 0.08]
+            if near_lvs:
+                near_lvs.sort(key=lambda lb: b["ry"] - lb["ry"])
+                lv = int(re.search(r"(\d+)", near_lvs[0]["clean"]).group(1))  # type: ignore[union-attr]
+            cards.append({"name": nm, "level": lv})
+        p_score, p_clv = _extract_bottom_bar_meta(boxes, full_text)
+        m_rtot = re.search(r"参赛记录总评分\D{0,4}\d+\s*/\s*(\d{4,6})", full_text)
+        if m_rtot:
+            p_score = _norm_record_score(int(m_rtot.group(1)))
+        return {
+            "tab": tab,
+            "record_score": 0,
+            "challenge_level": 0,
+            "cards": cards,
+            "protocols": protocols,
+            "passive_record_score": p_score,
+            "passive_challenge_level": p_clv,
+        }
 
     elif tab == "record":
         m = re.search(r"评分\s*[|｜Il]?\s*(\d{3,6})", full_text)
         record_score = _norm_record_score(int(m.group(1))) if m else 0
-        # Parse right-panel 团队信念加成 key/value pairs (e.g. 初始积分 +120, 初始逻辑 -15, 粉丝成长 +12%)
+        # Parse right-panel 团队信念加成 key/value pairs (supports decimals e.g. +9.5%, +7.5%)
         rec_mods: dict[str, Any] = {}
-        right_bs = sorted([b for b in boxes if b["rx"] >= 0.72 and 0.36 <= b["ry"] <= 0.96], key=lambda x: x["ry"])
+        record_mod_rows_found = 0
+        right_bs = sorted([b for b in boxes if b["rx"] >= 0.72 and 0.32 <= b["ry"] <= 0.96], key=lambda x: x["ry"])
         key_map = {
             "初始粉丝": ("init_fans", 1.0),
             "初始积分": ("init_pt", 1.0),
@@ -1211,24 +1269,29 @@ def _extract_team_board_subtab(
             matched_key = next((k for k in key_map if k in lb["clean"]), None)
             if not matched_key:
                 continue
+            record_mod_rows_found += 1
             mod_k, mult = key_map[matched_key]
-            m_inline = re.search(r"([+\-＋－]?\s*\d+)\s*%?", lb["clean"].replace(matched_key, ""))
+            m_inline = re.search(r"([+\-＋－]?\s*\d+(?:\.\d+)?)\s*%?", lb["clean"].replace(matched_key, ""))
             val_str = m_inline.group(1).replace(" ", "") if m_inline else ""
             if not val_str:
                 nums = [
                     ob for ob in right_bs
-                    if ob is not lb and abs(ob["ry"] - lb["ry"]) <= 0.022 and ob["rx"] > lb["rx"]
-                    and re.search(r"[+\-＋－]?\s*\d+", ob["clean"])
+                    if ob is not lb and abs(ob["ry"] - lb["ry"]) <= 0.025 and ob["rx"] > lb["rx"]
+                    and re.search(r"[+\-＋－]?\s*\d+(?:\.\d+)?", ob["clean"])
                 ]
                 if nums:
                     nums.sort(key=lambda ob: ob["rx"])
-                    m_nv = re.search(r"([+\-＋－]?\s*\d+)", nums[0]["clean"])
+                    m_nv = re.search(r"([+\-＋－]?\s*\d+(?:\.\d+)?)", nums[0]["clean"])
                     val_str = m_nv.group(1).replace(" ", "") if m_nv else ""
             if val_str:
                 val_str = val_str.translate(str.maketrans("＋－", "+-"))
-                num_v = int(val_str)
-                rec_mods[mod_k] = round(num_v * mult, 4) if mult != 1.0 else num_v
+                num_v = float(val_str)
+                rec_mods[mod_k] = round(num_v * mult, 5) if mult != 1.0 else (int(num_v) if num_v.is_integer() else num_v)
         p_score, p_clv = _extract_bottom_bar_meta(boxes, full_text)
+        if not record_score and not p_score:
+            left_scores = [int(b["clean"]) for b in boxes if 0.25 <= b["rx"] <= 0.42 and re.fullmatch(r"\d{4,6}", b["clean"])]
+            if left_scores:
+                record_score = sum(left_scores)
         return {
             "tab": tab,
             "record_score": record_score or p_score,
@@ -1236,12 +1299,34 @@ def _extract_team_board_subtab(
             "cards": cards,
             "protocols": protocols,
             "record_modifiers": rec_mods,
+            "record_mod_rows_found": record_mod_rows_found,
             "passive_record_score": p_score,
             "passive_challenge_level": p_clv,
         }
     elif tab == "level":
-        m = re.search(r"(?:挑战等级|L[VWUY]\.?)\s*(\d{1,2})", full_text, re.I)
-        challenge_level = int(m.group(1)) if m else 0
+        # Prefer center big LVx badge (NEVER threshold numbers like [27000]/[45000]!)
+        for b in boxes:
+            if 0.35 <= b["rx"] <= 0.65 and 0.35 <= b["ry"] <= 0.58:
+                ml = re.fullmatch(r"L[VWUY]\.?\s*(\d{1,2})", b["clean"], re.I)
+                if ml:
+                    challenge_level = int(ml.group(1))
+                    break
+        if not challenge_level:
+            m = re.search(r"(?:挑战等级|L[VWUY]\.?)\s*(\d{1,2})", full_text, re.I)
+            challenge_level = int(m.group(1)) if m else 0
+        p_score, p_clv = _extract_bottom_bar_meta(boxes, full_text)
+        m_cur = re.search(r"当前参赛记录评分\D{0,4}(\d{4,6})", full_text)
+        if m_cur:
+            p_score = _norm_record_score(int(m_cur.group(1)))
+        return {
+            "tab": tab,
+            "record_score": 0,
+            "challenge_level": challenge_level or p_clv,
+            "cards": cards,
+            "protocols": protocols,
+            "passive_record_score": p_score,
+            "passive_challenge_level": challenge_level or p_clv,
+        }
     p_score, p_clv = _extract_bottom_bar_meta(boxes, full_text)
     if tab == "level" and challenge_level == 0:
         challenge_level = p_clv
@@ -1602,6 +1687,7 @@ def _extract_char_schedule(
     full_text: str,
     entities: dict[str, list[str]],
     arr: np.ndarray | None = None,
+    skip_avatar_talents: bool = False,
 ) -> dict[str, Any]:
     if arr is None:
         arr = np.asarray(rgb)
@@ -1760,8 +1846,10 @@ def _extract_char_schedule(
         raw_t = t_cands[0]["clean"]
         m_st = re.search(r"[+＋]\s*(\d{1,2})", raw_t)
         st_cost = int(m_st.group(1)) if m_st else 0
-        title_clean = re.sub(r"[+＋]\s*\d+", "", raw_t)
-        title = _resolve_text(title_clean, DEFAULT_STREAMS, STREAM_ALIASES, min_ratio=0.60)
+        title_clean = re.sub(r"(?:[+＋]\s*\d+|[+＋★☆✨🔥])", "", raw_t)
+        title = _resolve_known(title_clean, DEFAULT_STREAMS, STREAM_ALIASES, min_ratio=0.60)
+        if not title:
+            continue
         canon_priors = _STREAM_CANON_REQS.get(title, ())
 
         # Multi-requirement (1..4 badges) scan along the 直播要求 row
@@ -1870,7 +1958,7 @@ def _extract_char_schedule(
                 and txt not in ("粉丝", "积分", "意志", "逻辑", "感知", "日程", "直播", "训练", "休息")
                 and not any(k in txt for k in ("参与者", "主持人", "直播要求"))
             ):
-                card_name = _resolve_text(txt, entities["cards"], CARD_ALIASES, min_ratio=0.72)
+                card_name = _resolve_known(txt, entities["cards"], CARD_ALIASES, min_ratio=0.72)
 
         is_hot = any(
             any(hk in cb["clean"] for hk in ("火爆", "火热", "加成"))
@@ -1892,7 +1980,7 @@ def _extract_char_schedule(
         if roi.size and int(((roi[:, :, 0] > 180) & (roi[:, :, 1] > 170) & (roi[:, :, 2] < 110)).sum()) >= 6:
             scheduled_slots.append(i + 1)
 
-    avatar_talents = _extract_schedule_avatar_talents(arr)
+    avatar_talents = [] if skip_avatar_talents else _extract_schedule_avatar_talents(arr)
 
     plan = ""
     for tr in DEFAULT_TRAININGS:
@@ -2131,8 +2219,14 @@ def _extract_right_panel_cards(
     """Extract right-panel 装备心得 cards anchored below the tab header (works on zoomed photos!)."""
     h, w, _ = arr.shape
     tab_bs = [b for b in boxes if any(k in b["clean"] for k in ("装备心得", "更换机体"))]
-    rx0_f = max(0.45, min(b["rx0"] for b in tab_bs) - 0.06) if tab_bs else 0.72
-    ry0_f = (max(b["ry1"] for b in tab_bs) + 0.01) if tab_bs else 0.20
+    has_full_eq_tab = any("装备心得" in b["clean"] for b in tab_bs)
+    if tab_bs and has_full_eq_tab:
+        rx0_f = max(0.70, min(b["rx0"] for b in tab_bs) - 0.04)
+    elif tab_bs:
+        rx0_f = min(0.74, max(0.70, min(b["rx0"] for b in tab_bs) - 0.06))
+    else:
+        rx0_f = 0.73
+    ry0_f = (max(b["ry1"] for b in tab_bs) + 0.01) if tab_bs else 0.22
     rx0, ry0, rx1, ry1 = int(w * rx0_f), int(h * ry0_f), w, h
 
     # Detect white square card tiles dynamically
@@ -2174,8 +2268,8 @@ def _extract_right_panel_cards(
             raw = _clean_text("".join(b["clean"] for b in n_bs))
             if not (2 <= len(raw) <= 7) or re.fullmatch(r"[\d\s]+", raw) or any(s in raw for s in skip_words):
                 continue
-            nm = _resolve_text(raw, entities["cards"], CARD_ALIASES, min_ratio=0.72)
-            if nm in seen:
+            nm = _resolve_known(raw, entities["cards"], CARD_ALIASES, min_ratio=0.72)
+            if not nm or nm in seen:
                 continue
             seen.add(nm)
             attr = _classify_icon_color(arr, int(ax0 + 0.56 * tw), int(ay0 + 0.01 * tw), ax1, int(ay0 + 0.44 * tw), allow_tint_fallback=True)
@@ -2194,17 +2288,15 @@ def _extract_right_panel_cards(
                         lav = (sub[:, :, 2] > 160) & ((sub[:, :, 2] - sub[:, :, 1]) > 25) & (sub[:, :, 0] > sub[:, :, 1]) & ((sub[:, :, 2] - sub[:, :, 0]) > 15)
                         in_cart = int(lav.sum()) >= max(450, int(tw * tw * 0.06))
             bag.append({"name": nm, "attr": attr, "stars": 1, "in_cart": in_cart})
-        if bag:
-            return bag
 
-    # OCR-only fallback (strictly requires known card name — rejects empty-panel placeholder sentences!)
+    # Union with OCR-only known cards in right panel (catches cards missed by white-tile segmentation!)
     for b in sorted(boxes, key=lambda x: (round(x["ry"], 1), x["rx"])):
         if b["rx"] < rx0_f or b["ry"] < ry0_f or any(s in b["clean"] for s in skip_words):
             continue
         if not (2 <= len(b["clean"]) <= 7) or re.fullmatch(r"[\d\sA-Za-z]+", b["clean"]):
             continue
-        nm = _resolve_text(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.76)
-        if nm not in entities["cards"] or nm in seen:
+        nm = _resolve_known(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.76)
+        if not nm or nm in seen:
             continue
         seen.add(nm)
         in_cart = is_shop and any(
@@ -2396,35 +2488,74 @@ def _extract_core_and_shop(
     is_shop: bool,
     hud_rects: list[tuple[float, float, float, float]] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    box_name = next((cb for cb in entities["core_boxes"] if cb in full_text), "")
+    # 1) Identify box_name strictly from center header OR left-panel trait fingerprints (NEVER from HUD or middle board!)
+    hdr_txt = " ".join(b["clean"] for b in boxes if b["ry"] < 0.28 and 0.25 <= b["rx"] <= 0.65)
+    left_txt = " ".join(b["clean"] for b in boxes if b["rx"] < 0.30)
+    box_name = next((cb for cb in entities["core_boxes"] if cb in hdr_txt), "")
     if not box_name:
-        box_name = _fuzzy_find(full_text, entities["core_boxes"], CORE_BOX_ALIASES, min_ratio=0.68)
+        _TRAIT_FINGERPRINTS = (
+            ("区域骑士", ("骑士直觉", "区域联动", "区域骑士", "恰好有2名角色")),
+            ("三角进攻", ("三段论", "三位一体", "三角进攻")),
+            ("聚光灯", ("独奏", "聚光之下", "聚光灯")),
+            ("合锋破阵", ("合锋", "破阵", "合锋破阵")),
+            ("村好剑", ("初心共鸣", "村好剑")),
+        )
+        for cand_bn, kws in _TRAIT_FINGERPRINTS:
+            if any(kw in left_txt for kw in kws):
+                box_name = cand_bn
+                break
+    if not box_name:
+        box_name = _fuzzy_find(hdr_txt or left_txt, entities["core_boxes"], CORE_BOX_ALIASES, min_ratio=0.72)
+
+    # 2) Extract unlockable_k (handles '可解锁格子数/0' and '可解锁格子数 9')
     m_unl = re.search(r"可解锁格子数\D{0,4}(\d{1,2})", full_text)
     unlockable_k = int(m_unl.group(1)) if m_unl else 0
+    unlockable_k_seen = m_unl is not None
     stars = _parse_star_badge(boxes, full_text)
 
-    anchor = _find_grid_anchor(arr)
-    grid_locked_ok = anchor is not None
+    # 3) Do NOT scan the middle 6x6 board (avoids mid-drag jitter & saves ~300ms)!
     cells: list[list[dict[str, Any]]] = []
     mechas: list[dict[str, Any]] = []
-    if anchor is not None:
-        cells, mechas = _scan_6x6_cells(arr, anchor, boxes, entities, unlockable_k if m_unl else None, hud_rects=hud_rects)
 
+    # 4) Left-panel equipped trait cards + right-panel hand cards + bench characters
     bag_raw = _extract_right_panel_cards(arr, boxes, entities, is_shop=is_shop)
+    equipped_trait_cards: list[dict[str, Any]] = []
+    seen_etc = {b["name"] for b in bag_raw}
+    for b in sorted(boxes, key=lambda x: x["ry"]):
+        if b["rx"] < 0.25 and b["ry"] >= 0.66 and 2 <= len(b["clean"]) <= 7:
+            nm = _resolve_known(b["clean"], entities["cards"], CARD_ALIASES, min_ratio=0.78)
+            if nm and nm not in seen_etc:
+                seen_etc.add(nm)
+                equipped_trait_cards.append({"name": nm, "attr": "", "stars": 1})
+    bench_members: list[str] = []
+    if "更换机体" in full_text:
+        for b in boxes:
+            if b["rx"] >= 0.72 and b["ry"] >= 0.22:
+                cm = _resolve_known(b["clean"], entities["characters"], CHAR_ALIASES, min_ratio=0.74)
+                if cm and cm not in bench_members:
+                    bench_members.append(cm)
+
     shop_items = _extract_shop_items(arr, boxes, entities) if is_shop else []
 
     m_lv = re.search(r"心得商店\D{0,4}等级\s*(\d)", full_text)
     m_ref = re.search(r"刷新次数\D{0,3}(\d)", full_text)
     m_pt = re.search(r"(\d+)\s*/\s*(\d+)\s*PT", full_text, re.I)
 
+    all_bag = [{"name": b["name"], "attr": b["attr"], "stars": b["stars"]} for b in bag_raw if not b["in_cart"]]
+    for ec in equipped_trait_cards:
+        all_bag.append(ec)
+
     core_box = {
         "core_box_name": box_name,
         "stars": stars,
         "unlockable_k": unlockable_k,
-        "grid_locked_ok": grid_locked_ok,
+        "unlockable_k_seen": unlockable_k_seen,
+        "grid_locked_ok": False,
         "cells": cells,
         "mechas": mechas,
-        "bag_cards": [{"name": b["name"], "attr": b["attr"], "stars": b["stars"]} for b in bag_raw if not b["in_cart"]],
+        "bag_cards": all_bag,
+        "equipped_trait_cards": equipped_trait_cards,
+        "bench_members": bench_members,
     }
     shop = {
         "shop_level": int(m_lv.group(1)) if m_lv else 0,
@@ -2433,8 +2564,10 @@ def _extract_core_and_shop(
         "total_pt": int(m_pt.group(2)) if m_pt else 0,
         "items": shop_items,
         "bag_cards": [{"name": b["name"], "attr": b["attr"], "in_cart": b["in_cart"]} for b in bag_raw],
+        "equipped_trait_cards": equipped_trait_cards,
         "core_box_name": box_name,
         "unlockable_k": unlockable_k,
+        "unlockable_k_seen": unlockable_k_seen,
         "stars": stars,
     }
     return core_box, shop
@@ -2585,26 +2718,51 @@ def _extract_pre_run_overview(boxes: list[dict[str, Any]], full_text: str, entit
 
 
 def _extract_protocol_equip(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]]) -> dict[str, Any]:
-    m_cap = re.search(r"(\d{1,2})\s*/\s*(\d{1,2})", full_text)
+    m_cap = re.search(r"(?<!\d)(\d{1,2})\s*/\s*(\d{1,2})(?!\d)", full_text)
     used_cap = int(m_cap.group(1)) if m_cap else 0
     max_cap = int(m_cap.group(2)) if m_cap else 16
+    if used_cap > max_cap and max_cap == 16 and used_cap >= 20:
+        used_cap = used_cap % 100
     left_bs = sorted([b for b in boxes if b["rx"] < 0.46 and b["ry"] >= 0.36], key=lambda x: x["ry"])
     cards: list[dict[str, Any]] = []
     seen: set[str] = set()
     eq_ys = [b["ry"] for b in left_bs if "已装备" in b["clean"]]
     for b in left_bs:
-        nm = _resolve_text(b["clean"], entities["protocols"], min_ratio=0.68)
-        if nm not in entities["protocols"] or nm in seen:
+        nm = _resolve_known(b["clean"], entities["protocols"], min_ratio=0.68)
+        if not nm or nm in seen:
             continue
         seen.add(nm)
-        # Cost integer sits directly right of card title
         cost = 0
         cnums = [ob for ob in left_bs if abs(ob["ry"] - b["ry"]) <= 0.03 and ob["rx"] > 0.32 and re.fullmatch(r"\d{1,2}", ob["clean"])]
         if cnums:
             cost = int(cnums[0]["clean"])
         equipped = any(0.0 < (b["ry"] - ey) <= 0.07 for ey in eq_ys)
         cards.append({"name": nm, "cost": cost, "equipped": equipped})
-    return {"used_cap": used_cap, "max_cap": max_cap, "cards": cards}
+
+    # Detail protocol card (either Img 5 modal left/center OR Img 9 right pane)
+    detail_protocol: dict[str, Any] = {}
+    for b in boxes:
+        m_lv = re.search(r"L[VWUY]\.?\s*(\d{1,2})\s*(.+)", b["clean"], re.I)
+        if m_lv:
+            nm = _resolve_known(m_lv.group(2).strip(), entities["protocols"], min_ratio=0.62)
+            if nm:
+                detail_protocol = {"name": nm, "level": int(m_lv.group(1)), "cost": 0, "equipped": "已装备" in full_text}
+                break
+    if not detail_protocol:
+        lv_b = next((b for b in boxes if re.fullmatch(r"L[VWUY]\.?\s*(\d{1,2})", b["clean"], re.I)), None)
+        if lv_b is not None:
+            lv_val = int(re.search(r"(\d{1,2})", lv_b["clean"]).group(1))  # type: ignore[union-attr]
+            for b in boxes:
+                if abs(b["ry"] - lv_b["ry"]) <= 0.05 and b["rx"] > lv_b["rx"]:
+                    nm = _resolve_known(b["clean"], entities["protocols"], min_ratio=0.62)
+                    if nm:
+                        detail_protocol = {"name": nm, "level": lv_val, "cost": 0, "equipped": "已装备" in full_text}
+                        break
+    if detail_protocol:
+        m_dc = re.search(r"技能容量占用\D{0,4}(\d{1,2})", full_text)
+        if m_dc:
+            detail_protocol["cost"] = int(m_dc.group(1))
+    return {"used_cap": used_cap, "max_cap": max_cap, "cards": cards, "detail_protocol": detail_protocol}
 
 
 def _extract_pre_run_roster(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]]) -> dict[str, Any]:
@@ -2692,7 +2850,10 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
     elif scene == "PRE_RUN_RELAY":
         state["pre_run_relay"] = _extract_pre_run_relay(boxes, full_text, entities)
     elif scene == "CHAR_SCHEDULE":
-        state["schedule"] = _extract_char_schedule(rgb, boxes, full_text, entities, arr=arr)
+        state["schedule"] = _extract_char_schedule(
+            rgb, boxes, full_text, entities, arr=arr,
+            skip_avatar_talents=bool((known_entities or {}).get("skip_avatar_talents")),
+        )
     elif scene in ("SHOP_CORE_BOX", "CORE_BOX"):
         cb, sp = _extract_core_and_shop(arr, boxes, full_text, entities, is_shop=(scene == "SHOP_CORE_BOX"), hud_rects=hud_rects)
         state["core_box"] = cb
@@ -2731,16 +2892,7 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
         styles = [{"name": s, "active": False, "attr": ""} for s in DEFAULT_STYLES if s in left_txt or s in full_text]
         m_will = re.search(r"意志\D{0,3}(\d{2,4})", left_txt or full_text)
         will_val = int(m_will.group(1)) if m_will else 0
-        board_card_attrs: dict[str, int] = {}
-        anchor = _find_grid_anchor(arr)
-        if anchor is not None:
-            cells, _mechas = _scan_6x6_cells(arr, anchor, boxes, entities, None, hud_rects=hud_rects)
-            for row in cells:
-                for cell in row:
-                    a = str(cell.get("attr") or "")
-                    if a in ("破招", "格挡", "会心", "闪避"):
-                        board_card_attrs[a] = board_card_attrs.get(a, 0) + 1
-        state["combat_style"] = {"character": "", "will": will_val, "styles": styles, "board_card_attrs": board_card_attrs}
+        state["combat_style"] = {"character": "", "will": will_val, "styles": styles, "board_card_attrs": {}}
     elif scene == "QUEUE_STRATEGY":
         m_rnd = re.search(r"R[0O]UND\s*\.?\s*([123])", full_text, re.I)
         round_label = f"ROUND.{m_rnd.group(1)}" if m_rnd else ""

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.0.8 deterministic local tactical solver (pure stdlib, < 45 ms)."""
+"""VCS v1.0.9 deterministic local tactical solver (pure stdlib, < 45 ms)."""
 
 from __future__ import annotations
 
@@ -68,6 +68,9 @@ _ONBOARDING_LABELS = (
     ("relay", "中继空间"),
     ("protocol", "协议"),
 )
+
+# Locked 4-input CoreBox plan cache: prevents mid-drag relayout jitter
+_LOCKED_COREBOX_CACHE: dict[str, Any] = {"key": None, "result": None}
 
 
 def _d(v: Any) -> dict[str, Any]:
@@ -424,7 +427,7 @@ def _preview_run(run: dict[str, Any], run_patch: dict[str, Any] | None, db: dict
 def _build_run_dossier_lines(eff_run: dict[str, Any], db: dict[str, Any]) -> list[str]:
     """Unified 6-line Run Dossier covering all 7 synchronized items."""
     lines: list[str] = []
-    # 1) 选了谁
+    # 1) 参赛队伍
     mems = [_s(m) for m in _l(eff_run.get("members")) if _s(m)]
     cap = resolve_char_alias(_s(eff_run.get("captain")), db)
     cb_name = _s(_d(eff_run.get("captain_buff")).get("name"))
@@ -432,9 +435,9 @@ def _build_run_dossier_lines(eff_run: dict[str, Any], db: dict[str, Any]) -> lis
         t_str = compute_team_talents(mems, db, _d(eff_run.get("member_talents")), _d(eff_run.get("team_talents")))
         cap_tag = f"★{_short(cap)}" + (f"·{cb_name}" if cb_name else "") if cap else "队长待定"
         roster_str = "/".join(_short(n) for n in mems[:4])
-        lines.append(f"【选了谁】{len(mems)}人({cap_tag}) {roster_str}" + (f" | {t_str}" if t_str else ""))
+        lines.append(f"【参赛队伍】{len(mems)}人({cap_tag}) {roster_str}" + (f" | {t_str}" if t_str else ""))
     else:
-        lines.append("【选了谁】待同步 → 点底栏【参赛队伍】")
+        lines.append("【参赛队伍】待同步 → 点底栏【参赛队伍】")
 
     # 2) 参赛记录 & 加成
     ob = _d(eff_run.get("onboarding"))
@@ -583,11 +586,24 @@ def auto_harvest_gamedata(screen_state: dict[str, Any], gamedata: dict[str, Any]
     elif scene == "PROTOCOL_EQUIP":
         pe = _d(screen_state.get("protocol_equip"))
         eq_cards = [c for c in _l(pe.get("cards")) if isinstance(c, dict) and c.get("equipped") and _s(c.get("name"))]
-        if eq_cards:
-            eq_sum = sum(_i(c.get("cost")) for c in eq_cards)
-            used_cap = _i(pe.get("used_cap"))
-            patch["equipped_protocol_skills"] = [_s(c["name"]) for c in eq_cards]
-            patch["equipped_protocol_replace"] = bool(used_cap > 0 and eq_sum >= used_cap)
+        eq_names: list[str] = [_s(c["name"]) for c in eq_cards]
+        eq_sum = sum(_i(c.get("cost")) for c in eq_cards)
+        used_cap = _i(pe.get("used_cap"))
+        dp = _d(pe.get("detail_protocol"))
+        dp_name = _s(dp.get("name"))
+        if dp_name and dp_name in _d(gamedata.get("protocols")):
+            p_entry: dict[str, Any] = {}
+            if _i(dp.get("level")) > 0:
+                p_entry["user_level"] = _i(dp["level"])
+            if _i(dp.get("cost")) > 0:
+                p_entry["cost"] = _i(dp["cost"])
+            if p_entry:
+                patch.setdefault("protocols", {})[dp_name] = p_entry
+            if dp.get("equipped") and dp_name not in eq_names:
+                eq_names.append(dp_name)
+        if eq_names:
+            patch["equipped_protocol_skills"] = eq_names
+            patch["equipped_protocol_replace"] = bool(used_cap > 0 and eq_sum >= used_cap and len(eq_cards) > 0)
 
     elif scene == "TEAM_BOARD_SUBTAB":
         sub = _d(screen_state.get("team_board_subtab"))
@@ -698,6 +714,11 @@ def _tooltip_db_confirm_line(ss: dict[str, Any], db: dict[str, Any]) -> str:
     return f"【图鉴已收录 ✓】{nm} ({attr}·{qual}·上限{cap}★)"
 
 
+def _fmt_pct(val: Any) -> str:
+    pct = round(float(val) * 100.0, 1)
+    return f"{int(pct):+d}%" if pct.is_integer() else f"{pct:+.1f}%"
+
+
 def _format_mods_brief(mods: dict[str, Any]) -> str:
     tags: list[str] = []
     if mods.get("stream_cap_bonus"):
@@ -713,17 +734,17 @@ def _format_mods_brief(mods: dict[str, Any]) -> str:
             tags.append(f"初始{az}{mods[ak]:+d}")
     for pk, pz in (("fans_growth_pct", "粉丝成长"), ("pt_growth_pct", "积分成长"), ("will_growth_pct", "意志成长"), ("logic_growth_pct", "逻辑成长"), ("sense_growth_pct", "感知成长")):
         if mods.get(pk):
-            tags.append(f"{pz}{int(round(mods[pk]*100)):+d}%")
+            tags.append(f"{pz}{_fmt_pct(mods[pk])}")
     if mods.get("train_pct"):
         for tk, tv in _d(mods["train_pct"]).items():
             if tv:
-                tags.append(f"{tk[:2]}{int(round(tv*100)):+d}%")
+                tags.append(f"{tk[:2]}{_fmt_pct(tv)}")
     if mods.get("stream_fans_pct"):
-        tags.append(f"直播{int(round(mods['stream_fans_pct']*100)):+d}%")
+        tags.append(f"直播{_fmt_pct(mods['stream_fans_pct'])}")
     if mods.get("train_great_prob"):
-        tags.append(f"斐然{int(round(mods['train_great_prob']*100)):+d}%")
+        tags.append(f"斐然{_fmt_pct(mods['train_great_prob'])}")
     if mods.get("stream_hot_prob"):
-        tags.append(f"火热{int(round(mods['stream_hot_prob']*100)):+d}%")
+        tags.append(f"火热{_fmt_pct(mods['stream_hot_prob'])}")
     if mods.get("emotion_talk_bonus"):
         tags.append(f"情管+{mods['emotion_talk_bonus']}")
     if mods.get("has_night_chat"):
@@ -1094,10 +1115,65 @@ def _solve_core_box_scene(ss: dict[str, Any], db: dict[str, Any], run: dict[str,
     star_target = _parse_star_target(ss, run)
     trait_target = _parse_trait_target(ss, run)
     counter_attr = _enemy_counter_attr(run)
-    cb_res = solve_core_box(
-        cb_state, run, db, mode=mode, mode_type="pve",
-        star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
+
+    # Strict 4-input locked CoreBox computation (never jitters mid-drag!):
+    # 1) canonical box_name  2) monotonic total_k  3) additive card union  4) ranked fighters/styles
+    box_name = _s(cb_state.get("core_box_name") or run.get("core_box_name"))
+    k_sense = _estimate_unlock_k_from_run(run, db, box_name)
+    ui_k = _i(cb_state.get("unlockable_k"))
+    prev_k = _i(run.get("unlocked_budget_k"))
+    total_k = max(k_sense, ui_k, prev_k)
+
+    # Additive union of known cards so dragging cards onto the middle board NEVER shrinks the pool
+    known_cards_db = _d(db.get("cards"))
+    merged_map: dict[str, dict[str, Any]] = {}
+    for src_list in (
+        _l(run.get("owned_cards")),
+        _l(run.get("relay_cards")),
+        _l(cb_state.get("bag_cards")),
+        _l(cb_state.get("equipped_trait_cards")),
+    ):
+        for raw_c in src_list:
+            if not isinstance(raw_c, dict):
+                continue
+            cn = _s(raw_c.get("name"))
+            if not cn or (known_cards_db and cn not in known_cards_db):
+                continue
+            lv = max(1, _i(raw_c.get("level") or 1))
+            attr = _s(raw_c.get("attr")) or _s(_d(known_cards_db.get(cn)).get("attr"))
+            prev = merged_map.get(cn)
+            if prev is None:
+                merged_map[cn] = {"name": cn, "attr": attr, "level": lv}
+            else:
+                merged_map[cn] = {
+                    "name": cn,
+                    "attr": attr or prev.get("attr", ""),
+                    "level": max(int(prev.get("level") or 1), lv),
+                }
+    merged_bag = list(merged_map.values())
+
+    mstats = _d(run.get("member_stats"))
+    mstyles = _d(run.get("member_styles"))
+    members = [_s(m) for m in _l(run.get("members")) if _s(m)]
+    if not members:
+        members = [_s(m) for m in _l(cb_state.get("bench_members")) if _s(m)]
+    fighters_sig = tuple(
+        (m, _i(_d(mstats.get(m)).get("will")), _i(_d(mstats.get(m)).get("logic")), _i(_d(mstats.get(m)).get("sense")), _s(mstyles.get(m)))
+        for m in members
     )
+    sorted_cards_sig = tuple(sorted((c["name"], int(c.get("level") or 1)) for c in merged_bag))
+    cache_key = (box_name, total_k, sorted_cards_sig, fighters_sig, star_target, trait_target, counter_attr)
+
+    if _LOCKED_COREBOX_CACHE.get("key") == cache_key and _LOCKED_COREBOX_CACHE.get("result") is not None:
+        cb_res = copy.deepcopy(_LOCKED_COREBOX_CACHE["result"])
+    else:
+        locked_input = {"core_box_name": box_name, "unlockable_k": total_k, "bag_cards": merged_bag}
+        cb_res = solve_core_box(
+            locked_input, run, db, mode=mode, mode_type="pve",
+            star_target=star_target, counter_attr=counter_attr, trait_target=trait_target,
+        )
+        _LOCKED_COREBOX_CACHE["key"] = cache_key
+        _LOCKED_COREBOX_CACHE["result"] = copy.deepcopy(cb_res)
     box_name = cb_res["core_box_name"]
     order = cb_res["unlock_order"]
     k_tgt = cb_res["unlock_k_target"]
@@ -1149,11 +1225,11 @@ def _solve_core_box_scene(ss: dict[str, Any], db: dict[str, Any], run: dict[str,
     run_patch: dict[str, Any] = {"core_box_name": box_name}
     if _i(cb_state.get("stars")) > 0:
         run_patch["stars"] = _i(cb_state.get("stars"))
-    owned_list = extract_board_and_bag_specs(cb_state, run, db, exclude_in_cart=True)
+    owned_list = merged_bag or extract_board_and_bag_specs(cb_state, run, db, exclude_in_cart=True)
     if owned_list:
-        run_patch["owned_cards"] = [{"name": s["name"], "attr": s["attr"], "level": s["level"]} for s in owned_list]
-    if _i(cb_res.get("spent_plus_k")) > 0:
-        run_patch["unlocked_budget_k"] = _i(cb_res["spent_plus_k"])
+        run_patch["owned_cards"] = [{"name": s["name"], "attr": s.get("attr", ""), "level": int(s.get("level") or 1)} for s in owned_list]
+    if total_k > 0:
+        run_patch["unlocked_budget_k"] = total_k
     state_patch = {"core_gap": f"{box_name} {fit}/{ftgt}人 ☆{pred_s}"}
     return _out(
         "CORE_BOX",
@@ -1264,6 +1340,12 @@ def _solve_protocol_equip(ss: dict[str, Any], db: dict[str, Any], run: dict[str,
     lines = [
         f"【协议配装】容量 {used_cap}/{max_cap}P | 已收录 {len(_d(db.get('protocols')))} 条官方协议",
     ]
+    dp = _d(pe.get("detail_protocol"))
+    if _s(dp.get("name")) and _i(dp.get("level")) > 0:
+        ev_dp = evaluate_protocol_at(_s(dp["name"]), level=_i(dp["level"]), db=db)
+        eq_tag = "已装备" if dp.get("equipped") else "未装备"
+        dp_br = _format_mods_brief(ev_dp["active_modifiers"]) if ev_dp.get("found") else ""
+        lines.append(f"【当前选中 ✓ 已同步等级】{dp['name']} LV.{dp['level']} ({eq_tag})" + (f" | {dp_br}" if dp_br else ""))
     if best_pick:
         tot_c = sum(x[1] for x in best_pick)
         pstr = " + ".join(f"【{x[0]}】({x[1]}P)" for x in best_pick)
@@ -1285,9 +1367,11 @@ def _solve_combat_style(ss: dict[str, Any], db: dict[str, Any], run: dict[str, A
 
     names_set = {_s(s["name"]) for s in styles}
     best_name = ""
+    best_attr = ""
     best_sc = -1
     if "砥牙" in names_set and "武牙" in names_set:
         best_name = "砥牙(3号位承伤分担1号位50%抗压) 或 武牙(输出补破招)"
+        best_attr = "破招"
     else:
         for st in styles:
             nm = _s(st["name"])
@@ -1295,12 +1379,16 @@ def _solve_combat_style(ss: dict[str, Any], db: dict[str, Any], run: dict[str, A
             sc = _i(board_attrs.get(attr)) * 10 + (20 if attr in pref else 0)
             if sc > best_sc:
                 best_sc = sc
+                best_attr = attr
                 best_name = f"{nm}({attr})" if attr else nm
     lines = [
         f"【流派】{_short(char_name) or '当前角色'} | {will_str}",
         f"【推荐】{best_name or '按芯盒主力属性选对应盾/剑流派'}",
     ]
-    return _out("COMBAT_STYLE", "流派切换", lines, t0)
+    cs_patch: dict[str, Any] = {}
+    if char_name and best_attr in ("破招", "格挡", "会心", "闪避"):
+        cs_patch["member_styles"] = {char_name: best_attr}
+    return _out("COMBAT_STYLE", "流派切换", lines, t0, run_patch=cs_patch)
 
 
 def _solve_queue_strategy(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t0: float) -> dict[str, Any]:

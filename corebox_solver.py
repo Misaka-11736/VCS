@@ -532,7 +532,7 @@ def evaluate_board(
                 qk_bonus = min(5, team_sense // 300)
                 if qk_bonus > 0:
                     raw_stars[i] += qk_bonus
-            if n_f >= 2 and (special_mask & bit):
+            if n_f == 2 and (special_mask & bit):
                 raw_stars[i] += 4
         elif "合锋破阵" in box_name:
             if placed_attrs[i] in ("破招", "格挡"):
@@ -642,7 +642,8 @@ def evaluate_board(
     trait_gate_met = (trait_target <= 0) or (feat_on_special >= trait_target)
     gates_ok = 1 if (star_gate_met and trait_gate_met) else 0
     star_gate_prog = star_target if star_gate_met else total_stars
-    key = (n_f, gates_ok, star_gate_prog, round(combat_power, 2), total_stars)
+    key_nf = 0 if "区域骑士" in box_name else n_f
+    key = (key_nf, gates_ok, star_gate_prog, round(combat_power, 2), total_stars)
     return {
         "key": key,
         "combat_power": round(combat_power, 2),
@@ -1296,14 +1297,20 @@ def _solve_from_mask_joint(
     best_bundle: dict[str, Any] | None = None
     cached_states: list[tuple[int, list[int], list[tuple[str, int, int, int, int]], int]] = []
 
-    for b in range(target_b, 0, -1):
+    b_values = list(range(target_b, 0, -1))
+    # For 区域骑士, evaluate 2-fighter boards FIRST or guarantee time budget so b=3 never starves b=2!
+    if "区域骑士" in box_name and 2 in b_values:
+        b_values = [2] + [bv for bv in b_values if bv != 2]
+    per_b_sec = (time_budget_ms / 1000.0) / (2.0 if ("区域骑士" in box_name and len(b_values) >= 2) else 1.0)
+    for b_idx, b in enumerate(b_values):
+        b_deadline = time.perf_counter() + per_b_sec if (b_idx == 0 and "区域骑士" in box_name and len(b_values) >= 2) else deadline
         cands = _candidate_blk_combos(base_mask, k_budget, b, special_mask, box_name)
         if not cands:
             continue
         variants = (0, 1, 2, 3) if (k_budget > 0 and (prof["has_col"] or prof["has_row"] or prof["has_nbr8"] or prof["has_iso"])) else (0,)
         seen_masks: set[tuple[tuple[int, ...], int]] = set()
         for ci_pos, (_, blk_tuple, req_m) in enumerate(cands[:6]):
-            if time.perf_counter() >= deadline and best_bundle is not None:
+            if time.perf_counter() >= b_deadline and best_bundle is not None:
                 break
             region_pairs: list[tuple[int, list[int]]] = []
             for var in variants:
@@ -1311,7 +1318,7 @@ def _solve_from_mask_joint(
                 region_pairs.append((fm, added_all))
             # Add canonical BFS connected regions for small remaining unlock budgets
             rem_left = k_budget - req_m.bit_count()
-            if ci_pos < 2 and 0 < rem_left <= 5 and time.perf_counter() < deadline:
+            if ci_pos < 2 and 0 < rem_left <= 5 and time.perf_counter() < b_deadline:
                 for fm_can in _enumerate_connected_regions(base_mask, req_m, target_size, limit=18):
                     add_m = fm_can & ~base_mask
                     added_can: list[int] = []
@@ -1326,7 +1333,7 @@ def _solve_from_mask_joint(
             for bi in blk_tuple:
                 blk_union |= _BLOCKS[bi][2]
             for final_m, added_all in region_pairs:
-                if time.perf_counter() >= deadline and best_bundle is not None:
+                if time.perf_counter() >= b_deadline and best_bundle is not None:
                     break
                 sig = (blk_tuple, final_m)
                 if sig in seen_masks:
@@ -1341,7 +1348,7 @@ def _solve_from_mask_joint(
                 f_blocks = _build_fighter_blocks(blk_tuple, final_m, special_mask, ranked_members, box_name)
                 placed, ev = _qap_place_cards(
                     box_name, preferred_attrs, special_mask, f_blocks, card_cells, specs, team_sense,
-                    star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, deadline=deadline,
+                    star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, deadline=b_deadline,
                 )
                 cached_states.append((final_m, card_cells, f_blocks, special_mask))
                 if best_bundle is None or ev["key"] > best_bundle["ev"]["key"]:
@@ -1355,7 +1362,7 @@ def _solve_from_mask_joint(
                         "fighters_fit": b,
                         "k_target": min(k_budget, (_FULL_MASK & ~base_mask).bit_count()),
                     }
-        if best_bundle is not None:
+        if best_bundle is not None and not ("区域骑士" in box_name and b_idx == 0 and target_b >= 3):
             break
 
     if best_bundle is None:
@@ -1500,16 +1507,22 @@ def _format_bundle_output(
     alt_box_tip: dict[str, Any] | None,
     t0: float,
     spent_plus_k: int = 0,
+    member_styles: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     ev = chosen_sol["ev"]
     order = order_of(chosen_base, chosen_sol["added"])
+    ms = member_styles if isinstance(member_styles, dict) else {}
 
     fighter_placements: list[dict[str, Any]] = []
     blk_adjs: list[int] = []
     for slot_i, (nm, bi, w, l, s) in enumerate(chosen_sol["fighter_blocks"]):
         r, c, _, ba, _ = _BLOCKS[bi]
         blk_adjs.append(ba)
-        fighter_placements.append({"slot": slot_i + 1, "name": nm, "r": r + 1, "c": c + 1})
+        fp: dict[str, Any] = {"slot": slot_i + 1, "name": nm, "r": r + 1, "c": c + 1}
+        sa = str(ms.get(nm) or "")
+        if sa:
+            fp["style_attr"] = sa
+        fighter_placements.append(fp)
 
     card_placements: list[dict[str, Any]] = []
     touch_cnt = 0
@@ -1602,55 +1615,25 @@ def solve_core_box(
 
     req_name = str(cb.get("core_box_name") or run.get("core_box_name") or "").strip()
     box_name, init_unlocked, init_special, preferred_attrs, max_slots = _match_preset(req_name, db, mode_type)
-    live_unlocked, live_special, has_live_grid = _extract_live_masks(cb)
-    grid_ok = bool(cb.get("grid_locked_ok")) and has_live_grid and live_unlocked != 0
     k_val = int(cb.get("unlockable_k") or 0)
+    k_total = k_val
 
-    # Auto-detect 时空杯 PVP 10-cell preset when live board matches pvp_rows exactly
-    if mode_type == "pve" and grid_ok and k_val == 0:
-        _, pvp_init, pvp_sp, _, _ = _match_preset(box_name, db, "pvp")
-        if pvp_init != init_unlocked and live_unlocked == pvp_init:
-            mode_type = "pvp"
-            init_unlocked, init_special = pvp_init, pvp_sp
-
-    base_mask = live_unlocked if grid_ok else init_unlocked
-    special_mask = (live_special | init_special) if grid_ok else init_special
+    # Always solve from the clean preset using ONLY the 4 stable inputs:
+    # (box_name, total unlock budget k, available cards, ranked fighters/styles)
+    base_mask = init_unlocked
+    special_mask = init_special
 
     ranked_members, team_sense = _extract_ranked_members_and_sense(run, db)
     target_b = min(max_slots, max(1, len(ranked_members) if ranked_members else max_slots))
     specs = _collect_card_specs(cb, run, db)
 
-    live_sol = _solve_from_mask_joint(
-        base_mask, k_val, target_b, special_mask, box_name, preferred_attrs,
+    chosen_sol = _solve_from_mask_joint(
+        base_mask, k_total, target_b, special_mask, box_name, preferred_attrs,
         ranked_members, specs, team_sense,
-        star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, time_budget_ms=22.0,
+        star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, time_budget_ms=26.0,
     )
-    chosen_sol = live_sol
     suggest_reset = False
     chosen_base = base_mask
-
-    spent_already = max(0, live_unlocked.bit_count() - init_unlocked.bit_count()) if grid_ok else 0
-    k_total = k_val + spent_already
-
-    # Compare against free reset (↻ 重置)
-    if grid_ok and live_unlocked != init_unlocked:
-        reset_sol = _solve_from_mask_joint(
-            init_unlocked, k_total, target_b, special_mask, box_name, preferred_attrs,
-            ranked_members, specs, team_sense,
-            star_target=star_target, counter_attr=counter_attr, trait_target=trait_target, time_budget_ms=12.0,
-        )
-        live_cp = live_sol["ev"]["combat_power"]
-        res_cp = reset_sol["ev"]["combat_power"]
-        if (
-            reset_sol["fighters_fit"] > live_sol["fighters_fit"]
-            or (reset_sol["ev"]["star_gate_met"] and not live_sol["ev"]["star_gate_met"])
-            or (reset_sol["ev"]["trait_gate_met"] and not live_sol["ev"]["trait_gate_met"])
-            or (live_cp > 0 and (res_cp - live_cp) / live_cp >= 0.06)
-            or (live_cp == 0 and res_cp > 0)
-        ):
-            suggest_reset = True
-            chosen_sol = reset_sol
-            chosen_base = init_unlocked
 
     # Cross-topology Core Box check (switch box if another box beats current by >= 12%)
     alt_box_tip: dict[str, Any] | None = None
@@ -1681,4 +1664,5 @@ def solve_core_box(
     return _format_bundle_output(
         chosen_sol, chosen_base, special_mask, box_name, target_b, suggest_reset, star_target, alt_box_tip, t0,
         spent_plus_k=k_total,
+        member_styles=run.get("member_styles") if isinstance(run.get("member_styles"), dict) else None,
     )

@@ -1,6 +1,6 @@
-"""VCS v1.0.8 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
+"""VCS v1.0.9 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
 
-Read-only F8 Auto Frame-Diff Sync / F9 Snapshot + 7-Item Dossier + Tutorial + 6x6 Graphical Core Box UI.
+Read-only F8 Auto Frame-Diff Sync / F9 Snapshot + 6-Row Dossier + Tutorial + Locked 4-Input 6x6 Core Box UI.
 Zero network calls, zero memory reads, zero input simulation.
 """
 from __future__ import annotations
@@ -10,7 +10,7 @@ from ctypes import wintypes
 
 import keyboard, mss
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from ocr_engine import is_ocr_ready, warmup_ocr_async
+import solver as _solver
 from solver import auto_harvest_gamedata, solve_tactics
 from store import (
     APP_VERSION, RUN_STATE_META, app_dir, apply_run_patch, format_card_dsl_summary,
@@ -81,6 +82,7 @@ busy = False
 auto_enabled = True
 modal_open = False
 obs_capture_mode = False
+_overlay_screen_rect: tuple[int, int, int, int] | None = None
 _last_capture_viewport: dict = {}
 _last_render_sig: tuple | None = None
 _stop_event = threading.Event()
@@ -292,7 +294,20 @@ def grab_game_image() -> Image.Image:
             shot, src = sct.grab(mon), "primary_monitor"
             base = {"left": int(mon.get("left", 0)), "top": int(mon.get("top", 0)),
                     "width": int(mon.get("width", shot.size[0])), "height": int(mon.get("height", shot.size[1]))}
-    cropped, box = crop_black_bars(Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX"))
+    raw_img = Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
+    # Physically mask VCS HUD rect in OBS/screenshot mode BEFORE crop_black_bars & OCR (zero self-OCR!)
+    ov_rect = _overlay_screen_rect
+    if obs_capture_mode and ov_rect is not None:
+        ox0, oy0, ox1, oy1 = ov_rect
+        bx0, by0 = int(base["left"]), int(base["top"])
+        bw, bh = int(base["width"]), int(base["height"])
+        ix0 = max(0, ox0 - bx0)
+        iy0 = max(0, oy0 - by0)
+        ix1 = min(bw, ox1 - bx0)
+        iy1 = min(bh, oy1 - by0)
+        if ix1 > ix0 and iy1 > iy0:
+            ImageDraw.Draw(raw_img).rectangle([ix0, iy0, ix1, iy1], fill=(18, 22, 32))
+    cropped, box = crop_black_bars(raw_img)
     _last_capture_viewport = {**base, "source": src, "crop_box": list(box), "cropped_size": list(cropped.size)}
     return cropped
 
@@ -524,7 +539,7 @@ class TutorialDialog(QDialog):
 
         sections = [
             ("1. 大厅默认协议怎么记？", "进游戏大厅 ➔ 点【成长之路】➔ 点【协议】➔ 点【可装备协议技能】停半秒，VCS 会自动把你默认带着的协议记住！每次开新局前记得点悬浮窗顶栏 <b>↺</b> 清空上一局的底牌（默认协议和数据库不会被清）。"),
-            ("2. 进局后 10 秒同步 7 项底牌", "打开左上【团队看板】，然后按顺序把底栏五个标签<b>每个点开停半秒</b>：<br>① <b>参赛队伍</b>（记住选了谁、谁是队长、歌/舞/游/杂勋章）<br>② <b>参赛记录</b>（记住评分和团队信念加成）<br>③ <b>中继空间</b>（记住开局带了哪几张心得卡）<br>④ <b>挑战等级</b>（记住 LV 几）<br>⑤ <b>协议</b>（记住这局额外选了什么协议）<br>VCS 面板上会完整列齐这 7 项，漏哪项会直接提醒你点哪项！"),
+            ("2. 进局后 10 秒同步 7 项底牌", "打开左上【团队看板】，然后按顺序把底栏五个标签<b>每个点开停半秒</b>：<br>① <b>参赛队伍</b>（记住参赛队伍、谁是队长、歌/舞/游/杂勋章）<br>② <b>参赛记录</b>（记住评分和团队信念加成）<br>③ <b>中继空间</b>（记住开局带了哪几张心得卡）<br>④ <b>挑战等级</b>（记住 LV 几）<br>⑤ <b>协议</b>（记住这局额外选了什么协议）<br>VCS 面板上会完整列齐这 7 项，漏哪项会直接提醒你点哪项！"),
             ("3. 养成日怎么让 VCS 给你排班？", "点右下角【选择日程】进去之后，<b>千万别急着等它瞎猜！</b><br>① <b>先点右侧【直播】</b>，如果列表能往下滚，请滚到底停半秒，让 VCS 看全今天有哪几场直播、有没有火爆加成；<br>② <b>再顺手点左下角 4 个头像</b>扫一眼每个人的压力；<br>③ 看全之后 VCS 会直接给你算出：<b>开哪场直播、谁主持、谁参播、剩下的人练什么、每个人的压力怎么变</b>。"),
             ("4. 比赛日四步走（商店 → 升级 → 芯盒 → 开战）", "① 点右侧<b>【购买心得】</b>：VCS 会算好买哪张最赚、哪张废卡能卖 30PT、有星瞳队长记得领 0PT 免费高品卡；<br>② 有剩余次数就点<b>【心得升级】</b>：优先升主力旁边的核心卡；<br>③ 点<b>【芯盒】</b>：<b>VCS 界面会直接画出 6×6 彩色芯盒成品图！</b>提示要重置就点顶栏 ↻ 免费重置，照着图点青框开格、把 01/02/03 角色和彩色心得卡拖进对应格子；<br>④ 点<b>【前往比赛】</b>。"),
             ("5. 出发后临战【队列/策略】与改芯盒", "进入选策略页面，记住克制环：<b>破招 &gt; 格挡 &gt; 会心 &gt; 闪避 &gt; 破招</b>（同一小局用过的策略后面不能再用）。VCS 会同时提示你该切什么克制策略，并在界面上<b>继续画出本局克制向的 6×6 芯盒图</b>，进战斗前随时可以点【编辑芯盒】照图调整。"),
@@ -971,10 +986,33 @@ class Overlay(QWidget):
         if self.is_loading:
             self.update()
 
+    def _sync_screen_rect(self) -> None:
+        global _overlay_screen_rect
+        if not self.isVisible():
+            _overlay_screen_rect = None
+            return
+        try:
+            rc = wintypes.RECT()
+            if ctypes.windll.user32.GetWindowRect(wintypes.HWND(int(self.winId())), ctypes.byref(rc)):
+                if rc.right > rc.left and rc.bottom > rc.top:
+                    _overlay_screen_rect = (int(rc.left), int(rc.top), int(rc.right), int(rc.bottom))
+                    return
+        except Exception:
+            pass
+        _overlay_screen_rect = None
+
+    def moveEvent(self, e) -> None:
+        super().moveEvent(e); self._sync_screen_rect()
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e); self._sync_screen_rect()
+
     def showEvent(self, e) -> None:
-        super().showEvent(e); self._timer.start(45 if self.is_loading else 120)
+        super().showEvent(e); self._timer.start(45 if self.is_loading else 120); self._sync_screen_rect()
 
     def hideEvent(self, e) -> None:
+        global _overlay_screen_rect
+        _overlay_screen_rect = None
         self._timer.stop(); super().hideEvent(e)
 
     def paintEvent(self, _e) -> None:
@@ -1067,7 +1105,9 @@ def solve_local(mode: str, bridge: Bridge, is_auto: bool = False) -> None:
         viewport = dict(_last_capture_viewport)
         with state_lock:
             req_epoch, run_snap, db_snap = state_epoch, copy.deepcopy(current_run), copy.deepcopy(gamedata)
-        screen_state = extract_screen_state(img, db_snap)
+        entities_arg = dict(db_snap)
+        entities_arg["skip_avatar_talents"] = len(run_snap.get("member_talents") or {}) >= 4
+        screen_state = extract_screen_state(img, entities_arg)
         harvested: list[str] = []
         db_patch: dict = {}
         try:
@@ -1161,7 +1201,7 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
     stable_ticks = 0
     did_initial_scan = False
     while not _stop_event.is_set():
-        time.sleep(0.25)
+        time.sleep(0.15)
         if not auto_enabled or not overlay_ref.isVisible() or busy or modal_open:
             stable_ticks = 0
             continue
@@ -1203,7 +1243,7 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
             stable_ticks = 0
             continue
         need_ticks = 1 if (now - last_click_ts) <= 1.2 else 2
-        if stable_ticks < need_ticks or (now - last_scan_ts) < 0.45:
+        if stable_ticks < need_ticks or (now - last_scan_ts) < 0.30:
             continue
         if last_analyzed_grid is not None:
             ana_diff, ana_changed = _auto_tile_diff(cur_grid, last_analyzed_grid)
@@ -1220,7 +1260,7 @@ def main() -> None:
     sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
     sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.108")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.109")
     except Exception:
         pass
 
@@ -1307,6 +1347,8 @@ def main() -> None:
         with state_lock:
             state_epoch += 1
             _last_render_sig = None
+            _solver._LOCKED_COREBOX_CACHE["key"] = None
+            _solver._LOCKED_COREBOX_CACHE["result"] = None
             fresh = reset_current_run()
             current_run.clear(); current_run.update(fresh)
             snap = get_display_pills(current_run, gamedata)

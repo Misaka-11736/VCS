@@ -1,13 +1,11 @@
 {
-  "version": "1.0.8",
-  "equipped_protocol_skills": [
-    "天师Master",
-    "好好吃饭",
-    "“约会”邀请"
-  ],
+  "version": "1.0.9",
+  "equipped_protocol_skills": [],
   "char_aliases": {
     "永维塔菲": "永雏塔菲",
+    "塔菲": "永雏塔菲",
     "雫": "雫るる",
+    "雫lulu": "雫るる",
     "Lulu": "雫るる",
     "lulu": "雫るる",
     "露露": "折原露露",
@@ -1315,7 +1313,7 @@
       "owned": true,
       "level": 13,
       "stars": 1,
-      "user_level": 13,
+      "user_level": 0,
       "user_stars": 1,
       "cost_by_star": [
         5,
@@ -2001,7 +1999,7 @@
       "owned": true,
       "level": 1,
       "stars": 1,
-      "user_level": 1,
+      "user_level": 0,
       "user_stars": 1,
       "cost_by_star": [
         6,
@@ -3591,7 +3589,7 @@
       "owned": true,
       "level": 19,
       "stars": 1,
-      "user_level": 19,
+      "user_level": 0,
       "user_stars": 1,
       "cost_by_star": [
         5,
@@ -3835,7 +3833,7 @@
       "owned": true,
       "level": 12,
       "stars": 1,
-      "user_level": 12,
+      "user_level": 0,
       "user_stars": 1,
       "cost_by_star": [
         5,
@@ -4282,7 +4280,7 @@
       "owned": true,
       "level": 12,
       "stars": 1,
-      "user_level": 12,
+      "user_level": 0,
       "user_stars": 1,
       "cost_by_star": [
         6,
@@ -5397,7 +5395,7 @@
       "owned": true,
       "level": 14,
       "stars": 1,
-      "user_level": 14,
+      "user_level": 0,
       "user_stars": 1,
       "cost_by_star": [
         8,
@@ -5645,7 +5643,7 @@
       "owned": true,
       "level": 11,
       "stars": 1,
-      "user_level": 11,
+      "user_level": 0,
       "user_stars": 1,
       "cost_by_star": [
         6,
@@ -5867,7 +5865,7 @@
       "owned": true,
       "level": 15,
       "stars": 1,
-      "user_level": 15,
+      "user_level": 0,
       "user_stars": 1,
       "cost_by_star": [
         10,
@@ -7241,7 +7239,7 @@
       "owned": true,
       "level": 1,
       "stars": 1,
-      "user_level": 1,
+      "user_level": 0,
       "user_stars": 1,
       "cost_by_star": [
         6,
@@ -8613,7 +8611,7 @@
       "owned": true,
       "level": 1,
       "stars": 1,
-      "user_level": 1,
+      "user_level": 0,
       "user_stars": 1,
       "cost_by_star": [
         5,
@@ -8837,7 +8835,7 @@
       "owned": true,
       "level": 9,
       "stars": 1,
-      "user_level": 9,
+      "user_level": 0,
       "user_stars": 1,
       "cost_by_star": [
         4,
@@ -9729,7 +9727,7 @@
       "owned": true,
       "level": 1,
       "stars": 1,
-      "user_level": 1,
+      "user_level": 0,
       "user_stars": 1,
       "cost_by_star": [
         5,
@@ -10395,7 +10393,7 @@
       "owned": true,
       "level": 1,
       "stars": 1,
-      "user_level": 1,
+      "user_level": 0,
       "user_stars": 1,
       "cost_by_star": [
         5,

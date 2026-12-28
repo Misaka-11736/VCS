@@ -422,6 +422,15 @@ def solve_schedule_plan(
                     merged_st[mk] = mv
             cached_streams[idx_ex] = merged_st
 
+    # Hard cap daily cached streams to at most 3 entries (a day only ever offers 3 streams)
+    if len(cached_streams) > 3:
+        def _st_comp(pair: tuple[int, dict[str, Any]]) -> tuple[int, int]:
+            idx_i, x = pair
+            comp = int(bool(x.get("fans"))) + int(bool(x.get("pt"))) + int(bool(x.get("reqs"))) + int(bool(x.get("card")))
+            return (comp, idx_i)
+        keep_idxs = {i for i, _ in sorted(enumerate(cached_streams), key=_st_comp, reverse=True)[:3]}
+        cached_streams = [x for i, x in enumerate(cached_streams) if i in keep_idxs]
+
     run_patch["day_plan_cache"] = {
         "days_left": days_left,
         "streams": cached_streams,
