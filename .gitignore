@@ -6,10 +6,14 @@ current_run.json
 bugs/
 last_scan_debug.json
 
-# Build & release outputs
+# Build, hotpatch & release outputs
 build/
 dist/
 release/
+hotpatch/
+hotpatch_staging/
+hotpatch_bak/
+update_pkg.zip
 *.zip
 models/*.tmp
 

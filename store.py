@@ -1,17 +1,77 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.5 data-driven local store backed by gamedata.json (pure stdlib)."""
+"""VCS v1.1.6 data-driven local store backed by gamedata.json (pure stdlib)."""
 from __future__ import annotations
 import copy, json, os, re, sys, tempfile, time
 from typing import Any
 
-APP_VERSION = "1.1.5"
+APP_VERSION = "1.1.6"
 RUN_STATE_KEYS = ("leader_skills", "roster_talent", "core_gap", "intel_note")
 ONBOARDING_KEYS = ("team", "record", "relay", "protocol")
 RUN_STATE_META = [("leader_skills", "队长/协议"), ("roster_talent", "阵容/才艺"), ("core_gap", "芯盒/星数"), ("intel_note", "赛程/敌情")]
 TALENT_KEYS, _STAT_KEYS = ("歌", "舞", "游", "杂"), ("will", "logic", "sense", "stress")
 _cp, _META_CACHE = copy.deepcopy, None
-def resource_path(rel: str) -> str: return os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), rel)
-def app_dir() -> str: return os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
+def resource_path(rel: str) -> str:
+    hp = os.environ.get("VCS_HOTPATCH_DIR", "")
+    if hp:
+        cand = os.path.join(hp, rel)
+        if os.path.exists(cand):
+            return cand
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, rel)
+
+
+def app_dir() -> str:
+    env_dir = os.environ.get("VCS_APP_DIR", "").strip()
+    if env_dir:
+        return os.path.abspath(env_dir)
+    target = sys.executable if getattr(sys, "frozen", False) else __file__
+    return os.path.dirname(os.path.abspath(target))
+
+
+def ver_tuple(ver: Any) -> tuple[int, int, int]:
+    parts = [int(p) for p in re.findall(r"\d+", str(ver or "0.0.0"))[:3]]
+    while len(parts) < 3:
+        parts.append(0)
+    return (parts[0], parts[1], parts[2])
+
+
+def merge_user_gamedata(factory_db: dict[str, Any], user_db: dict[str, Any]) -> dict[str, Any]:
+    merged = _cp(factory_db if isinstance(factory_db, dict) else {})
+    udb = _d(user_db)
+    wl = _official(merged)
+    user_eq = _sanitize_protos(udb.get("equipped_protocol_skills"), merged)
+    if user_eq:
+        merged["equipped_protocol_skills"] = user_eq
+    merged_protos = merged.setdefault("protocols", {})
+    for pname, uval in _d(udb.get("protocols")).items():
+        if not isinstance(uval, dict):
+            continue
+        if wl and pname not in wl:
+            continue
+        target = merged_protos.get(pname)
+        if not isinstance(target, dict):
+            continue
+        for lv_key in ("level", "user_level"):
+            val = uval.get(lv_key)
+            if _n(val) and int(val) > 0:
+                target[lv_key] = int(val)
+        for st_key in ("stars", "user_stars"):
+            val = uval.get(st_key)
+            base_st = int(target.get(st_key) or 1)
+            if _n(val) and int(val) > base_st:
+                target[st_key] = int(val)
+    merged_icons = merged.setdefault("card_icons", {})
+    for ikey, ival in _d(udb.get("card_icons")).items():
+        if (
+            ikey not in merged_icons
+            and isinstance(ival, str)
+            and len(ival) >= 60
+            and re.fullmatch(r"[0-9a-fA-F]+", ival)
+        ):
+            merged_icons[ikey] = ival.lower()
+    if isinstance(udb.get("auto_check_update"), bool):
+        merged["auto_check_update"] = udb["auto_check_update"]
+    return _clean_db(merged)
 GAMEDATA_PATH, CURRENT_RUN_PATH = os.path.join(app_dir(), "gamedata.json"), os.path.join(app_dir(), "current_run.json")
 def _s(v: Any) -> str: return re.sub(r"\s+", " ", v).strip() if isinstance(v, str) else ""
 def _d(v: Any) -> dict[str, Any]: return v if isinstance(v, dict) else {}
@@ -198,9 +258,33 @@ def _clean_db(db: dict[str, Any]) -> dict[str, Any]:
     db["equipped_protocol_skills"] = _sanitize_protos(db.get("equipped_protocol_skills"), db)
     return db
 def load_gamedata() -> dict[str, Any]:
+    global _META_CACHE
     fb = {"version": APP_VERSION, "equipped_protocol_skills": [], "protocols": {}, "cards": {}, "characters": {}}
-    try: return _clean_db(_jload(GAMEDATA_PATH if os.path.exists(GAMEDATA_PATH) else resource_path("gamedata.json"), fb))
-    except (OSError, json.JSONDecodeError): return fb
+    res_path = resource_path("gamedata.json")
+    try:
+        factory_db = _jload(res_path, fb)
+    except (OSError, json.JSONDecodeError):
+        factory_db = fb
+    if not isinstance(factory_db, dict):
+        factory_db = fb
+    has_user = os.path.exists(GAMEDATA_PATH)
+    same_file = os.path.abspath(GAMEDATA_PATH) == os.path.abspath(res_path)
+    if has_user and not same_file:
+        try:
+            user_db = _jload(GAMEDATA_PATH, None)
+        except (OSError, json.JSONDecodeError):
+            user_db = None
+        if isinstance(user_db, dict):
+            if ver_tuple(factory_db.get("version")) > ver_tuple(user_db.get("version")):
+                merged = merge_user_gamedata(factory_db, user_db)
+                _META_CACHE = None
+                try:
+                    _atomic_write_json(GAMEDATA_PATH, merged)
+                except (OSError, PermissionError):
+                    pass
+                return merged
+            return _clean_db(user_db)
+    return _clean_db(factory_db)
 def save_gamedata(data: dict[str, Any]) -> None:
     _atomic_write_json(GAMEDATA_PATH, _clean_db(data) if isinstance(data, dict) else data)
 def upsert_gamedata(patch: dict[str, Any]) -> list[str]:

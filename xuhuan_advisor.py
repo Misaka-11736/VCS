@@ -1,4 +1,4 @@
-"""VCS v1.1.5 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环)."""
+"""VCS v1.1.6 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环) with OTA hot-update."""
 from __future__ import annotations
 import copy, ctypes, html, json, math, os, re, sys, threading, time
 from ctypes import wintypes as W
@@ -12,7 +12,8 @@ from ocr_engine import is_ocr_ready, warmup_ocr_async
 import solver as _solver
 from solver import auto_harvest_gamedata, solve_tactics
 from store import (APP_VERSION, RUN_STATE_META, app_dir, apply_run_patch, get_display_pills,
-    load_current_run, load_gamedata, reset_current_run, resource_path, save_current_run, upsert_gamedata)
+    load_current_run, load_gamedata, reset_current_run, resource_path, save_current_run, save_gamedata, upsert_gamedata)
+from updater import apply_full_zip_or_open, apply_hotpatch, bundled_exe_version, check_for_update, clear_boot_guard, spawn_relaunch
 from vision_ocr import extract_screen_state
 HUD_W, MINI_W, MINI_H, CW, LEFT_X, TOP_Y, RIGHT_M, CLAMP_M, CHAMFER = 398, 196, 32, 376, 145, 10, 14, 4, 10.0
 AL, WA, WF, MB, AA = Qt.AlignmentFlag, Qt.WidgetAttribute, Qt.WindowType, Qt.MouseButton, QPainter.RenderHint.Antialiasing
@@ -31,6 +32,8 @@ _BQ = "QPushButton{background:%s;color:%s;border:1px solid %s;border-radius:2px;
 _HV = "QPushButton:hover{background:rgba(0,240,255,55);color:#FFF;border-color:#00F0FF;}"
 _CY, _GR = _BQ % ("rgba(0,240,255,34)", "#00F0FF", "#00F0FF") + _HV, _BQ % ("rgba(100,116,139,32)", "#CBD5E1", "rgba(100,116,139,95)") + _HV
 _PU = _BQ % ("rgba(123,97,255,36)", "#C4B5FD", "rgba(167,139,250,150)") + _HV
+_UP = _BQ % ("rgba(16,185,129,48)", "#4ADE80", "#4ADE80") + "QPushButton:hover{background:rgba(74,222,128,85);color:#FFF;}"
+_UPA = _BQ % ("rgba(250,204,21,42)", "#FDE047", "#FACC15") + "QPushButton:hover{background:rgba(250,204,21,85);color:#FFF;}"
 _RD = _BQ % ("rgba(100,116,139,32)", "#CBD5E1", "rgba(100,116,139,90)") + "QPushButton:hover{background:#FF2A6D;color:#FFF;}"
 _APP_QSS = ("QComboBox,QLineEdit{background:#131826;color:#EEF2FF;border:1px solid rgba(0,240,255,120);border-radius:3px;padding:4px 8px;font-size:12px;}"
             "QComboBox QAbstractItemView,QMenu{background:#0D101A;color:#EEF2FF;}QScrollArea{background:#0B101D;border:1px solid rgba(0,240,255,65);}"
@@ -189,6 +192,8 @@ class Bridge(QObject):
     trigger, toggle_auto, toggle, collapse_sig = Signal(str, bool), Signal(), Signal(), Signal()
     auto_collapse_sig, result_sig, banner_sig = Signal(bool), Signal(dict), Signal(str, list)
     state_changed, done, quit_sig = Signal(dict), Signal(), Signal()
+    update_found_sig = Signal(dict)
+    update_done_sig = Signal(bool, str, str)
 class _DragMixin:
     def mousePressEvent(self, e):
         self._drag = e.globalPosition().toPoint() - self.frameGeometry().topLeft() if e.button() == MB.LeftButton else None
@@ -326,15 +331,20 @@ class CoreBoxBoardWidget(QWidget):
                 nm = _SN.get(str(fp.get("name") or ""), str(fp.get("name") or ""))[:4]
                 _dtxt(p, QRectF(rc.x(), rc.y() + rc.height() * 0.42, rc.width(), rc.height() * 0.42), nm, "#FFF", 10)
 class Overlay(_DragMixin, QWidget):
-    def __init__(self, on_close, on_reset, on_edit, on_clear, on_auto, on_tut) -> None:
+    def __init__(self, on_close, on_reset, on_edit, on_clear, on_auto, on_tut, on_update=None) -> None:
         super().__init__()
         self._drag, self.mode, self.dock_side, self._ph = None, "auto", "left", 0.0
         self.is_loading = self.collapsed = self.pills_expanded = self._auto_collapsed = False
+        self.has_update = False
+        self.update_info: dict = {}
         _cfg(self, setWindowFlags=WF.FramelessWindowHint | WF.WindowStaysOnTopHint | WF.Tool | WF.WindowDoesNotAcceptFocus)
         for attr in (WA.WA_TranslucentBackground, WA.WA_ShowWithoutActivating): self.setAttribute(attr, True)
         self.header, self.body, self.drawer = QWidget(), QWidget(), QWidget()
         self.status_dot, self.title_lbl = _StatusDot(self.header), _lbl("", "color:#E2E8F0;font:bold 11px Consolas;")
         hr_it = [self.status_dot, self.title_lbl, "S"]
+        self.update_btn = _btn("⬆更新", on_update or (lambda: None), _UP, (42, 18), "发现新版本，点击一键热更新")
+        self.update_btn.setVisible(False)
+        hr_it.append(self.update_btn)
         for at, tx, w, tp, cb, q in (("tutorial_btn", "教程", 34, "傻瓜版教程", on_tut, _PU), ("auto_btn", "AUTO:ON", 54, "自动同步(F8)", on_auto, _CY),
                                      ("pills_btn", "底牌", 32, "展开/收起底牌", self.toggle_pills, _GR), ("dock_btn", "⇄", 20, "贴左/贴右", self.toggle_dock, _GR),
                                      ("reset_btn", "↺", 18, "新开一局", on_reset, _GR), ("collapse_btn", "收起", 36, "折叠(F11)", self.toggle_collapse, _CY),
@@ -361,7 +371,8 @@ class Overlay(_DragMixin, QWidget):
         self.set_banner(*_banner("startup_banner"))
     def _title(self) -> None:
         tag = ' <span style="color:#94A3B8;font-size:10px;">· 播片收起</span>' if self._auto_collapsed else ""
-        self.title_lbl.setText(f'<span style="color:{THEME[self.mode][0]};">◈</span> VCS{tag if self.collapsed else " // HUD"}')
+        full_lbl = " // HUD" if not self.has_update else ""
+        self.title_lbl.setText(f'<span style="color:{THEME[self.mode][0]};">◈</span> VCS{tag if self.collapsed else full_lbl}')
     def _apply(self) -> None:
         ac, _, _, bd, bg, _ = THEME[self.mode]
         self._title()
@@ -372,6 +383,7 @@ class Overlay(_DragMixin, QWidget):
     def _sync(self) -> None:
         av, lx, rx, ty = _av(), self.x(), self.x() + self.width(), self.y()
         for w in (self.body, self.tutorial_btn, self.auto_btn, self.dock_btn, self.reset_btn, self.pills_btn): w.setVisible(not self.collapsed)
+        self.update_btn.setVisible((not self.collapsed) and self.has_update)
         if self.collapsed:
             w, h, m, txt = MINI_W, MINI_H, (10, 0, 8, 0), "展开"
         else:
@@ -432,6 +444,25 @@ class Overlay(_DragMixin, QWidget):
     def update_state_view(self, snap: dict) -> None:
         for k, pl in self.pills.items(): pl.set_value(str((snap or {}).get(k, "") or ""))
         if not self.collapsed and self.pills_expanded: self._sync()
+    def set_update_available(self, info: dict) -> None:
+        if not isinstance(info, dict) or not info.get("has_update"):
+            self.has_update = False
+            self.update_info = {}
+            self.update_btn.setVisible(False)
+            self._title()
+            return
+        ver = str(info.get("version") or "").strip()
+        mode = str(info.get("mode") or "hotpatch")
+        notes = str(info.get("notes") or "").strip() or "常规优化与规则更新"
+        self.update_info = dict(info)
+        self.has_update = True
+        is_hot = mode == "hotpatch"
+        self.update_btn.setEnabled(True)
+        self.update_btn.setText("⬆更新" if is_hot else "⬆整包")
+        self.update_btn.setStyleSheet(_UP if is_hot else _UPA)
+        kind_txt = "点击一键秒级热更新并自动重启（保留全部本地协议进度）" if is_hot else "需下载新安装包，点击自动更新或打开发布页"
+        self.update_btn.setToolTip(f"发现新版本 v{ver}：{notes}\n{kind_txt}")
+        self._sync()
     def stop_timers(self) -> None: self._tm.stop()
     def _tick(self) -> None:
         self._ph += 0.18 if self.is_loading else 0.10
@@ -607,7 +638,7 @@ def main() -> None:
     global busy, auto_enabled, modal_open, obs_capture_mode
     sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
     sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
-    try: ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.115")
+    try: ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.116")
     except Exception: pass
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
@@ -681,7 +712,75 @@ def main() -> None:
         modal_open = True
         try: TutorialDialog().exec()
         finally: modal_open = False
-    ov, br = Overlay(quit_app, on_reset, lambda k: _mut(k, False), lambda k: _mut(k, True), on_auto, on_tut), Bridge()
+    updating_flag = {"active": False}
+    def _start_apply_update(info: dict) -> None:
+        if updating_flag["active"]:
+            return
+        updating_flag["active"] = True
+        ver = str(info.get("version") or "")
+        mode = str(info.get("mode") or "hotpatch")
+        ov.update_btn.setEnabled(False)
+        ov.update_btn.setText("更新中")
+        if mode == "hotpatch":
+            br.banner_sig.emit(f"正在热更新 VCS v{ver}", ["多源校验下载中（自动保留本地协议与底牌进度）..."])
+            def _dl_hot() -> None:
+                ok, msg = apply_hotpatch(info.get("manifest") or {})
+                br.update_done_sig.emit(ok, "hotpatch" if ok else "err", msg)
+            threading.Thread(target=_dl_hot, daemon=True, name="vcs-ota-apply").start()
+        else:
+            br.banner_sig.emit(f"正在更新 VCS v{ver}", ["检测到核心组件升级，正在准备安装包..."])
+            def _dl_zip() -> None:
+                ok, msg = apply_full_zip_or_open(info.get("manifest") or {})
+                br.update_done_sig.emit(ok, "zip" if ok else "browser", msg)
+            threading.Thread(target=_dl_zip, daemon=True, name="vcs-zip-apply").start()
+    def on_update_btn() -> None:
+        if ov.has_update and ov.update_info:
+            _start_apply_update(ov.update_info)
+        else:
+            on_check_update(manual=True)
+    def on_check_update(manual: bool = False) -> None:
+        if updating_flag["active"]:
+            return
+        if manual and ov.has_update and ov.update_info:
+            _start_apply_update(ov.update_info)
+            return
+        if manual:
+            br.banner_sig.emit("正在检查更新", [f"当前版本 v{APP_VERSION}（核心 v{bundled_exe_version()}），正在查询多源节点..."])
+        def _worker() -> None:
+            info = check_for_update(APP_VERSION, bundled_exe_version(), manual=manual)
+            if info.get("has_update"):
+                br.update_found_sig.emit(info)
+                if manual:
+                    ver = str(info.get("version") or "")
+                    notes = str(info.get("notes") or "").strip() or "常规优化"
+                    br.banner_sig.emit(f"发现新版本 v{ver}", [notes, "点顶栏【⬆更新】一键自动升级并保留本地进度"])
+            elif manual:
+                if info.get("ok"):
+                    br.banner_sig.emit(f"已是最新版 v{APP_VERSION}", ["当前程序与官方仓库同步，无需更新"])
+                else:
+                    br.banner_sig.emit("暂时无法连接更新源", [str(info.get("error") or "网络繁忙，请稍后再试")])
+        threading.Thread(target=_worker, daemon=True, name="vcs-ota-check").start()
+    def on_update_done(ok: bool, kind: str, msg: str) -> None:
+        updating_flag["active"] = False
+        if ok and kind == "hotpatch":
+            ov.set_banner(f"更新完成 v{msg}", ["即将自动重启生效，本地协议进度已完整保留..."])
+            QTimer.singleShot(450, lambda: (spawn_relaunch(), quit_app()))
+        elif ok and kind == "zip":
+            ov.set_banner("安装包就绪", ["正在自动替换并重启 VCS..."])
+            QTimer.singleShot(450, quit_app)
+        elif kind == "browser":
+            ov.update_btn.setEnabled(True)
+            ov.update_btn.setText("⬆整包")
+            ov.set_banner("已打开发布页", ["请在浏览器下载最新安装包（覆盖解压保留本地配置）"])
+        else:
+            ov.update_btn.setEnabled(True)
+            ov.update_btn.setText("⬆重试")
+            ov.set_banner("更新未完成", [f"原因：{msg}", "旧版本不受影响，可稍后点击重试"])
+    def on_toggle_auto_check(checked: bool) -> None:
+        with state_lock:
+            gamedata["auto_check_update"] = bool(checked)
+            save_gamedata(gamedata)
+    ov, br = Overlay(quit_app, on_reset, lambda k: _mut(k, False), lambda k: _mut(k, True), on_auto, on_tut, on_update_btn), Bridge()
     ov.setWindowIcon(ic)
     ov.update_state_view(init_p)
     ov.show()
@@ -705,12 +804,16 @@ def main() -> None:
         apply_win32(int(ov.winId()), exclude_from_capture=not obs_capture_mode)
     for sg, sl in ((br.result_sig, ov.set_result), (br.banner_sig, ov.set_banner), (br.state_changed, ov.update_state_view),
                    (br.auto_collapse_sig, ov.set_auto_collapsed), (br.done, lambda: ov.set_loading(False)), (br.trigger, on_trig),
-                   (br.toggle_auto, on_auto), (br.toggle, on_tog), (br.collapse_sig, ov.toggle_collapse), (br.quit_sig, quit_app)): sg.connect(sl)
+                   (br.toggle_auto, on_auto), (br.toggle, on_tog), (br.collapse_sig, ov.toggle_collapse), (br.quit_sig, quit_app),
+                   (br.update_found_sig, ov.set_update_available), (br.update_done_sig, on_update_done)): sg.connect(sl)
     mn, tray = QMenu(), QSystemTrayIcon(ic, app)
-    tray.setToolTip(f"VCS v{APP_VERSION} (Pure Local Offline)")
-    for lb, sl in (("显示/隐藏悬浮窗", on_tog), ("傻瓜版使用教程", on_tut), ("新开一局(清空底牌)", on_reset), ("打开运行目录", lambda: os.startfile(app_dir()))):
+    tray.setToolTip(f"VCS v{APP_VERSION} (Local + OTA)")
+    for lb, sl in (("显示/隐藏悬浮窗", on_tog), ("傻瓜版使用教程", on_tut), ("新开一局(清空底牌)", on_reset),
+                   ("检查更新 / 立即更新", lambda: on_check_update(True)), ("打开运行目录", lambda: os.startfile(app_dir()))):
         mn.addAction(a := QAction(lb, mn))
         a.triggered.connect(sl)
+    mn.addAction(au := _cfg(QAction("启动时自动检查更新", mn), setCheckable=True, setChecked=bool(gamedata.get("auto_check_update", True))))
+    au.toggled.connect(on_toggle_auto_check)
     mn.addAction(ao := _cfg(QAction("录屏展示模式(允许OBS捕获)", mn), setCheckable=True))
     ao.toggled.connect(on_obs)
     mn.addSeparator()
@@ -718,6 +821,9 @@ def main() -> None:
     aq.triggered.connect(quit_app)
     _cfg(tray, setContextMenu=mn).activated.connect(lambda r: on_tog() if r == QSystemTrayIcon.ActivationReason.Trigger else None)
     tray.show()
+    QTimer.singleShot(1500, clear_boot_guard)
+    if bool(gamedata.get("auto_check_update", True)):
+        QTimer.singleShot(1800, lambda: on_check_update(False))
     for hk, fn in (("f8", br.toggle_auto.emit), ("f9", lambda: br.trigger.emit("auto", False)),
                    ("f10", br.toggle.emit), ("f11", br.collapse_sig.emit), ("ctrl+f12", br.quit_sig.emit)): keyboard.add_hotkey(hk, fn)
     threading.Thread(target=auto_watch_loop, args=(br, ov), daemon=True, name="vcs-auto-watch").start()

@@ -10,7 +10,14 @@ _K2 = cv2.getStructuringElement(cv2.MORPH_RECT, (2, 2))
 _IL, _RL, _CL = threading.Lock(), threading.Lock(), threading.Lock()
 _C: OrderedDict = OrderedDict()
 _ST = {"d": None, "r": None, "di": "", "ri": "", "c": [], "ok": False}
-def resource_path(rel): return os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), rel)
+def resource_path(rel):
+    hp = os.environ.get("VCS_HOTPATCH_DIR", "")
+    if hp:
+        cand = os.path.join(hp, rel)
+        if os.path.exists(cand):
+            return cand
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, rel)
 def strip_cjk_spaces(s): return _SP.sub("", s or "").strip()
 def _rgb(x): return np.asarray(x.convert("RGB") if hasattr(x, "convert") and x.mode != "RGB" else x)
 def _init():
