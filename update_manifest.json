@@ -1,12 +1,12 @@
 {
-  "version": "1.1.7",
-  "min_exe_version": "1.1.6",
-  "released_at": "2026-12-29T20:35:29+08:00",
-  "notes": "修复跨平台换行符 SHA-256 热更校验与一键发版脚本兼容性",
+  "version": "1.1.5",
+  "min_exe_version": "1.1.5",
+  "released_at": "2026-12-29T20:46:49+08:00",
+  "notes": "VCS v1.1.5 极速数据驱动与国内多源秒级自动热更新正式版",
   "release_url": "https://github.com/Misaka-11736/VCS/releases/latest",
   "files": {
     "store.py": {
-      "sha256": "6d117338f89eda6a1a3d67b2cacbcc5dec8a5e02ef0151d04a4786afdab2b8ba",
+      "sha256": "f326deac5b7eaf5ace35085cb9555d5110325561633393162fc82afc0387ab1a",
       "size": 27002
     },
     "ocr_engine.py": {
@@ -30,15 +30,15 @@
       "size": 26262
     },
     "xuhuan_advisor.py": {
-      "sha256": "59d8aaa525f2564abc6d07a3f1450ddfdabf728fc58ee311e8ad735587a4d7c0",
+      "sha256": "fec0869d206a3f98afbfc7ab7a8b82b0af5d50d087c95a7ed0ad1b72ae30f9d3",
       "size": 54567
     },
     "updater.py": {
-      "sha256": "b205c2bbb4c007bc00c92d9b671ac126dd6c24500828a05f4f719efa144797b3",
-      "size": 18996
+      "sha256": "063dd2670df2fe69c5005f773f9419de56c3c4f653fa20eea39c55f61972f78c",
+      "size": 19520
     },
     "gamedata.json": {
-      "sha256": "78d1067dcc5049c52a95df994458396665aff38283569c408ce7f1d5dc8d8115",
+      "sha256": "1f343e4752e3477eedae218eaf82f7168f9263f0cab5207dee009e7d45e77d01",
       "size": 268404
     }
   }

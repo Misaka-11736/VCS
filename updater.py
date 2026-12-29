@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.7 multi-source China-friendly OTA updater (pure stdlib)."""
+"""VCS v1.1.5 multi-source China-friendly OTA updater (pure stdlib)."""
 from __future__ import annotations
 
+import base64
 import ctypes
 import hashlib
 import json
@@ -114,51 +115,45 @@ def _is_valid_manifest(obj: Any) -> bool:
     return True
 
 
-def _pick_highest_tag(tags: list[str]) -> str:
-    parsed: list[tuple[tuple[int, int, int], str]] = []
-    for raw in tags:
-        txt = str(raw or "").strip()
-        m = _TAG_RE.match(txt)
-        if m:
-            parsed.append((ver_tuple(m.group(1)), txt))
-    if not parsed:
-        return ""
-    parsed.sort(key=lambda item: item[0], reverse=True)
-    return parsed[0][1]
-
-
-def _resolve_latest_tag_manifest(timeout: float) -> tuple[dict[str, Any] | None, str]:
+def _resolve_github_api_manifest(timeout: float) -> tuple[dict[str, Any] | None, str]:
     last_err = ""
-    # Source A: jsDelivr package metadata (domestic CDN reachable)
+    # Source A: Resolve exact main commit SHA -> immutable jsDelivr commit URL (zero tag cache lag)
     try:
-        meta = _http_get_json(f"https://data.jsdelivr.com/v1/package/gh/{REPO_SLUG}", timeout=timeout)
-        raw_tags: list[str] = []
-        if isinstance(meta, dict):
-            for ver in meta.get("versions") or []:
-                raw_tags.append(str(ver))
-        tag = _pick_highest_tag(raw_tags)
-        if tag:
+        commit_info = _http_get_json(f"https://api.github.com/repos/{REPO_SLUG}/commits/main", timeout=timeout)
+        commit_sha = str((commit_info or {}).get("sha") or "").strip().lower() if isinstance(commit_info, dict) else ""
+        if len(commit_sha) == 40 and re.fullmatch(r"[0-9a-f]{40}", commit_sha):
             cand = _http_get_json(
-                f"https://cdn.jsdelivr.net/gh/{REPO_SLUG}@{tag}/update_manifest.json",
+                f"https://cdn.jsdelivr.net/gh/{REPO_SLUG}@{commit_sha}/update_manifest.json",
                 timeout=timeout,
             )
+            if _is_valid_manifest(cand):
+                cand["_commit_sha"] = commit_sha
+                return cand, ""
+    except Exception as exc:
+        last_err = str(exc)
+
+    # Source B: GitHub REST contents API (0s cache lag, base64 decoded)
+    try:
+        item = _http_get_json(
+            f"https://api.github.com/repos/{REPO_SLUG}/contents/update_manifest.json?ref=main",
+            timeout=timeout,
+        )
+        b64_body = str(item.get("content") or "") if isinstance(item, dict) else ""
+        if b64_body:
+            cand = json.loads(base64.b64decode(b64_body).decode("utf-8"))
             if _is_valid_manifest(cand):
                 return cand, ""
     except Exception as exc:
         last_err = str(exc)
 
-    # Source B: GitHub REST API tags -> immutable jsDelivr tag URL
+    # Source C: jsDelivr main branch fallback
     try:
-        items = _http_get_json(f"https://api.github.com/repos/{REPO_SLUG}/tags", timeout=timeout)
-        raw_tags = [str(it.get("name") or "") for it in items if isinstance(it, dict)] if isinstance(items, list) else []
-        tag = _pick_highest_tag(raw_tags)
-        if tag:
-            cand = _http_get_json(
-                f"https://cdn.jsdelivr.net/gh/{REPO_SLUG}@{tag}/update_manifest.json",
-                timeout=timeout,
-            )
-            if _is_valid_manifest(cand):
-                return cand, ""
+        cand = _http_get_json(
+            f"https://cdn.jsdelivr.net/gh/{REPO_SLUG}@main/update_manifest.json",
+            timeout=timeout,
+        )
+        if _is_valid_manifest(cand):
+            return cand, ""
     except Exception as exc:
         last_err = str(exc)
 
@@ -184,7 +179,7 @@ def _build_check_result(
             "error": error or "所有更新源均暂时不可达",
         }
     rem_ver = str(manifest.get("version") or "").strip()
-    min_exe = str(manifest.get("min_exe_version") or "1.1.6").strip()
+    min_exe = str(manifest.get("min_exe_version") or "1.1.5").strip()
     has_update = ver_tuple(rem_ver) > ver_tuple(cur_ver)
     mode = "hotpatch" if ver_tuple(min_exe) <= ver_tuple(exe_ver) else "full_zip"
     return {
@@ -243,12 +238,14 @@ def check_for_update(
             last_err = str(exc)
 
     if best is None or manual:
-        tag_manifest, tag_err = _resolve_latest_tag_manifest(timeout=timeout)
-        if tag_err:
-            last_err = tag_err
-        if tag_manifest is not None:
-            if best is None or ver_tuple(tag_manifest["version"]) > ver_tuple(best["version"]):
-                best = tag_manifest
+        api_manifest, api_err = _resolve_github_api_manifest(timeout=timeout)
+        if api_err:
+            last_err = api_err
+        if api_manifest is not None:
+            if best is None or ver_tuple(api_manifest["version"]) > ver_tuple(best["version"]):
+                best = api_manifest
+            elif ver_tuple(api_manifest["version"]) == ver_tuple(best["version"]) and api_manifest.get("_commit_sha"):
+                best["_commit_sha"] = api_manifest["_commit_sha"]
 
     return _build_check_result(best, cur, exe, last_err)
 
@@ -262,7 +259,7 @@ def _allowed_url(url: str) -> bool:
     )
 
 
-def _file_candidate_urls(rel: str, version: str, meta: dict[str, Any]) -> list[str]:
+def _file_candidate_urls(rel: str, version: str, meta: dict[str, Any], commit_sha: str = "") -> list[str]:
     urls: list[str] = []
     explicit_url = str(meta.get("url") or "").strip()
     if explicit_url and _allowed_url(explicit_url):
@@ -272,13 +269,15 @@ def _file_candidate_urls(rel: str, version: str, meta: dict[str, Any]) -> list[s
         urls.append(f"{env_base}/{rel}")
         return urls
     ts = int(time.time())
+    if len(commit_sha) == 40 and re.fullmatch(r"[0-9a-f]{40}", commit_sha):
+        urls.append(f"https://cdn.jsdelivr.net/gh/{REPO_SLUG}@{commit_sha}/{rel}")
     urls.extend(
         [
-            f"https://cdn.jsdelivr.net/gh/{REPO_SLUG}@v{version}/{rel}",
-            f"https://gh-proxy.com/https://raw.githubusercontent.com/{REPO_SLUG}/v{version}/{rel}",
             f"https://gh-proxy.com/https://raw.githubusercontent.com/{REPO_SLUG}/main/{rel}?t={ts}",
-            f"https://raw.githubusercontent.com/{REPO_SLUG}/v{version}/{rel}",
+            f"https://gh-proxy.com/https://raw.githubusercontent.com/{REPO_SLUG}/v{version}/{rel}?t={ts}",
             f"https://raw.githubusercontent.com/{REPO_SLUG}/main/{rel}?t={ts}",
+            f"https://raw.githubusercontent.com/{REPO_SLUG}/v{version}/{rel}",
+            f"https://cdn.jsdelivr.net/gh/{REPO_SLUG}@v{version}/{rel}",
         ]
     )
     return urls
@@ -366,6 +365,7 @@ def apply_hotpatch(
         return False, "更新清单格式或文件校验字段无效"
     root = os.path.abspath(base_dir or app_dir())
     version = str(manifest["version"]).strip()
+    commit_sha = str(manifest.get("_commit_sha") or "").strip().lower()
     files: dict[str, dict[str, Any]] = manifest["files"]
     staging = os.path.join(root, "hotpatch_staging")
     target = os.path.join(root, "hotpatch")
@@ -382,7 +382,7 @@ def apply_hotpatch(
             data = _try_local_delta_copy(rel, expected_sha, root)
             if data is None:
                 last_err = ""
-                for url in _file_candidate_urls(rel, version, meta):
+                for url in _file_candidate_urls(rel, version, meta, commit_sha=commit_sha):
                     try:
                         cand = _http_get_bytes(url, timeout=timeout)
                     except Exception as exc:
@@ -399,9 +399,10 @@ def apply_hotpatch(
             with open(out_file, "wb") as fp:
                 fp.write(data)
 
+        clean_manifest = {k: v for k, v in manifest.items() if not str(k).startswith("_")}
         manifest_out = os.path.join(staging, "update_manifest.json")
-        with open(manifest_out, "w", encoding="utf-8") as fp:
-            json.dump(manifest, fp, ensure_ascii=False, indent=2)
+        with open(manifest_out, "w", encoding="utf-8", newline="\n") as fp:
+            json.dump(clean_manifest, fp, ensure_ascii=False, indent=2)
 
         staged_gd = os.path.join(staging, "gamedata.json")
         if os.path.isfile(staged_gd):

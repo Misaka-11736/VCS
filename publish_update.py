@@ -98,7 +98,13 @@ def _sync_versions(new_ver: str, bump_exe: bool = False) -> None:
     adv_p = os.path.join(ROOT, "xuhuan_advisor.py")
     a_txt = _read_text(adv_p)
     a_txt = re.sub(r"VCS v\d+\.\d+\.\d+", f"VCS v{new_ver}", a_txt, count=1)
+    a_txt = re.sub(r'vring\.vcs\.advisor\.\d+', f'vring.vcs.advisor.{new_ver.replace(".", "")}', a_txt, count=1)
     _write_text(adv_p, a_txt)
+
+    upd_p = os.path.join(ROOT, "updater.py")
+    u_txt = _read_text(upd_p)
+    u_txt = re.sub(r"VCS v\d+\.\d+\.\d+", f"VCS v{new_ver}", u_txt, count=1)
+    _write_text(upd_p, u_txt)
 
     if bump_exe:
         boot_p = os.path.join(ROOT, "vcs_boot.py")
@@ -255,7 +261,8 @@ def main() -> int:
     _run_git(["tag", "-f", "-a", f"v{target_ver}", "-m", f"VCS v{target_ver}"])
 
     print(f"[4/4] Pushing main and tag v{target_ver} to origin...")
-    _run_git(["push", "origin", "main", f"refs/tags/v{target_ver}"])
+    _run_git(["push", "origin", "main"])
+    _run_git(["push", "-f", "origin", f"refs/tags/v{target_ver}"])
     print(f"[DONE] VCS v{target_ver} published! Players will receive the update automatically.")
     return 0
 

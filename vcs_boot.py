@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.7 bootstrap entry point with SHA-256 verified hotpatch loader."""
+"""VCS v1.1.5 bootstrap entry point with SHA-256 verified hotpatch loader."""
 from __future__ import annotations
 
 import ctypes
@@ -13,7 +13,7 @@ import shutil
 import sys
 from typing import Any
 
-BUNDLED_EXE_VERSION = "1.1.7"
+BUNDLED_EXE_VERSION = "1.1.5"
 ALLOWED_HOTPATCH_MODULES = (
     "store",
     "ocr_engine",
