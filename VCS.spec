@@ -15,7 +15,6 @@ a = Analysis(
     hooksconfig={},
     runtime_hooks=[],
     excludes=[
-        'cv2',
         'rapidocr_onnxruntime',
         'shapely',
         'pyclipper',
