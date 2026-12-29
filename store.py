@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.6 data-driven local store backed by gamedata.json (pure stdlib)."""
+"""VCS v1.1.7 data-driven local store backed by gamedata.json (pure stdlib)."""
 from __future__ import annotations
 import copy, json, os, re, sys, tempfile, time
 from typing import Any
 
-APP_VERSION = "1.1.6"
+APP_VERSION = "1.1.7"
 RUN_STATE_KEYS = ("leader_skills", "roster_talent", "core_gap", "intel_note")
 ONBOARDING_KEYS = ("team", "record", "relay", "protocol")
 RUN_STATE_META = [("leader_skills", "队长/协议"), ("roster_talent", "阵容/才艺"), ("core_gap", "芯盒/星数"), ("intel_note", "赛程/敌情")]

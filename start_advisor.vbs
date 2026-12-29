@@ -10,5 +10,5 @@ Else
     Else
         pythonwPath = "pythonw.exe"
     End If
-    sh.ShellExecute pythonwPath, """" & scriptDir & "\xuhuan_advisor.py""", scriptDir, "runas", 1
+    sh.ShellExecute pythonwPath, """" & scriptDir & "\vcs_boot.py""", scriptDir, "runas", 1
 End If

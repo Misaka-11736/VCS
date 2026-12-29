@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.6 multi-source China-friendly OTA updater (pure stdlib)."""
+"""VCS v1.1.7 multi-source China-friendly OTA updater (pure stdlib)."""
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import os
@@ -283,6 +284,27 @@ def _file_candidate_urls(rel: str, version: str, meta: dict[str, Any]) -> list[s
     return urls
 
 
+def _match_verified_bytes(data: bytes, rel: str, expected_sha: str) -> bytes | None:
+    if _sha256_bytes(data) == expected_sha:
+        return data
+    if rel.endswith((".py", ".json")) and b"\r\n" in data:
+        lf_data = data.replace(b"\r\n", b"\n")
+        if _sha256_bytes(lf_data) == expected_sha:
+            return lf_data
+    return None
+
+
+def _replace_with_retry(src: str, dst: str, retries: int = 4, delay: float = 0.05) -> None:
+    for attempt in range(retries):
+        try:
+            os.replace(src, dst)
+            return
+        except (PermissionError, OSError):
+            if attempt == retries - 1:
+                raise
+            time.sleep(delay)
+
+
 def _try_local_delta_copy(rel: str, expected_sha: str, root: str) -> bytes | None:
     candidates = [
         os.path.join(root, "hotpatch", rel),
@@ -291,9 +313,11 @@ def _try_local_delta_copy(rel: str, expected_sha: str, root: str) -> bytes | Non
     for cand in candidates:
         if os.path.isfile(cand):
             try:
-                if _sha256_file(cand) == expected_sha:
-                    with open(cand, "rb") as fp:
-                        return fp.read()
+                with open(cand, "rb") as fp:
+                    raw = fp.read()
+                verified = _match_verified_bytes(raw, rel, expected_sha)
+                if verified is not None:
+                    return verified
             except OSError:
                 continue
     return None
@@ -364,8 +388,9 @@ def apply_hotpatch(
                     except Exception as exc:
                         last_err = str(exc)
                         continue
-                    if _sha256_bytes(cand) == expected_sha:
-                        data = cand
+                    verified = _match_verified_bytes(cand, rel, expected_sha)
+                    if verified is not None:
+                        data = verified
                         break
                     last_err = f"SHA-256 校验失败: {rel}"
                 if data is None:
@@ -384,14 +409,28 @@ def apply_hotpatch(
 
         shutil.rmtree(backup, ignore_errors=True)
         had_old = os.path.isdir(target)
-        if had_old:
-            os.replace(target, backup)
+        dir_swapped = False
         try:
-            os.replace(staging, target)
-        except Exception:
+            if had_old:
+                _replace_with_retry(target, backup)
+            _replace_with_retry(staging, target)
+            dir_swapped = True
+        except (PermissionError, OSError):
             if had_old and os.path.isdir(backup) and not os.path.isdir(target):
-                os.replace(backup, target)
-            raise
+                _replace_with_retry(backup, target)
+        if not dir_swapped:
+            os.makedirs(target, exist_ok=True)
+            for rel in files:
+                _replace_with_retry(os.path.join(staging, rel), os.path.join(target, rel))
+            _replace_with_retry(manifest_out, os.path.join(target, "update_manifest.json"))
+            keep_names = set(files.keys()) | {"update_manifest.json", ".boot_guard"}
+            for name in os.listdir(target):
+                if name not in keep_names and name.endswith(".py"):
+                    try:
+                        os.unlink(os.path.join(target, name))
+                    except OSError:
+                        pass
+            shutil.rmtree(staging, ignore_errors=True)
         shutil.rmtree(backup, ignore_errors=True)
         return True, version
     except Exception as exc:
@@ -459,12 +498,25 @@ def apply_full_zip_or_open(
 
 def spawn_relaunch() -> bool:
     root = app_dir()
+    frozen = bool(getattr(sys, "frozen", False))
     try:
-        if getattr(sys, "frozen", False):
+        if frozen:
             cmd = [sys.executable, "--wait-pid", str(os.getpid())]
         else:
             cmd = [sys.executable, os.path.join(root, "vcs_boot.py"), "--wait-pid", str(os.getpid())]
         subprocess.Popen(cmd, cwd=root)
         return True
+    except OSError as exc:
+        if os.name == "nt" and getattr(exc, "winerror", 0) == 740:
+            try:
+                if frozen:
+                    params = f"--wait-pid {os.getpid()}"
+                else:
+                    params = f'"{os.path.join(root, "vcs_boot.py")}" --wait-pid {os.getpid()}'
+                rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, root, 1)
+                return int(rc) > 32
+            except Exception:
+                return False
+        return False
     except Exception:
         return False

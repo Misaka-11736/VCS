@@ -1,4 +1,4 @@
-"""VCS v1.1.6 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环) with OTA hot-update."""
+"""VCS v1.1.7 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环) with OTA hot-update."""
 from __future__ import annotations
 import copy, ctypes, html, json, math, os, re, sys, threading, time
 from ctypes import wintypes as W
@@ -638,7 +638,7 @@ def main() -> None:
     global busy, auto_enabled, modal_open, obs_capture_mode
     sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
     sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
-    try: ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.116")
+    try: ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.117")
     except Exception: pass
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
@@ -764,7 +764,12 @@ def main() -> None:
         updating_flag["active"] = False
         if ok and kind == "hotpatch":
             ov.set_banner(f"更新完成 v{msg}", ["即将自动重启生效，本地协议进度已完整保留..."])
-            QTimer.singleShot(450, lambda: (spawn_relaunch(), quit_app()))
+            def _do_relaunch() -> None:
+                if spawn_relaunch():
+                    quit_app()
+                else:
+                    ov.set_banner(f"更新已就绪 v{msg}", ["自动拉起受阻，请手动关闭并重开 VCS 即可生效"])
+            QTimer.singleShot(450, _do_relaunch)
         elif ok and kind == "zip":
             ov.set_banner("安装包就绪", ["正在自动替换并重启 VCS..."])
             QTimer.singleShot(450, quit_app)

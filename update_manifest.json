@@ -1,12 +1,12 @@
 {
-  "version": "1.1.6",
+  "version": "1.1.7",
   "min_exe_version": "1.1.6",
-  "released_at": "2026-12-29T20:23:33+08:00",
-  "notes": "新增国内多源秒级自动热更新（自动保留本地协议进度）",
+  "released_at": "2026-12-29T20:35:29+08:00",
+  "notes": "修复跨平台换行符 SHA-256 热更校验与一键发版脚本兼容性",
   "release_url": "https://github.com/Misaka-11736/VCS/releases/latest",
   "files": {
     "store.py": {
-      "sha256": "c8e3310762f4fa7adbfe17b2527df66d7482262032dca46de2aa9d4ea923cad1",
+      "sha256": "6d117338f89eda6a1a3d67b2cacbcc5dec8a5e02ef0151d04a4786afdab2b8ba",
       "size": 27002
     },
     "ocr_engine.py": {
@@ -14,8 +14,8 @@
       "size": 7842
     },
     "vision_ocr.py": {
-      "sha256": "ea2a981a7d028632f08a32d2556f46eed7eed3b98f8427a4fd88fcbd722b67c9",
-      "size": 49889
+      "sha256": "cdbc6a5701cc58807984fb3e20fb8888cbfe715bb99371547c54010e44afe5cf",
+      "size": 49243
     },
     "corebox_solver.py": {
       "sha256": "3d7e7bb746e916fb945fcd8020ea3e3f6953ff2ee05328360504a05e917842c3",
@@ -30,15 +30,15 @@
       "size": 26262
     },
     "xuhuan_advisor.py": {
-      "sha256": "2710015c99194d6b81274f6fdf7f40280c919dde5ebb166a5cacd0a031138a02",
-      "size": 54334
+      "sha256": "59d8aaa525f2564abc6d07a3f1450ddfdabf728fc58ee311e8ad735587a4d7c0",
+      "size": 54567
     },
     "updater.py": {
-      "sha256": "7ba4cff5eb8ede82a41fee152ce75bfed30becc2b39c3218cf107cd58c833403",
-      "size": 16806
+      "sha256": "b205c2bbb4c007bc00c92d9b671ac126dd6c24500828a05f4f719efa144797b3",
+      "size": 18996
     },
     "gamedata.json": {
-      "sha256": "ecab81acebb071a2317b4b3a5ad976d573937cd097a32022cf23394c37e8cd9a",
+      "sha256": "78d1067dcc5049c52a95df994458396665aff38283569c408ce7f1d5dc8d8115",
       "size": 268404
     }
   }
