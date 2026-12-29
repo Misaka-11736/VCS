@@ -1288,6 +1288,7 @@ def _extract_team_board_subtab(
     boxes: list[dict[str, Any]],
     full_text: str,
     entities: dict[str, list[str]],
+    arr: np.ndarray | None = None,
 ) -> dict[str, Any]:
     tab = _detect_subtab_kind(boxes, full_text, entities)
     cards: list[dict[str, Any]] = []
@@ -1442,6 +1443,7 @@ def _extract_team_board_subtab(
             mod_k, mult = key_map[matched_key]
             m_inline = re.search(r"([+\-＋－]?\s*\d+(?:\.\d+)?)\s*%?", lb["clean"].replace(matched_key, ""))
             val_str = m_inline.group(1).replace(" ", "") if m_inline else ""
+            val_box: dict[str, Any] | None = lb if val_str else None
             if not val_str:
                 nums = [
                     ob for ob in right_bs
@@ -1452,9 +1454,23 @@ def _extract_team_board_subtab(
                     nums.sort(key=lambda ob: ob["rx"])
                     m_nv = re.search(r"([+\-＋－]?\s*\d+(?:\.\d+)?)", nums[0]["clean"])
                     val_str = m_nv.group(1).replace(" ", "") if m_nv else ""
+                    val_box = nums[0] if val_str else None
             if val_str:
                 val_str = val_str.translate(str.maketrans("＋－", "+-"))
                 num_v = float(val_str)
+                # Recover dropped red minus sign (e.g. '-4%' read as '4%' on frame_054) via text color
+                if num_v > 0 and not val_str.startswith(("+", "-")) and arr is not None and val_box is not None:
+                    ah, aw, _ = arr.shape
+                    x0c = max(0, int(aw * (val_box["rx0"] - 0.012)))
+                    x1c = min(aw, int(aw * (val_box["rx1"] + 0.006)))
+                    y0c = max(0, int(ah * (val_box["ry0"] - 0.004)))
+                    y1c = min(ah, int(ah * (val_box["ry1"] + 0.004)))
+                    if x1c > x0c + 4 and y1c > y0c + 4:
+                        sub_v = arr[y0c:y1c, x0c:x1c].astype(np.int16)
+                        r_px = int(((sub_v[:, :, 0] - sub_v[:, :, 1]) > 25).sum())
+                        g_px = int(((sub_v[:, :, 1] - sub_v[:, :, 0]) > 15).sum())
+                        if r_px >= 20 and r_px > g_px * 2:
+                            num_v = -num_v
                 rec_mods[mod_k] = round(num_v * mult, 5) if mult != 1.0 else (int(num_v) if num_v.is_integer() else num_v)
         p_score, p_clv = _extract_bottom_bar_meta(boxes, full_text)
         if not record_score and not p_score:
@@ -1866,12 +1882,12 @@ def _scan_req_row_badges(arr: np.ndarray, x0_px: int, x1_px: int, y0_px: int, y1
     mn = np.minimum(np.minimum(R, G), B)
     lum = (R + G + B) / 3.0
     bh_row = y1 - y0
-    yel = (R > 165) & (G > 165) & (B < 115) & ((R + G - 2 * B) > 100)
-    wht = (R > 200) & (G > 200) & (B > 200) & ((mx - mn) < 35)
-    pur = (B > R + 12) & (B > G + 8) & (B > 110) & (R < 155)
+    yel = (R > 165) & (G > 165) & (B < 140) & ((R + G - 2 * B) > 85)
+    wht = (R > 200) & (G > 200) & (B > 200) & ((mx - mn) < 38)
+    pur = (B > R + 16) & (B > G + 14) & (B > 115) & (R < 185)
     badges: list[tuple[float, str, float, str, bool]] = []
-    for mode, msk, is_dark_fg in (("Y", yel, True), ("W", wht, True), ("P", pur, False)):
-        dm = np_morph_close(msk, 5)
+    for mode, msk, is_dark_fg, close_k in (("Y", yel, True, 3), ("W", wht, True, 3), ("P", pur, False, 5)):
+        dm = np_morph_close(msk, close_k)
         dn, dl, ds, _ = np_connected_components(dm, connectivity=8)
         for i in range(1, dn):
             bx, by, bw, bh_c, area = ds[i]
@@ -1885,7 +1901,7 @@ def _scan_req_row_badges(arr: np.ndarray, x0_px: int, x1_px: int, y0_px: int, y1
             # Fill interior dark glyph holes inside the disc mask (np_morph_close alone leaves thick dark glyphs hollow!)
             sub_filled = sub_disc | np_border_clear(~sub_disc)
             if is_dark_fg:
-                fg = sub_filled & (lum[by:by + bh_c, bx:bx + bw] < 140)
+                fg = sub_filled & (lum[by:by + bh_c, bx:bx + bw] < 132)
             else:
                 fg = sub_filled & (R[by:by + bh_c, bx:bx + bw] > 180) & (G[by:by + bh_c, bx:bx + bw] > 180) & (B[by:by + bh_c, bx:bx + bw] > 180)
             if int(fg.sum()) < 8:
@@ -2000,10 +2016,34 @@ def _extract_char_schedule(
         ]
         if s_matches:
             stress_explicit = True
-            stress_cur = s_matches[0]
             if len(s_matches) >= 2:
+                stress_cur = s_matches[0]
                 stress_next = s_matches[1]
+            elif re.search(r"[>》〉→›»]\s*\d{1,3}\s*/\s*100", stress_row_text):
+                # Left side of arrow was clipped/misread (e.g. '00' + '>20/100' on frame_080)
+                stress_next = s_matches[0]
+                stress_cur = 0
+                left_num = next(
+                    (b for b in stress_row_bs if b["rx"] < stress_box["rx"] and re.fullmatch(r"\d{1,3}", b["clean"])),
+                    None,
+                )
+                if left_num is not None:
+                    lv = int(left_num["clean"])
+                    stress_cur = 0 if left_num["clean"] in ("0", "00") else (lv if lv <= stress_next else 0)
+                try:
+                    sc_x0 = max(0, int(w * 0.015))
+                    sc_x1 = min(w, int(w * 0.145))
+                    sc_y0 = max(0, int(h * (stress_box["ry0"] - 0.005)))
+                    sc_y1 = min(h, int(h * (stress_box["ry1"] + 0.005)))
+                    if sc_x1 > sc_x0 + 16 and sc_y1 > sc_y0 + 8:
+                        sr_txt, _ = ocr_rec_line(rgb.crop((sc_x0, sc_y0, sc_x1, sc_y1)))
+                        sr_ms = [int(m.group(1)) for m in re.finditer(r"(\d{1,3})\s*/\s*100", sr_txt or "") if 0 <= int(m.group(1)) <= 100]
+                        if len(sr_ms) >= 2:
+                            stress_cur, stress_next = sr_ms[0], sr_ms[1]
+                except Exception:
+                    pass
             else:
+                stress_cur = s_matches[0]
                 # Also handle merged separator form where second /100 might follow > / 》 / 7 / →
                 m_pair = re.search(
                     r"(\d{1,3})\s*/\s*100\s*(?:[>》〉→›»一\-]+|7)\s*(\d{1,3})\s*/\s*100",
@@ -2034,18 +2074,51 @@ def _extract_char_schedule(
         stress_cur = stress_bar_est
         stress_next = stress_bar_est
 
-    def _left_stat(label: str) -> tuple[int, dict[str, Any] | None]:
+    def _left_stat(label: str) -> tuple[int, int, dict[str, Any] | None]:
         lbs = [b for b in boxes if b["rx"] < 0.30 and 0.45 <= b["ry"] <= 0.66 and label in b["clean"]]
         if not lbs:
-            return 0, None
+            return 0, 0, None
         lb = lbs[0]
-        nums = [b for b in boxes if abs(b["rx"] - lb["rx"]) < 0.04 and 0.005 < b["ry"] - lb["ry"] < 0.055 and re.fullmatch(r"\d{2,4}", b["clean"])]
-        nums.sort(key=lambda b: b["ry"])
-        return (int(nums[0]["clean"]), nums[0]) if nums else (0, lb)
+        raw_nums = [
+            b for b in boxes
+            if abs(b["rx"] - lb["rx"]) < 0.04 and 0.005 < b["ry"] - lb["ry"] < 0.055
+            and (re.fullmatch(r"\d{1,4}", b["clean"]) or re.fullmatch(r"[Aa]\d{1,2}", b["clean"]))
+        ]
+        raw_nums.sort(key=lambda b: b["ry"])
+        val = 0
+        nb: dict[str, Any] | None = lb
+        if raw_nums:
+            nb = raw_nums[0]
+            s_val = nb["clean"]
+            if s_val[0] in ("A", "a"):
+                s_val = "4" + s_val[1:]
+            val = int(s_val)
+        else:
+            cx0 = max(0, int(w * (lb["rx0"] - 0.012)))
+            cx1 = min(w, int(w * (lb["rx1"] + 0.012)))
+            cy0 = max(0, int(h * (lb["ry1"] + 0.002)))
+            cy1 = min(h, int(h * (lb["ry1"] + 0.042)))
+            if cx1 > cx0 + 8 and cy1 > cy0 + 8:
+                rec_s, _ = ocr_rec_line(rgb.crop((cx0, cy0, cx1, cy1)))
+                m_rs = re.search(r"(\d{1,4})", (rec_s or "").replace("A", "4"))
+                if m_rs:
+                    val = int(m_rs.group(1))
+        # Extract green preview +Δ delta directly below the stat number
+        delta_v = 0
+        d_bs = [
+            b for b in boxes
+            if abs(b["rx"] - lb["rx"]) < 0.04 and 0.025 < b["ry"] - lb["ry"] < 0.075
+            and re.fullmatch(r"[+＋]\s*(\d{1,3})", b["clean"])
+        ]
+        if d_bs:
+            d_bs.sort(key=lambda b: b["ry"])
+            delta_v = int(re.sub(r"\D", "", d_bs[0]["clean"]) or 0)
+        return val, delta_v, nb
 
-    will, will_b = _left_stat("意志")
-    logic, logic_b = _left_stat("逻辑")
-    sense, sense_b = _left_stat("感知")
+    will, will_d, will_b = _left_stat("意志")
+    logic, logic_d, logic_b = _left_stat("逻辑")
+    sense, sense_d, sense_b = _left_stat("感知")
+    stat_deltas = {"will": will_d, "logic": logic_d, "sense": sense_d}
 
     # Training-preview detection: X/100 > Y/100 arrow OR green +Δ pixels under left-panel stat numbers
     stat_bs = [b for b in (will_b, logic_b, sense_b) if b is not None]
@@ -2240,6 +2313,21 @@ def _extract_char_schedule(
         card_name = ""
         common_bonus = [0, 0, 0]
         host_bonus = [0, 0, 0]
+        # Pass 1: explicitly anchor fans to '粉丝' row and pt to '积分' row so pt >= 200 (e.g. +203/+223) never overwrites fans!
+        fs_b = next((cb for cb in card_band if cb["clean"] == "粉丝"), None)
+        if fs_b is not None:
+            for ob in sorted([b for b in card_band if abs(b["ry"] - fs_b["ry"]) < 0.022 and b["rx"] > fs_b["rx"]], key=lambda x: x["rx"]):
+                ds = re.sub(r"\D", "", ob["clean"])
+                if ds and int(ds) >= 500:
+                    fans = int(ds)
+                    break
+        jf_b = next((cb for cb in card_band if cb["clean"] == "积分"), None)
+        if jf_b is not None:
+            for ob in sorted([b for b in card_band if abs(b["ry"] - jf_b["ry"]) < 0.022 and b["rx"] > jf_b["rx"]], key=lambda x: x["rx"]):
+                ds = re.sub(r"\D", "", ob["clean"])
+                if ds and 20 <= int(ds) <= 999:
+                    pt = int(ds)
+                    break
         for cb in card_band:
             txt = cb["clean"]
             # Check host / participant bonus rows first
@@ -2264,9 +2352,9 @@ def _extract_char_schedule(
                 continue
             if txt.startswith("+"):
                 v = int(re.sub(r"\D", "", txt) or 0)
-                if v >= 200:
+                if v >= 1000 and fans == 0:
                     fans = v
-                elif v >= 20 and pt == 0:
+                elif 20 <= v < 1000 and pt == 0:
                     # Exclude small stat-bonus +N values that belong to a 参与者/主持人 label on the same row
                     has_role_left = any(
                         abs(ob["ry"] - cb["ry"]) < 0.022 and 0.0 < (cb["rx"] - ob["rx"]) < 0.12
@@ -2283,19 +2371,6 @@ def _extract_char_schedule(
                 resolved_c = _resolve_known(txt, entities["cards"], CARD_ALIASES, min_ratio=0.72)
                 if resolved_c:
                     card_name = resolved_c
-        # Fallback for pt when cursor slightly occludes the leading '+' (e.g. '大182' right of '积分')
-        if pt == 0:
-            jf_b = next((cb for cb in card_band if cb["clean"] == "积分"), None)
-            if jf_b is not None:
-                p_row = [
-                    ob for ob in card_band
-                    if abs(ob["ry"] - jf_b["ry"]) < 0.022 and ob["rx"] > jf_b["rx"]
-                ]
-                for ob in sorted(p_row, key=lambda x: x["rx"]):
-                    ds = re.sub(r"\D", "", ob["clean"])
-                    if ds and 20 <= int(ds) <= 999:
-                        pt = int(ds)
-                        break
 
         is_hot = any(
             any(hk in cb["clean"] for hk in ("火爆", "火热", "加成"))
@@ -2309,17 +2384,20 @@ def _extract_char_schedule(
             "is_hot": is_hot,
         })
 
-    # Scheduled checkmarks on bottom avatars (strictly below the yellow talent badge strip at ry<=0.88)
+    # Scheduled yellow checkmark squares at top-right corner of each bottom-left avatar (ry 0.86..0.90)
     scheduled_slots: list[int] = []
-    for i in range(4):
-        x0, x1 = int(w * (0.04 + i * 0.08)), int(w * (0.12 + i * 0.08))
-        roi = arr[int(h * 0.905):int(h * 0.955):2, x0:x1:2].astype(np.int16)
-        if roi.size and int(((roi[:, :, 0] > 215) & (roi[:, :, 1] > 205) & (roi[:, :, 2] < 40)).sum()) >= 10:
-            scheduled_slots.append(i + 1)
+    chk_roi = arr[int(h * 0.86):int(h * 0.90), int(w * 0.02):int(w * 0.30)].astype(np.int16)
+    if chk_roi.size:
+        ym_chk = (chk_roi[:, :, 0] > 200) & (chk_roi[:, :, 1] > 195) & (chk_roi[:, :, 2] < 135) & ((chk_roi[:, :, 0] - chk_roi[:, :, 2]) > 75)
+        for i, cx in enumerate((0.055, 0.118, 0.181, 0.244)):
+            bx0 = max(0, int((cx - 0.032) * w))
+            bx1 = min(ym_chk.shape[1], int((cx - 0.008) * w))
+            if bx1 > bx0 and int(ym_chk[:, bx0:bx1].sum()) >= 120:
+                scheduled_slots.append(i + 1)
 
     avatar_talents = [] if skip_avatar_talents else _extract_schedule_avatar_talents(arr)
 
-    plan = ""
+    plans: list[str] = []
     plan_hdr = next(
         (b for b in boxes if b["rx"] < 0.25 and 0.55 <= b["ry"] <= 0.80 and "今日安排" in b["clean"]),
         None,
@@ -2328,37 +2406,34 @@ def _extract_char_schedule(
         p_cands = sorted(
             [
                 b for b in boxes
-                if b["rx"] < 0.24 and 0.015 < (b["ry"] - plan_hdr["ry"]) < 0.095
+                if b["rx"] < 0.26 and 0.015 < (b["ry"] - plan_hdr["ry"]) < 0.095
                 and b["clean"] not in ("粉丝", "积分", "意志", "逻辑", "感知", "日程")
                 and not any(tag in b["clean"] for tag in ("粉丝积分", "意志逻辑", "未安排", "待安排", "暂无"))
             ],
-            key=lambda b: b["ry"] - plan_hdr["ry"],
+            key=lambda b: b["rx"],
         )
         for pc in p_cands:
             txt_p = pc["clean"]
+            hit = ""
             if "休息" in txt_p:
-                plan = "休息"
-                break
-            m_tr = _resolve_known(txt_p, DEFAULT_TRAININGS, TRAINING_ALIASES, min_ratio=0.72)
-            if m_tr:
-                plan = m_tr
-                break
-            m_st = _resolve_known(txt_p, DEFAULT_STREAMS, STREAM_ALIASES, min_ratio=0.68)
-            if m_st:
-                plan = m_st
-                break
-    if not plan:
+                hit = "休息"
+            else:
+                hit = _resolve_known(txt_p, DEFAULT_TRAININGS, TRAINING_ALIASES, min_ratio=0.72) or _resolve_known(txt_p, DEFAULT_STREAMS, STREAM_ALIASES, min_ratio=0.68)
+            if hit and hit not in plans:
+                plans.append(hit)
+    if not plans:
         left_plan_text = " ".join(b["clean"] for b in boxes if b["rx"] < 0.24 and 0.62 <= b["ry"] <= 0.82)
         for tr in DEFAULT_TRAININGS:
             if tr in left_plan_text:
-                plan = tr
+                plans.append(tr)
                 break
+    plan = plans[0] if plans else ""
 
-    # Extract on-screen 3x3 final training rates (e.g. 体能训练 [+40, +18, +22])
+    # Extract on-screen 3x3 final training rates from RIGHT panel only (never match LEFT 今日安排!)
     train_rates: dict[str, list[int]] = {}
     tr_hdrs = []
     for tr in DEFAULT_TRAININGS:
-        hb = next((b for b in boxes if tr in b["clean"]), None)
+        hb = next((b for b in boxes if 0.45 <= b["rx"] <= 0.85 and tr in b["clean"]), None)
         if hb is not None:
             tr_hdrs.append((hb["ry"], tr, hb))
     tr_hdrs.sort(key=lambda x: x[0])
@@ -2368,7 +2443,7 @@ def _extract_char_schedule(
         for b in boxes:
             if not (hy + 0.03 < b["ry"] < y_end):
                 continue
-            if abs(b["rx"] - hb["rx"]) > 0.65:
+            if not (0.52 <= b["rx"] <= 0.80):
                 continue
             m_g = re.fullmatch(r"[+＋]\s*(\d{1,3})", b["clean"].strip())
             if m_g and 5 <= int(m_g.group(1)) <= 300:
@@ -2386,11 +2461,13 @@ def _extract_char_schedule(
         "will": will,
         "logic": logic,
         "sense": sense,
+        "stat_deltas": stat_deltas,
         "current_plan": plan,
+        "current_plans": plans,
         "stream_cap_ui": stream_cap_ui,
         "scheduled_slots": scheduled_slots,
         "avatar_talents": avatar_talents,
-        "sub_mode": "stream" if streams else ("train" if train_rates or any(t in full_text for t in DEFAULT_TRAININGS) else "overview"),
+        "sub_mode": "stream" if streams else ("train" if train_rates or any(b["rx"] >= 0.45 and any(t in b["clean"] for t in DEFAULT_TRAININGS) for b in boxes) else "overview"),
         "streams": streams,
         "trainings": [],
         "train_rates": train_rates,
@@ -3629,7 +3706,7 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
     elif scene == "BASE_DAILY":
         state["base_daily"] = {"ready_depart": "准备出发" in full_text}
     elif scene == "TEAM_BOARD_SUBTAB":
-        state["team_board_subtab"] = _extract_team_board_subtab(boxes, full_text, entities)
+        state["team_board_subtab"] = _extract_team_board_subtab(boxes, full_text, entities, arr=arr)
     elif scene == "PROTOCOL_WAREHOUSE":
         state["protocol_warehouse"] = _extract_protocol_warehouse(boxes, full_text, entities, arr=arr)
     elif scene == "PROTOCOL_EQUIP":

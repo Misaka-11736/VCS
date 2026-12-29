@@ -1,4 +1,4 @@
-"""VCS v1.1.2 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
+"""VCS v1.1.3 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
 
 Read-only F8 Auto Sync / F9 Snapshot + 58-Card Shape Vision + Multi-Copy Solver + Auto-Collapse on Story/Battle.
 Zero network calls, zero memory reads, zero input simulation.
@@ -1292,10 +1292,13 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
         if step_diff < 2.2 and step_changed <= 2:
             motion_ticks = 0
             stable_ticks += 1
+            if overlay_ref._auto_collapsed:
+                _last_render_sig = None
         else:
-            if step_changed >= 22 or step_diff >= 4.8:
+            # Require sustained full-screen motion (avoid collapsing on character wave animations / brief UI transitions)
+            if step_changed >= 32 or step_diff >= 7.5:
                 motion_ticks += 1
-                if motion_ticks >= 5 and not overlay_ref.collapsed:
+                if motion_ticks >= 8 and not overlay_ref.collapsed:
                     _last_render_sig = None
                     bridge.auto_collapse_sig.emit(True)
             else:
@@ -1320,7 +1323,7 @@ def main() -> None:
     sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
     sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.112")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.113")
     except Exception:
         pass
 

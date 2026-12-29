@@ -1,5 +1,5 @@
 {
-  "version": "1.1.2",
+  "version": "1.1.3",
   "equipped_protocol_skills": [],
   "card_icons": {
     "会心一击": "00000044012774804e6cb50045a9a7000a2fa4a20000091dd1900000079fd9400000002de30000",
@@ -1106,7 +1106,13 @@
       },
       "story_status": {
         "精诚合作": "星瞳处于1号位时永雏塔菲登场能量-200（离开1号位移除）"
-      }
+      },
+      "base_stats": {
+        "will": 51,
+        "logic": 78,
+        "sense": 81
+      },
+      "base_stats_source": "frame_047_day1"
     },
     "雫るる": {
       "talents": {
@@ -1131,7 +1137,13 @@
           "attr": "破招",
           "note": "输出向战斗风格"
         }
-      ]
+      ],
+      "base_stats": {
+        "will": 50,
+        "logic": 50,
+        "sense": 50
+      },
+      "base_stats_source": "default_est"
     },
     "七海Nana7mi": {
       "talents": {
@@ -1182,7 +1194,13 @@
           "attr": "破招"
         }
       ],
-      "breakthrough_note": "命运突破：舞 0→1，初始意志+20/逻辑+10/感知+8，状态升至Lv.2"
+      "breakthrough_note": "命运突破：舞 0→1，初始意志+20/逻辑+10/感知+8，状态升至Lv.2",
+      "base_stats": {
+        "will": 112,
+        "logic": 94,
+        "sense": 4
+      },
+      "base_stats_source": "frame_047_day1"
     },
     "永雏塔菲": {
       "talents": {
@@ -1205,7 +1223,13 @@
           "name": "菲之剑",
           "attr": "破招"
         }
-      ]
+      ],
+      "base_stats": {
+        "will": 50,
+        "logic": 50,
+        "sense": 50
+      },
+      "base_stats_source": "default_est"
     },
     "雪糕cheese": {
       "talents": {
@@ -1235,7 +1259,13 @@
             "extra_intel_prob": true
           }
         }
-      }
+      },
+      "base_stats": {
+        "will": 58,
+        "logic": 77,
+        "sense": 37
+      },
+      "base_stats_source": "frame_047_day1"
     },
     "宣小纸不怕火": {
       "talents": {
@@ -1244,7 +1274,13 @@
         "游": 0,
         "杂": 2
       },
-      "mechas": []
+      "mechas": [],
+      "base_stats": {
+        "will": 66,
+        "logic": 103,
+        "sense": 3
+      },
+      "base_stats_source": "frame_047_day1"
     },
     "早稻叽": {
       "talents": {
@@ -1253,7 +1289,13 @@
         "游": 0,
         "杂": 0
       },
-      "mechas": []
+      "mechas": [],
+      "base_stats": {
+        "will": 50,
+        "logic": 50,
+        "sense": 50
+      },
+      "base_stats_source": "default_est"
     },
     "东爱璃Lovely": {
       "talents": {
@@ -1262,28 +1304,64 @@
         "游": 0,
         "杂": 1
       },
-      "mechas": []
+      "mechas": [],
+      "base_stats": {
+        "will": 50,
+        "logic": 50,
+        "sense": 50
+      },
+      "base_stats_source": "default_est"
     },
     "白神遥Haruka": {
       "talents": {},
-      "mechas": []
+      "mechas": [],
+      "base_stats": {
+        "will": 50,
+        "logic": 50,
+        "sense": 50
+      },
+      "base_stats_source": "default_est"
     },
     "恬豆发芽了": {
       "talents": {},
       "mechas": [],
-      "style_notes": "闪避联动核心"
+      "style_notes": "闪避联动核心",
+      "base_stats": {
+        "will": 50,
+        "logic": 50,
+        "sense": 50
+      },
+      "base_stats_source": "default_est"
     },
     "扇宝": {
       "talents": {},
-      "mechas": []
+      "mechas": [],
+      "base_stats": {
+        "will": 50,
+        "logic": 50,
+        "sense": 50
+      },
+      "base_stats_source": "default_est"
     },
     "折原露露": {
       "talents": {},
-      "mechas": []
+      "mechas": [],
+      "base_stats": {
+        "will": 50,
+        "logic": 50,
+        "sense": 50
+      },
+      "base_stats_source": "default_est"
     },
     "伊万酱哒油": {
       "talents": {},
-      "mechas": []
+      "mechas": [],
+      "base_stats": {
+        "will": 50,
+        "logic": 50,
+        "sense": 50
+      },
+      "base_stats_source": "default_est"
     },
     "嘉然": {
       "talents": {},

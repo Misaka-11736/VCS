@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.2 4-bit bitmask schedule, host & multi-day round lookahead optimizer (pure stdlib, < 3 ms)."""
+"""VCS v1.1.3 exact training-vector, cell-hunger & multi-day schedule optimizer (pure stdlib, < 5 ms)."""
 
 from __future__ import annotations
 
+import itertools
 import re
 import time
 from typing import Any
@@ -19,14 +20,21 @@ _DEF_GRADES = {
     "C+": 540, "B-": 630, "B": 720, "B+": 900, "A-": 1100,
     "A": 1300, "A+": 1550, "S": 1800, "S+": 2400, "SS": 3000,
 }
-_DEF_SLOTS: tuple[tuple[int, int], ...] = ((12, 480), (13, 560), (14, 680))
+_DEF_SLOTS: tuple[tuple[int, int], ...] = (
+    (5, 20), (6, 60), (7, 120), (8, 200), (9, 270), (10, 340), (11, 410), (12, 480),
+    (13, 560), (14, 680), (15, 760), (16, 840), (17, 920), (18, 1000), (19, 1080), (20, 1160),
+    (21, 1280), (22, 1400), (23, 1520), (24, 1640), (25, 1800), (26, 1960),
+)
 _CARD_SENSE_GATES: tuple[int, ...] = (600, 1500)
 _SHORT_MAP = {
     "七海Nana7mi": "七海", "雪糕cheese": "雪糕", "东爱璃Lovely": "东爱璃",
     "宣小纸不怕火": "宣小纸", "白神遥Haruka": "白神遥", "恬豆发芽了": "恬豆", "伊万酱哒油": "伊万",
 }
+_STAT_IDX_MAP = {"意志": 0, "逻辑": 1, "感知": 2}
 _RE_FAN = re.compile(r"粉丝(?:数)?[^\d]{0,6}(\d+(?:\.\d+)?)\s*(万|k|K)?")
-_RE_GRADE = re.compile(r"(\d+)?\s*名?.*感知.*达到\s*([A-Fa-f][+\-−－]?)")
+_RE_GRADE = re.compile(r"(\d+)?\s*名?.*?(意志|逻辑|感知).*?达到\s*([A-Fa-f][+\-−－]?)")
+_RE_STAR = re.compile(r"(?:芯盒)?总?星数[^\d]{0,4}(\d+)\s*星?")
+_RE_TRAIT = re.compile(r"激活\s*(\d+)\s*条?.*?特性")
 
 
 def _d(v: Any) -> dict[str, Any]: return v if isinstance(v, dict) else {}
@@ -128,8 +136,23 @@ def _normalize_streams(sch_streams: list[Any], catalog: dict[str, list[dict[str,
     return norm
 
 
-def _parse_objectives(objectives: list[Any], grades: dict[str, int]) -> tuple[bool, int, int, int]:
-    has_done, fan_tgt, grade_val, grade_cnt = False, 0, 0, 1
+def _cells_at_sense(sense: int, slots: list[tuple[int, int]]) -> int:
+    if not slots:
+        return 4
+    cur = max(4, slots[0][0] - 1)
+    for cnt, th in slots:
+        if sense >= th:
+            cur = cnt
+        else:
+            break
+    return cur
+
+
+def _parse_objectives(objectives: list[Any], grades: dict[str, int]) -> tuple[bool, int, list[tuple[int, int, int]], int, int]:
+    """Return (has_done, fan_tgt, grade_objs[(stat_idx, val, cnt)], star_tgt, trait_tgt)."""
+    has_done = False
+    fan_tgt = star_tgt = trait_tgt = 0
+    grade_objs: list[tuple[int, int, int]] = []
     for item in objectives:
         od = _d(item)
         if od.get("done"):
@@ -145,86 +168,155 @@ def _parse_objectives(objectives: list[Any], grades: dict[str, int]) -> tuple[bo
             fan_tgt = iv if fan_tgt == 0 else min(fan_tgt, iv)
         mg = _RE_GRADE.search(txt)
         if mg:
-            gv = grades.get(mg.group(2).upper().replace("−", "-").replace("－", "-"), 0)
-            if gv > 0 and (grade_val == 0 or gv < grade_val):
-                grade_val, grade_cnt = gv, max(1, min(4, int(mg.group(1) or 1)))
-    return has_done, fan_tgt, grade_val, grade_cnt
+            si = _STAT_IDX_MAP.get(mg.group(2), 2)
+            gv = grades.get(mg.group(3).upper().replace("−", "-").replace("－", "-"), 0)
+            if gv > 0:
+                grade_objs.append((si, gv, max(1, min(4, int(mg.group(1) or 1)))))
+        ms = _RE_STAR.search(txt)
+        if ms:
+            iv = int(ms.group(1))
+            star_tgt = iv if star_tgt == 0 else min(star_tgt, iv)
+        mt = _RE_TRAIT.search(txt)
+        if mt:
+            iv = int(mt.group(1))
+            trait_tgt = iv if trait_tgt == 0 else min(trait_tgt, iv)
+    if has_done:
+        return True, 0, [], 0, 0
+    return False, fan_tgt, grade_objs, star_tgt, trait_tgt
 
 
 def _eval_training(
-    t_mask: int, l_mask: int, anchor: int, n: int, stats: list[list[int]], carry_idx: int,
+    t_mask: int, l_mask: int, anchor: int, n: int, stats: list[list[int]],
+    core_indices: set[int], carry_idx: int,
     rates: list[tuple[int, int, int]], common: tuple[int, int, int], extra: tuple[int, int, int],
-    team_sense0: int, gate_th: int, grade_val: int, grade_cnt: int, has_done: bool, has_sense: bool,
+    team_sense0: int, slots: list[tuple[int, int]], base_cells0: int,
+    w_core: tuple[float, float, float], w_sup: tuple[float, float, float], slot_bonus: float,
+    grade_objs: list[tuple[int, int, int]], has_done: bool, sense_unreachable: bool,
 ) -> tuple[list[int], int, int, int, float]:
-    """Return (kind_idxs[-1/0/1/2], post_sense, slot_hit, grade_hit, weighted_stat_u)."""
-    r0, r1, r2 = rates[0], rates[1], rates[2]
-    s_rate = r2[2]
-    kinds = [-1] * n
+    """Exact per-member training vector choice (supports default to 训(表), cores explore {体,策,表}).
+
+    Returns (kind_idxs[-1/0/1/2], post_sense, slots_gained, grade_hits, weighted_stat_u).
+    """
     cw, cl, cs = common
     ew, el, es = extra
+    live_d: list[tuple[int, int, int]] = []
     base_s = team_sense0
-    def_s = team_sense0
-    stat_u = 0.0
-    train_s: list[tuple[int, int, int]] = []  # (is_carry, cur_sense, idx)
-    met_g = 0
     for i in range(n):
-        bit = 1 << i
-        dw = dl = ds = 0
-        if l_mask & bit:
-            dw, dl, ds = cw, cl, cs
-            if i == anchor:
-                dw += ew; dl += el; ds += es
+        if l_mask & (1 << i):
+            dw, dl, ds = cw + (ew if i == anchor else 0), cl + (el if i == anchor else 0), cs + (es if i == anchor else 0)
+            live_d.append((dw, dl, ds))
             base_s += ds
-            def_s += ds
-        cur_s = stats[i][2] + ds
-        if t_mask & bit:
-            rem = 240 - ((stats[i][1] + dl) % 240)
-            ki = 1 if (0 < rem <= r1[1]) else 0
-            kinds[i] = ki
-            rk = r1 if ki == 1 else r0
-            def_s += rk[2]
-            cur_s += rk[2]
-            dw += rk[0]; dl += rk[1]; ds += rk[2]
-            train_s.append((1 if i == carry_idx else 0, stats[i][2] + (ds - rk[2]), i))
-        if grade_val > 0 and cur_s >= grade_val:
-            met_g += 1
-        stat_u += (1.3 if i == carry_idx else 1.0) * (dw + dl + ds)
+        else:
+            live_d.append((0, 0, 0))
 
-    # Swap up to 2 support members to 表演训练 (idx=2) when needed for slot unlock or grade objective
-    post_s = def_s
-    if train_s and ((has_sense and gate_th > post_s) or (not has_done and grade_val > 0 and met_g < grade_cnt)):
-        train_s.sort(key=lambda x: (x[0], -x[1]))
-        swapped = 0
-        if has_sense and gate_th > post_s:
-            rem_gap = gate_th - post_s
-            picks: list[int] = []
-            for _, _, i in train_s:
-                gain = s_rate - rates[kinds[i]][2]
-                if gain > 0 and rem_gap > 0 and len(picks) < 2:
-                    picks.append(i); rem_gap -= gain
-            if rem_gap <= 0:
-                for i in picks:
-                    rk = rates[kinds[i]]
-                    kinds[i] = 2
-                    post_s += s_rate - rk[2]
-                    stat_u += (1.3 if i == carry_idx else 1.0) * (sum(r2) - sum(rk))
-                    swapped += 1
-        if not has_done and grade_val > 0 and met_g < grade_cnt:
-            for _, pre_s, i in train_s:
-                if met_g >= grade_cnt:
-                    break
-                if kinds[i] == 2:
-                    continue
-                rk = rates[kinds[i]]
-                if pre_s + rk[2] < grade_val <= pre_s + s_rate:
-                    kinds[i] = 2
-                    post_s += s_rate - rk[2]
-                    stat_u += (1.3 if i == carry_idx else 1.0) * (sum(r2) - sum(rk))
-                    met_g += 1
+    trainers = [i for i in range(n) if t_mask & (1 << i)]
+    if not trainers:
+        post_c = _cells_at_sense(base_s, slots)
+        slots_gained = 0 if sense_unreachable else max(0, post_c - base_cells0)
+        g_hits = 0
+        if not has_done and grade_objs:
+            for si, gv, gc in grade_objs:
+                if sum(1 for i in range(n) if stats[i][si] + live_d[i][si] >= gv) >= gc:
+                    g_hits += 1
+        u = 0.0
+        for i in range(n):
+            wc = w_core if i in core_indices else w_sup
+            cm = 1.18 if i == carry_idx else 1.0
+            dw, dl, ds = live_d[i]
+            u += cm * (dw * wc[0] + dl * wc[1] + ds * wc[2])
+        u += slots_gained * slot_bonus
+        return [-1] * n, base_s, slots_gained, g_hits, u
 
-    slot_hit = 1 if (has_sense and gate_th > team_sense0 and post_s >= gate_th) else 0
-    grade_hit = 1 if (not has_done and grade_val > 0 and met_g >= grade_cnt) else 0
-    return kinds, post_s, slot_hit, grade_hit, stat_u
+    # Expand support choices beyond {表} only when an unmet personal 意志/逻辑 objective exists
+    unmet_wl_obj = False
+    if not has_done and grade_objs:
+        for si, gv, gc in grade_objs:
+            if si in (0, 1) and sum(1 for i in range(n) if stats[i][si] + live_d[i][si] >= gv) < gc:
+                unmet_wl_obj = True
+                break
+
+    # Precompute additive contribution of each trainer under each kind k in {0,1,2}
+    # And fixed live contribution of non-trainers
+    fixed_u = 0.0
+    for i in range(n):
+        if i not in trainers:
+            wc = w_core if i in core_indices else w_sup
+            cm = 1.18 if i == carry_idx else 1.0
+            dw, dl, ds = live_d[i]
+            fixed_u += cm * (dw * wc[0] + dl * wc[1] + ds * wc[2])
+
+    choice_lists: list[tuple[int, ...]] = []
+    tr_u: list[tuple[float, float, float]] = []
+    tr_ds: tuple[int, int, int] = (rates[0][2], rates[1][2], rates[2][2])
+    for i in trainers:
+        is_core = i in core_indices
+        choice_lists.append((0, 1, 2) if (is_core or unmet_wl_obj) else (2,))
+        wc = w_core if is_core else w_sup
+        cm = 1.18 if i == carry_idx else 1.0
+        dw0, dl0, ds0 = live_d[i]
+        tr_u.append((
+            cm * ((dw0 + rates[0][0]) * wc[0] + (dl0 + rates[0][1]) * wc[1] + (ds0 + rates[0][2]) * wc[2]),
+            cm * ((dw0 + rates[1][0]) * wc[0] + (dl0 + rates[1][1]) * wc[1] + (ds0 + rates[1][2]) * wc[2]),
+            cm * ((dw0 + rates[2][0]) * wc[0] + (dl0 + rates[2][1]) * wc[1] + (ds0 + rates[2][2]) * wc[2]),
+        ))
+
+    best_key: tuple[int, int, float, int] | None = None
+    best_vec: tuple[int, ...] = ()
+    best_ps = base_s
+    best_sg = 0
+    best_gh = 0
+    best_u = fixed_u
+    active_g = grade_objs if (not has_done and grade_objs) else ()
+    tr_set = set(trainers)
+    # Precompute non-trainer grade counts per objective
+    base_g_cnt = [
+        sum(1 for i in range(n) if i not in tr_set and stats[i][si] + live_d[i][si] >= gv)
+        for si, gv, _ in active_g
+    ]
+    n_tr = len(trainers)
+    # Cache cells_at_sense by sense value across this small 3^k loop
+    cell_cache: dict[int, int] = {}
+
+    for vec in itertools.product(*choice_lists):
+        ps = base_s
+        u = fixed_u
+        for ti in range(n_tr):
+            k = vec[ti]
+            ps += tr_ds[k]
+            u += tr_u[ti][k]
+        if sense_unreachable:
+            sg = 0
+        else:
+            pc = cell_cache.get(ps)
+            if pc is None:
+                pc = _cells_at_sense(ps, slots)
+                cell_cache[ps] = pc
+            sg = pc - base_cells0 if pc > base_cells0 else 0
+        gh = 0
+        if active_g:
+            for oi, (si, gv, gc) in enumerate(active_g):
+                cnt = base_g_cnt[oi]
+                for ti in range(n_tr):
+                    i = trainers[ti]
+                    if stats[i][si] + live_d[i][si] + rates[vec[ti]][si] >= gv:
+                        cnt += 1
+                if cnt >= gc:
+                    gh += 1
+        tot_u = u + sg * slot_bonus
+        # Prefer hitting objectives, then cell unlock in hungry phases, then weighted utility (which includes sg * slot_bonus)
+        key = (gh, 1 if (sg > 0 and slot_bonus >= 50.0) else 0, round(tot_u, 3), ps)
+        if best_key is None or key > best_key:
+            best_key = key
+            best_vec = vec
+            best_ps = ps
+            best_sg = sg
+            best_gh = gh
+            best_u = tot_u
+
+    kinds = [-1] * n
+    for ti in range(n_tr):
+        kinds[trainers[ti]] = best_vec[ti]
+    return kinds, best_ps, best_sg, best_gh, best_u
 
 
 def solve_schedule_plan(
@@ -263,7 +355,9 @@ def solve_schedule_plan(
 
     raw_char = resolve_char_alias(_s(sch.get("character")), db)
     char_name = raw_char if _is_valid_member_name(raw_char) else ""
-    is_preview, current_plan = bool(sch.get("is_preview")), _s(sch.get("current_plan"))
+    is_preview = bool(sch.get("is_preview"))
+    _cp_raw = sch.get("current_plans") or sch.get("current_plan")
+    current_plan = " + ".join(_s(x) for x in _cp_raw if _s(x)) if isinstance(_cp_raw, list) else _s(_cp_raw)
     raw_sc = sch.get("stress_cur")
     if is_preview and raw_sc is not None:
         stress_cur = max(0, _i(raw_sc))
@@ -304,13 +398,25 @@ def solve_schedule_plan(
     talents: list[list[int]] = []
     for idx, nm in enumerate(members):
         ms = _d(m_stats.get(nm))
+        bs = _d(_d(chars_db.get(nm)).get("base_stats"))
         sv = stress_cur if (idx == active_idx and sch.get("stress_cur") is not None) else _i(ms.get("stress"))
         stresses.append(max(0, min(blowout, sv)))
-        stats.append([
-            _i(sch.get("will")) if (idx == active_idx and _i(sch.get("will")) > 0) else _i(ms.get("will")),
-            _i(sch.get("logic")) if (idx == active_idx and _i(sch.get("logic")) > 0) else _i(ms.get("logic")),
-            _i(sch.get("sense")) if (idx == active_idx and _i(sch.get("sense")) > 0) else _i(ms.get("sense")),
-        ])
+        # In preview state (X/100 > Y/100), panel will/logic/sense include green +Δ preview gain!
+        # Prefer stored baseline from TEAM_BOARD / non-preview screen; else subtract stat_deltas if OCR provided them.
+        use_panel = (idx == active_idx) and (not is_preview)
+        sd_map = _d(sch.get("stat_deltas")) if idx == active_idx else {}
+        def _base_stat(key: str) -> int:
+            pv = _i(sch.get(key)) if idx == active_idx else 0
+            if use_panel and pv > 0:
+                return pv
+            stored = _i(ms.get(key))
+            if stored > 0:
+                return stored
+            dv = _i(sd_map.get(key))
+            if pv > 0 and dv > 0 and pv > dv:
+                return pv - dv
+            return pv if pv > 0 else (_i(bs.get(key)) or 50)
+        stats.append([_base_stat("will"), _base_stat("logic"), _base_stat("sense")])
         mt = _d(m_tals.get(nm)) or _d(_d(chars_db.get(nm)).get("talents"))
         if len(mt) < 4 and n >= 2 and len(av_tals) == n and isinstance(av_tals[idx], dict):
             mt = {**av_tals[idx], **mt}
@@ -318,7 +424,9 @@ def solve_schedule_plan(
 
     run_patch: dict[str, Any] = {}
     if char_name and (sch.get("will") is not None or sch.get("stress_cur") is not None):
-        mp = {k: _i(sch[k]) for k in ("will", "logic", "sense") if sch.get(k) is not None and _i(sch[k]) > 0}
+        mp: dict[str, int] = {}
+        if not is_preview:
+            mp = {k: _i(sch[k]) for k in ("will", "logic", "sense") if sch.get(k) is not None and _i(sch[k]) > 0}
         if sch.get("stress_cur") is not None:
             mp["stress"] = stress_cur
         if mp:
@@ -468,19 +576,30 @@ def solve_schedule_plan(
                 "core_box_meta": {}, "run_patch": run_patch, "state_patch": {}, "skip": False,
                 "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2)}
 
-    carry_idx = max(range(n), key=lambda i: (stats[i][0] + stats[i][1], -i))
-    has_sense = all(s[2] > 0 for s in stats)
+    cb_name = _s(run.get("core_box_name"))
+    core_slots = 1 if "聚光灯" in cb_name else (2 if "区域骑士" in cb_name else 3)
+    n_core = 1 if n <= 1 else min(core_slots, max(1, n - 1))
+    ranked = sorted(range(n), key=lambda i: (stats[i][0] + stats[i][1], -i), reverse=True)
+    carry_idx = ranked[0]
+    core_indices = set(ranked[:n_core])
+
+    has_sense = True
     team_sense0 = sum(s[2] for s in stats)
+    base_cells0 = _cells_at_sense(team_sense0, slots)
+    init_cells = max(4, slots[0][0] - 1) if slots else 4
+    ubk = _i(run.get("unlocked_budget_k"))
+    cur_cells = max(base_cells0, init_cells + ubk) if ubk > 0 else base_cells0
+    card_cnt = len([c for c in _l(run.get("relay_cards")) + _l(run.get("owned_cards")) if isinstance(c, dict) and _s(c.get("name"))])
+    healthy_target = max(16, min(20, 4 * core_slots + max(5, card_cnt)))
+
     next_slot_pair = next(((lbl, th) for lbl, th in slots if th > team_sense0), None)
     all_gates = sorted([th for _, th in slots] + list(_CARD_SENSE_GATES))
-    has_done, fan_tgt, grade_val, grade_cnt = _parse_objectives(_l(ss.get("objectives")) or _l(run.get("objectives")), grades)
+    has_done, fan_tgt, grade_objs, star_tgt, trait_tgt = _parse_objectives(
+        _l(ss.get("objectives")) or _l(run.get("objectives")), grades
+    )
     cur_fans = int(round(float(top_bar.get("fans_k") or 0) * 1000))
 
     streams = _normalize_streams(cached_streams, _catalog_by_title(db))
-    # Multi-day remaining-round lookahead (inspired by MIT Tomiko111/xuhuan-planner v1.4.3):
-    # if even all remaining days of full-team sense training cannot reach next slot threshold,
-    # pivot training priority to carry logic/will instead of wasting turns on unreachable sense.
-    raw_next_gate = next((th for th in all_gates if th > team_sense0), 0)
     best_stream_s = max(
         (st_c["common"][2] * min(n, max_p) + st_c["extra"][2] for st_c in streams),
         default=0,
@@ -488,8 +607,58 @@ def solve_schedule_plan(
     max_sense_gain_per_day = max(1, rates[2][2]) * max(1, n) + best_stream_s
     horizon_days = max(1, min(days_left, 4))
     reachable_sense_max = team_sense0 + max_sense_gain_per_day * horizon_days
-    sense_unreachable = bool(next_slot_pair and next_slot_pair[1] > reachable_sense_max and days_left <= 3)
-    gate_th = 0 if sense_unreachable else raw_next_gate
+    sense_unreachable = bool(
+        next_slot_pair and next_slot_pair[1] > reachable_sense_max and days_left <= 3 and cur_cells >= 14
+    )
+    need_cell_obj = (not has_done) and (star_tgt > 0 or trait_tgt > 0) and cur_cells < healthy_target
+
+    # CoreBox preferred combat training stat: 0=体能(意志), 1=策略(逻辑), 2=表演(感知)
+    if "三角进攻" in cb_name:
+        core_pref_ki = 1
+    elif "村好剑" in cb_name or "聚光灯" in cb_name:
+        core_pref_ki = 0
+    elif "区域骑士" in cb_name or "合锋破阵" in cb_name:
+        core_pref_ki = 2 if cur_cells < healthy_target else 1
+    else:
+        core_pref_ki = -1
+
+    # Cell-hunger weighted valuation (early opens cells fast even over +27% 体能 protocols!)
+    if cur_cells < 14 or team_sense0 < 680:
+        phase_lbl = "开格优先"
+        w_core = (
+            1.10 if core_pref_ki == 0 else 0.85,
+            1.25 if core_pref_ki == 1 else 0.90,
+            2.40 + (0.40 if need_cell_obj else 0.0),
+        )
+        w_sup = (0.70, 0.75, 2.80 + (0.40 if need_cell_obj else 0.0))
+        slot_bonus = 95.0 + (35.0 if need_cell_obj else 0.0)
+    elif cur_cells < 20 or team_sense0 < 1200:
+        phase_lbl = "补核+开格"
+        w_core = (
+            1.45 if core_pref_ki == 0 else 1.00,
+            1.70 if core_pref_ki == 1 else 1.00,
+            1.45 if core_pref_ki == 2 else (1.00 + (0.20 if need_cell_obj else 0.0)),
+        )
+        w_sup = (0.75, 0.80, 2.20 + (0.25 if need_cell_obj else 0.0))
+        slot_bonus = 60.0 + (20.0 if need_cell_obj else 0.0)
+    elif cur_cells < 22 and team_sense0 < 1800 and not (sense_unreachable and final_round):
+        phase_lbl = "补核属性"
+        w_core = (
+            1.50 if core_pref_ki == 0 else 1.05,
+            1.75 if core_pref_ki == 1 else 1.15,
+            0.80,
+        )
+        w_sup = (0.80, 0.85, 1.80)
+        slot_bonus = 32.0
+    else:
+        phase_lbl = "冲刺主属性"
+        w_core = (
+            1.55 if core_pref_ki == 0 else 1.00,
+            1.75 if core_pref_ki == 1 else 1.25,
+            0.65,
+        )
+        w_sup = (0.90, 0.95, 1.40 if not sense_unreachable else 0.80)
+        slot_bonus = 0.0 if sense_unreachable else 18.0
     full_mask = (1 << n) - 1
     safe_l = [m for m in range(1, full_mask + 1) if m.bit_count() <= max_p and all(stresses[i] + stream_d <= day_cap for i in range(n) if m & (1 << i))]
     if not safe_l:
@@ -585,20 +754,22 @@ def solve_schedule_plan(
                       int(round(r[2] * (1.0 + 0.50 * (0.55 + 0.45 * p_great))))) for r in rates]
                     if overdrive else rates
                 )
-                kinds, post_s, slot_hit, grade_hit, stat_u = _eval_training(
-                    t_mask, l_mask, anchor, n, stats, carry_idx, eval_rates, st["common"], st["extra"],
-                    team_sense0, gate_th, grade_val, grade_cnt, has_done, has_sense,
+                kinds, post_s, slots_gained, grade_hits, stat_u = _eval_training(
+                    t_mask, l_mask, anchor, n, stats, core_indices, carry_idx, eval_rates, st["common"], st["extra"],
+                    team_sense0, slots, base_cells0, w_core, w_sup, slot_bonus, grade_objs, has_done, sense_unreachable,
                 )
                 # Expected utility rewards 斐然 probability & guaranteed 火爆 bonus
                 stat_eu = stat_u * (great_up_mult if not overdrive else 1.0)
-                hu = ((w_ex + l_ex) * 2.0 if anchor == carry_idx else 0.0) + s_ex * (1.2 if next_slot_pair else 0.6) - sum(stats[anchor]) * 0.001 if (anchor >= 0 and has_extra) else 0.0
-                sc = (met_ok, -gap_sum, fan_hit + grade_hit, slot_hit, nc, cr, t_cnt, sr_cnt, round(stat_eu + hu, 2), fp_sum, -sum_ep, -max_ep, -sq_ep, act_inc)
+                s_w_h = w_core[2] if (anchor >= 0 and anchor in core_indices) else w_sup[2]
+                hu = ((w_ex * w_core[0] + l_ex * w_core[1]) * 1.4 if anchor == carry_idx else 0.0) + s_ex * s_w_h - sum(stats[anchor]) * 0.001 if (anchor >= 0 and has_extra) else 0.0
+                hungry_slots = slots_gained if (not sense_unreachable and cur_cells < healthy_target) else 0
+                sc = (met_ok, -gap_sum, fan_hit + grade_hits, hungry_slots, nc, cr, t_cnt, sr_cnt, round(stat_eu + hu, 2), fp_sum, -sum_ep, -max_ep, -sq_ep, act_inc)
                 if best_score is None or sc > best_score:
                     best_score = sc
                     best = {
                         "st": st, "l": l_mask, "t": t_mask, "a": anchor, "gap": gap, "met": met_ok,
                         "kinds": kinds, "post_s": post_s, "dp": dp, "ep": ep, "th": th, "nc": nc,
-                        "hot_now": is_hot_now, "fan_floor": fan_floor, "slot_hit": slot_hit,
+                        "hot_now": is_hot_now, "fan_floor": fan_floor, "slots_gained": slots_gained,
                     }
 
     if best is None:
@@ -632,7 +803,7 @@ def solve_schedule_plan(
         act_lbl = '播+训(' + ts + ')' if (il and it) else ('播' if il else ('训(' + ts + ')' if it else '休'))
         parts.append(f"{_short(members[i])}({stresses[i]}→{best['dp'][i]}){act_lbl}")
     prev_tag = f" [已排:{current_plan} {stress_cur}→{stress_next}]" if (is_preview and current_plan) else ""
-    mode_tag = "终日压榨" if final_round else "全局最优"
+    mode_tag = f"终日压榨·{phase_lbl}" if final_round else phase_lbl
     lines.append(f"【训练与排班】({mode_tag}·余{days_left}天){prev_tag} " + " / ".join(parts))
 
     eve_txt = f"晚间:夜聊全员-{night_d}(1人-{night_d + 10})" if has_night_chat else f"晚间:情绪管理→{_short(members[best['th']])}-{talk_d}({best['dp'][best['th']]}→{best['ep'][best['th']]})"
@@ -643,18 +814,24 @@ def solve_schedule_plan(
     op: list[str] = []
     if p_great > 0.10 or p_hot_base > 0.10:
         op.append(f"斐然{int(round(p_great*100))}%/火爆{int(round(p_hot_base*100))}%")
-    if has_sense and next_slot_pair:
+    post_cells = _cells_at_sense(best["post_s"], slots)
+    if best.get("slots_gained", 0) > 0:
+        op.append(f"格{base_cells0}→{post_cells}(+{best['slots_gained']}格)")
+    elif has_sense and next_slot_pair:
         sl_lbl, sl_th = next_slot_pair
-        if best["post_s"] >= sl_th:
-            op.append(f"{'搏斐然' if overdrive else '今'}达{sl_lbl}格{sl_th}!")
-        elif sense_unreachable:
+        if sense_unreachable:
             op.append(f"余{days_left}天难达{sl_lbl}格{sl_th}→改堆逻辑/意志")
         else:
             op.append(f"距{sl_lbl}格{sl_th}差{sl_th - team_sense0}")
     if not has_done and fan_tgt > 0:
         op.append(f"粉标{fan_tgt}")
-    if not has_done and grade_val > 0:
-        op.append(f"感标≥{grade_val}")
+    if not has_done and grade_objs:
+        for si, gv, gc in grade_objs[:1]:
+            op.append(f"{('意','逻','感')[si]}标≥{gv}")
+    if not has_done and star_tgt > 0:
+        op.append(f"星标{star_tgt}★")
+    if not has_done and trait_tgt > 0:
+        op.append(f"特性{trait_tgt}条")
     if not final_round:
         op.append(f"明日可播{best['nc']}人")
     lines.append(f"【晚间/目标】{eve_txt} | " + (" · ".join(op) if op else f"峰值{max(best['dp'])}≤{day_cap}"))
