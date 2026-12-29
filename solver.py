@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.1 deterministic local tactical solver (pure stdlib, < 45 ms)."""
+"""VCS v1.1.2 deterministic local tactical solver (pure stdlib, < 45 ms)."""
 
 from __future__ import annotations
 
@@ -179,6 +179,13 @@ def _relay_inherit_cost(card_name: str, db: dict[str, Any]) -> int:
     return _i(cmap.get(qual), {"绿": 2000, "蓝": 6000, "紫": 12000, "金": 25000, "SSR": 25000}.get(qual, 2000))
 
 
+def _relay_card_cost(card: dict[str, Any], db: dict[str, Any]) -> int:
+    printed = _i(card.get("cost") or card.get("inherit_cost"))
+    if printed > 0:
+        return printed
+    return _relay_inherit_cost(_s(card.get("name")), db)
+
+
 def _relay_knapsack(cards: list[dict[str, Any]], budget: int, db: dict[str, Any]) -> list[tuple[str, int, int]]:
     """Select max-value subset of relay cards fitting within record_score budget."""
     items: list[tuple[str, int, int]] = []  # (name, cost, value)
@@ -187,7 +194,7 @@ def _relay_knapsack(cards: list[dict[str, Any]], budget: int, db: dict[str, Any]
         nm = _s(c.get("name"))
         if not nm or nm.upper() == "NONE":
             continue
-        cost = _relay_inherit_cost(nm, db)
+        cost = _relay_card_cost(c, db)
         ce = _d(cards_db.get(nm))
         rar = _i(ce.get("rarity"), 1)
         lv = max(1, _i(c.get("level"), 1))
@@ -585,13 +592,19 @@ def auto_harvest_gamedata(screen_state: dict[str, Any], gamedata: dict[str, Any]
 
     elif scene == "PROTOCOL_EQUIP":
         pe = _d(screen_state.get("protocol_equip"))
-        eq_cards = [c for c in _l(pe.get("cards")) if isinstance(c, dict) and c.get("equipped") and _s(c.get("name"))]
-        eq_names: list[str] = [_s(c["name"]) for c in eq_cards]
-        eq_sum = sum(_i(c.get("cost")) for c in eq_cards)
+        protos_db = _d(gamedata.get("protocols"))
+        all_cards = [c for c in _l(pe.get("cards")) if isinstance(c, dict) and _s(c.get("name"))]
+        eq_cards = [c for c in all_cards if c.get("equipped")]
+        eq_names: list[str] = [_s(c["name"]) for c in eq_cards if _s(c["name"]) in protos_db]
+        uneq_names: list[str] = [
+            _s(c["name"]) for c in all_cards
+            if not c.get("equipped") and _s(c["name"]) in protos_db
+        ]
+        eq_sum = sum(_i(c.get("cost")) for c in eq_cards if _s(c["name"]) in protos_db)
         used_cap = _i(pe.get("used_cap"))
         dp = _d(pe.get("detail_protocol"))
         dp_name = _s(dp.get("name"))
-        if dp_name and dp_name in _d(gamedata.get("protocols")):
+        if dp_name and dp_name in protos_db:
             p_entry: dict[str, Any] = {}
             if _i(dp.get("level")) > 0:
                 p_entry["user_level"] = _i(dp["level"])
@@ -599,11 +612,22 @@ def auto_harvest_gamedata(screen_state: dict[str, Any], gamedata: dict[str, Any]
                 p_entry["cost"] = _i(dp["cost"])
             if p_entry:
                 patch.setdefault("protocols", {})[dp_name] = p_entry
-            if dp.get("equipped") and dp_name not in eq_names:
-                eq_names.append(dp_name)
+            if dp.get("equipped"):
+                if dp_name not in eq_names:
+                    eq_names.append(dp_name)
+                    eq_sum += _i(dp.get("cost"))
+                uneq_names = [x for x in uneq_names if x != dp_name]
+            elif "equipped" in dp and dp.get("equipped") is False:
+                if dp_name not in uneq_names:
+                    uneq_names.append(dp_name)
+                eq_names = [x for x in eq_names if x != dp_name]
+        eq_names = _dedupe_strs(eq_names)
+        uneq_names = _dedupe_strs(uneq_names)
         if eq_names:
             patch["equipped_protocol_skills"] = eq_names
-            patch["equipped_protocol_replace"] = bool(used_cap > 0 and eq_sum >= used_cap and len(eq_cards) > 0)
+            patch["equipped_protocol_replace"] = bool(used_cap > 0 and eq_sum == used_cap and len(eq_cards) > 0)
+        if uneq_names:
+            patch["unequipped_protocol_skills"] = uneq_names
 
     elif scene == "TEAM_BOARD_SUBTAB":
         sub = _d(screen_state.get("team_board_subtab"))
@@ -920,7 +944,7 @@ def _solve_subtab(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t
                 continue
             raw_rc.append(cd)
             lvl = _i(cd.get("level"))
-            cost = _relay_inherit_cost(nm, db)
+            cost = _relay_card_cost(cd, db)
             tag = f"{nm}(Lv.{lvl}/{cost//1000}k)" if lvl > 0 else f"{nm}({cost//1000}k)"
             clean_cards.append(tag)
         if clean_cards:
@@ -929,7 +953,7 @@ def _solve_subtab(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t
             if budget > 0:
                 picks = _relay_knapsack(raw_rc, budget, db)
                 if picks:
-                    used = sum(p[1] for p in picks)
+                    used = _i(sub.get("relay_used_score") or sub.get("used_score")) or sum(p[1] for p in picks)
                     lines.append(f"【留卡背包 {used}/{budget}】推荐: " + "、".join(p[0] for p in picks))
         else:
             lines.append("【中继初始卡】(0张): 暂未携带")
@@ -937,7 +961,7 @@ def _solve_subtab(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t
 
     elif tab == "protocol":
         protos = [p for p in _l(sub.get("protocols")) if isinstance(p, dict) and _s(p.get("name"))]
-        cap_bonus = _i(_d(run.get("protocol_effects")).get("stream_cap_bonus"))
+        cap_bonus = 0 if protos else _i(_d(run.get("protocol_effects")).get("stream_cap_bonus"))
         parts: list[str] = []
         any_db = False
         for p in protos:
@@ -964,7 +988,7 @@ def _solve_subtab(ss: dict[str, Any], db: dict[str, Any], run: dict[str, Any], t
                 if eff:
                     tag += f" ({eff})"
                 parts.append(tag)
-        max_p = 2 + cap_bonus
+        max_p = min(4, 1 + max(0, cap_bonus))
         if parts:
             hdr_lbl = "【已激活协议 ✓ 已在数据库】" if any_db else "【已激活协议】"
             lines.append(hdr_lbl + "；".join(parts))
@@ -1464,10 +1488,13 @@ def _solve_protocol_equip(ss: dict[str, Any], db: dict[str, Any], run: dict[str,
         val = (
             float(m.get("stream_cap_bonus", 0)) * 90.0
             + (45.0 if m.get("has_night_chat") else 0.0)
-            + (40.0 if m.get("has_miracle_cup") else 0.0)
+            + (45.0 if m.get("has_miracle_cup") else 0.0)
             + float(m.get("daily_stress_heal", 0)) * 3.0
+            + float(m.get("emotion_talk_bonus", 0)) * 2.0
             + float(m.get("init_pt", 0)) * 0.25
+            + float(m.get("init_logic", 0)) * 0.20
             + float(m.get("stream_fans_pct", 0.0)) * 120.0
+            + float(m.get("stream_pt_pct", 0.0)) * 100.0
             + float(m.get("train_great_prob", 0.0)) * 100.0
             + sum(float(v) for v in _d(m.get("train_pct")).values()) * 80.0
             + (20.0 if ev.get("main_unlocked") else 5.0)
@@ -1490,11 +1517,13 @@ def _solve_protocol_equip(ss: dict[str, Any], db: dict[str, Any], run: dict[str,
         f"【协议配装】容量 {used_cap}/{max_cap}P | 已收录 {len(_d(db.get('protocols')))} 条官方协议",
     ]
     dp = _d(pe.get("detail_protocol"))
-    if _s(dp.get("name")) and _i(dp.get("level")) > 0:
-        ev_dp = evaluate_protocol_at(_s(dp["name"]), level=_i(dp["level"]), db=db)
+    dp_name = _s(dp.get("name"))
+    dp_lv = _i(dp.get("level"))
+    if dp_name and dp_name in _d(db.get("protocols")) and dp_lv > 0:
+        ev_dp = evaluate_protocol_at(dp_name, level=dp_lv, db=db)
         eq_tag = "已装备" if dp.get("equipped") else "未装备"
         dp_br = _format_mods_brief(ev_dp["active_modifiers"]) if ev_dp.get("found") else ""
-        lines.append(f"【当前选中 ✓ 已同步等级】{dp['name']} LV.{dp['level']} ({eq_tag})" + (f" | {dp_br}" if dp_br else ""))
+        lines.append(f"【当前选中 ✓ 已同步等级】{dp_name} LV.{dp_lv} ({eq_tag})" + (f" | {dp_br}" if dp_br else ""))
     if best_pick:
         tot_c = sum(x[1] for x in best_pick)
         pstr = " + ".join(f"【{x[0]}】({x[1]}P)" for x in best_pick)

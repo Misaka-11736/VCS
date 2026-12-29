@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.0 local game knowledge base & current-run persistence (pure stdlib)."""
+"""VCS v1.1.2 local game knowledge base & current-run persistence (pure stdlib)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def app_dir() -> str:
     return os.path.dirname(os.path.abspath(__file__))
 
 
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.1.2"
 
 
 def bump_version_base10(ver: str) -> str:
@@ -77,6 +77,53 @@ _DICT_SECTIONS = (
     ("cards", "心得卡"),
     ("core_boxes", "芯盒"),
 )
+
+_OFFICIAL_PROTOCOLS: frozenset[str] = frozenset({
+    "天师Master", "大发明家", "讨口子王", "特饮配方", "神之一手",
+    "反方向的钟", "白手起家", "你不准说话", "黑幕", "妙手回春",
+    "好好吃饭", "“约会”邀请", "悟道", "雇佣兵", "管不到我",
+    "睡过头了对不起", "露出狍形", "命运转盘", "宏观调整", "拜把子",
+    "奇迹杯", "准点下班", "一次买够", "平地摔", "小保底",
+    "黑暗决斗", "难忘假日", "史低促销", "专注模式", "懒人懒福",
+    "摸鱼技巧", "合宿集训", "轮值队长模式", "感情漩涡", "小众服饰店",
+    "当场逮捕", "处处D", "星想事成", "耻辱下播", "状态绝佳",
+    "灵感爆发",
+})
+
+
+def _sanitize_protocol_list(items: Any) -> list[str]:
+    """Filter protocol name list to official 41-protocol whitelist, preserving order & deduplicating."""
+    if not isinstance(items, list):
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for it in items:
+        s = _clean_str(it)
+        if s and s in _OFFICIAL_PROTOCOLS and s not in seen:
+            seen.add(s)
+            out.append(s)
+    return out
+
+
+def _sanitize_gamedata_protocols(db: dict[str, Any]) -> bool:
+    """Strip non-official keys from db['protocols'] and db['equipped_protocol_skills']; return True if modified."""
+    changed = False
+    protos = db.get("protocols")
+    if isinstance(protos, dict):
+        clean_protos = {
+            k: v for k, v in protos.items()
+            if isinstance(k, str) and k in _OFFICIAL_PROTOCOLS
+        }
+        if len(clean_protos) != len(protos) or list(clean_protos.keys()) != list(protos.keys()):
+            db["protocols"] = clean_protos
+            changed = True
+    eq_raw = db.get("equipped_protocol_skills")
+    if isinstance(eq_raw, list):
+        clean_eq = _sanitize_protocol_list(eq_raw)
+        if clean_eq != eq_raw:
+            db["equipped_protocol_skills"] = clean_eq
+            changed = True
+    return changed
 
 _DEFAULT_CHAR_ALIASES = {
     "永维塔菲": "永雏塔菲",
@@ -606,8 +653,10 @@ def _clean_relay_cards(raw: Any) -> list[dict[str, Any]]:
             name = _clean_str(it.get("name"))
             lvl = it.get("level")
             level = int(lvl) if isinstance(lvl, (int, float)) and not isinstance(lvl, bool) else 0
+            cost_raw = it.get("cost")
+            cost_v = int(cost_raw) if isinstance(cost_raw, (int, float)) and not isinstance(cost_raw, bool) and int(cost_raw) > 0 else 0
         elif isinstance(it, str):
-            name, level = _clean_str(it), 0
+            name, level, cost_v = _clean_str(it), 0, 0
         else:
             continue
         if not name or name.lower() in _INVALID_CARD_NAMES:
@@ -620,6 +669,8 @@ def _clean_relay_cards(raw: Any) -> list[dict[str, Any]]:
             entry: dict[str, Any] = {"name": name}
             if level > 0:
                 entry["level"] = level
+            if cost_v > 0:
+                entry["cost"] = cost_v
             out.append(entry)
     return out
 
@@ -747,7 +798,7 @@ def _normalize_run(raw: Any, db: dict[str, Any] | None = None) -> dict[str, Any]
         if be and any(tok in be for tok in ("【选了谁】", "【参赛队伍】", "AUTO:ON", "F8 自动", "F9 快照")):
             be = ""
         run["captain_buff"] = {"name": bn, "effect": be}
-    known_protos = set((db or {}).get("protocols", {}).keys()) if isinstance(db, dict) and isinstance((db or {}).get("protocols"), dict) else set()
+    known_protos = _OFFICIAL_PROTOCOLS & set(db["protocols"].keys()) if (isinstance(db, dict) and isinstance(db.get("protocols"), dict) and db["protocols"]) else _OFFICIAL_PROTOCOLS
     known_cards = set((db or {}).get("cards", {}).keys()) if isinstance(db, dict) and isinstance((db or {}).get("cards"), dict) else set()
     run["members"] = _clean_members(raw.get("members"), db)
     run["member_stats"] = _clean_member_stats(raw.get("member_stats"), db)
@@ -787,7 +838,7 @@ def _normalize_run(raw: Any, db: dict[str, Any] | None = None) -> dict[str, Any]
             if str(k).strip() and _clean_str(v)
         }
     raw_rps = _dedupe_strs(raw.get("run_protocols"))
-    run["run_protocols"] = [pn for pn in raw_rps if (not known_protos or pn in known_protos)]
+    run["run_protocols"] = [pn for pn in raw_rps if pn in known_protos]
     pdet = raw.get("protocol_details")
     if isinstance(pdet, dict):
         cleaned_pdet: dict[str, dict[str, Any]] = {}
@@ -795,7 +846,7 @@ def _normalize_run(raw: Any, db: dict[str, Any] | None = None) -> dict[str, Any]
             pn = _clean_str(pk)
             if not pn or not isinstance(pv, dict):
                 continue
-            if known_protos and pn not in known_protos:
+            if pn not in known_protos:
                 continue
             lvl = pv.get("level")
             cleaned_pdet[pn] = {
@@ -807,9 +858,13 @@ def _normalize_run(raw: Any, db: dict[str, Any] | None = None) -> dict[str, Any]
         run["protocol_details"] = cleaned_pdet
     if isinstance(raw.get("record_modifiers"), dict):
         run["record_modifiers"] = copy.deepcopy(raw["record_modifiers"])
-    run["protocol_effects"] = _parse_protocol_effects(
-        run["protocol_details"], raw.get("protocol_effects"), run["run_protocols"]
-    )
+    if run["run_protocols"]:
+        active_pdet = {pn: run["protocol_details"][pn] for pn in run["run_protocols"] if pn in run["protocol_details"]}
+        run["protocol_effects"] = _parse_protocol_effects(active_pdet, None, run["run_protocols"])
+    else:
+        run["protocol_effects"] = _parse_protocol_effects(
+            run["protocol_details"], raw.get("protocol_effects"), run["run_protocols"]
+        )
     dl = raw.get("days_left")
     run["days_left"] = int(dl) if isinstance(dl, (int, float)) and not isinstance(dl, bool) and dl >= 0 else 0
     cu = raw.get("card_upgrades")
@@ -1216,24 +1271,33 @@ def load_gamedata() -> dict[str, Any]:
         if isinstance(data.get("protocols"), dict):
             mp = merged.setdefault("protocols", {})
             for pn, pv in data["protocols"].items():
-                if not isinstance(pv, dict):
+                if not isinstance(pv, dict) or pn not in _OFFICIAL_PROTOCOLS or pn not in mp:
                     continue
-                if pn not in mp:
-                    mp[pn] = copy.deepcopy(pv)
-                else:
-                    if pv.get("owned"):
-                        mp[pn]["owned"] = True
-                    ulv = int(pv.get("user_level") or pv.get("level") or 0)
-                    if ulv > 0:
-                        mp[pn]["user_level"] = ulv
-                        mp[pn]["level"] = ulv
-                    ust = int(pv.get("user_stars") or pv.get("stars") or 0)
-                    if 1 <= ust <= 5:
-                        mp[pn]["user_stars"] = ust
-                        mp[pn]["stars"] = ust
-                        cbs = mp[pn].get("cost_by_star")
-                        if isinstance(cbs, list) and len(cbs) >= ust:
-                            mp[pn]["cost"] = int(cbs[ust - 1])
+                if pv.get("owned"):
+                    mp[pn]["owned"] = True
+                ulv_explicit = int(pv.get("user_level") or 0)
+                lv_raw = int(pv.get("level") or 0)
+                bundled_lv = int(mp[pn].get("level") or 0)
+                if ulv_explicit > 0:
+                    mp[pn]["user_level"] = ulv_explicit
+                    mp[pn]["level"] = ulv_explicit
+                elif lv_raw > 0 and lv_raw != bundled_lv:
+                    mp[pn]["user_level"] = lv_raw
+                    mp[pn]["level"] = lv_raw
+                ust_explicit = int(pv.get("user_stars") or 0)
+                st_raw = int(pv.get("stars") or 0)
+                bundled_st = int(mp[pn].get("stars") or 1)
+                ust = ust_explicit if 1 <= ust_explicit <= 5 else (st_raw if 1 <= st_raw <= 5 and st_raw != bundled_st else 0)
+                if 1 <= ust <= 5:
+                    mp[pn]["user_stars"] = ust
+                    mp[pn]["stars"] = ust
+                    cbs = mp[pn].get("cost_by_star")
+                    if isinstance(cbs, list) and len(cbs) >= ust:
+                        mp[pn]["cost"] = int(cbs[ust - 1])
+        # Preserve valid official equipped_protocol_skills across version upgrades
+        prev_eq = _sanitize_protocol_list(data.get("equipped_protocol_skills"))
+        if prev_eq:
+            merged["equipped_protocol_skills"] = prev_eq
         if isinstance(data.get("cards"), dict):
             mc = merged.setdefault("cards", {})
             for cn, cv in data["cards"].items():
@@ -1272,13 +1336,18 @@ def load_gamedata() -> dict[str, Any]:
         if key not in data or not isinstance(data[key], type(default_val)):
             data[key] = copy.deepcopy(default_val)
             upgraded = True
+    # Always self-heal official 41-protocol whitelist on EVERY load (even when version matches)
+    if _sanitize_gamedata_protocols(data):
+        upgraded = True
     if upgraded:
         save_gamedata(data)
     return data
 
 
 def save_gamedata(db: dict[str, Any]) -> None:
-    """Atomically write gamedata.json."""
+    """Atomically write gamedata.json after enforcing official 41-protocol whitelist."""
+    if isinstance(db, dict):
+        _sanitize_gamedata_protocols(db)
     _atomic_write_json(GAMEDATA_PATH, db)
 
 
@@ -1296,6 +1365,8 @@ def upsert_gamedata(patch: dict[str, Any]) -> list[str]:
         for raw_name, raw_entry in incoming.items():
             name = resolve_char_alias(raw_name, db) if section_key == "characters" else _clean_str(raw_name)
             if not name or not isinstance(raw_entry, dict) or _is_empty(raw_entry):
+                continue
+            if section_key == "protocols" and name not in _OFFICIAL_PROTOCOLS:
                 continue
             had = name in target and isinstance(target[name], dict)
             entry = copy.deepcopy(target[name]) if had else {}
@@ -1319,16 +1390,30 @@ def upsert_gamedata(patch: dict[str, Any]) -> list[str]:
             if ci_target.get(cn) != hx:
                 ci_target[cn] = hx
                 labels.append(f"卡图:{cn}")
-    # Accept dual-track hall default-equipped protocols
+    # Accept dual-track hall default-equipped protocols & explicit unequipped removals
+    raw_old_eq = db.get("equipped_protocol_skills") if isinstance(db.get("equipped_protocol_skills"), list) else []
+    old_eq = _sanitize_protocol_list(raw_old_eq)
+    new_eq = list(old_eq)
     eq_in = patch.get("equipped_protocol_skills")
     if isinstance(eq_in, list):
-        cleaned_eq = _dedupe_strs(eq_in)
+        cleaned_eq = _sanitize_protocol_list(eq_in)
         if cleaned_eq:
-            old_eq = _dedupe_strs(db.get("equipped_protocol_skills") or [])
-            new_eq = cleaned_eq if patch.get("equipped_protocol_replace") else _dedupe_strs(old_eq + cleaned_eq)
-            if new_eq != old_eq:
-                db["equipped_protocol_skills"] = new_eq
-                labels.append("默认协议:" + "/".join(new_eq))
+            new_eq = cleaned_eq if patch.get("equipped_protocol_replace") else _sanitize_protocol_list(old_eq + cleaned_eq)
+    uneq_in = patch.get("unequipped_protocol_skills")
+    removed_uneq: list[str] = []
+    if isinstance(uneq_in, list):
+        uneq_set = set(_sanitize_protocol_list(uneq_in))
+        if uneq_set:
+            removed_uneq = [p for p in new_eq if p in uneq_set]
+            new_eq = [p for p in new_eq if p not in uneq_set]
+    if new_eq != raw_old_eq:
+        db["equipped_protocol_skills"] = new_eq
+        if removed_uneq:
+            labels.append("卸下协议:" + "/".join(removed_uneq))
+        if new_eq != old_eq and (not removed_uneq or any(p not in old_eq for p in new_eq) or patch.get("equipped_protocol_replace")):
+            labels.append("默认协议:" + ("/".join(new_eq) if new_eq else "空"))
+        elif not labels:
+            labels.append("默认协议清理")
     if labels:
         save_gamedata(db)
     return labels
@@ -1393,14 +1478,14 @@ def compute_team_talents(
 
 
 def get_stream_max_people(current_run: dict[str, Any], gamedata: dict[str, Any] | None = None) -> int:
-    """Return legal max simultaneous stream participants (base 2 + protocol stream_cap_bonus, capped at 4)."""
+    """Return legal max simultaneous stream participants (base 1 + protocol stream_cap_bonus, capped at 4)."""
     mods = compute_active_modifiers(current_run, gamedata)
     bonus = int(mods.get("stream_cap_bonus") or 0)
-    if bonus == 0 and isinstance(current_run, dict):
+    if bonus == 0 and (not isinstance(gamedata, dict) or not gamedata.get("protocols")) and isinstance(current_run, dict):
         eff = current_run.get("protocol_effects")
         if isinstance(eff, dict) and isinstance(eff.get("stream_cap_bonus"), int):
             bonus = max(bonus, eff["stream_cap_bonus"])
-    return min(4, 2 + max(0, bonus))
+    return min(4, 1 + max(0, bonus))
 
 
 def get_display_pills(run: dict[str, Any], db: dict[str, Any]) -> dict[str, str]:
@@ -1443,7 +1528,7 @@ def apply_run_patch(
     """Merge run_patch & state_patch into run (handles team_board & subtabs cleanly); persist if changed."""
     before = copy.deepcopy(_normalize_run(run, db))
     norm = _normalize_run(run, db)
-    known_protos = set(db.get("protocols", {}).keys()) if isinstance(db, dict) and isinstance(db.get("protocols"), dict) else set()
+    known_protos = _OFFICIAL_PROTOCOLS & set(db["protocols"].keys()) if (isinstance(db, dict) and isinstance(db.get("protocols"), dict) and db["protocols"]) else _OFFICIAL_PROTOCOLS
     known_cards = set(db.get("cards", {}).keys()) if isinstance(db, dict) and isinstance(db.get("cards"), dict) else set()
 
     if isinstance(run_patch, dict):
@@ -1520,9 +1605,18 @@ def apply_run_patch(
                         }
                     if pnames:
                         norm["run_protocols"] = _dedupe_strs(pnames)
-                    norm["protocol_effects"] = _parse_protocol_effects(
-                        norm["protocol_details"], norm["protocol_effects"], norm["run_protocols"]
-                    )
+                        active_pdet = {
+                            pn: norm["protocol_details"][pn]
+                            for pn in norm["run_protocols"]
+                            if pn in norm["protocol_details"]
+                        }
+                        norm["protocol_effects"] = _parse_protocol_effects(
+                            active_pdet, None, norm["run_protocols"]
+                        )
+                    else:
+                        norm["protocol_effects"] = _parse_protocol_effects(
+                            norm["protocol_details"], norm["protocol_effects"], norm["run_protocols"]
+                        )
             elif tab == "relay":
                 norm["onboarding"]["relay"] = True
                 rc = _clean_relay_cards(st_sub.get("cards"))
@@ -1564,15 +1658,23 @@ def apply_run_patch(
             if cm:
                 norm["members"] = cm[:5] if run_patch.get("replace_members") else _clean_members(norm["members"] + cm, db)
         if isinstance(run_patch.get("run_protocols"), list) and run_patch["run_protocols"]:
-            rp_in = [pn for pn in _dedupe_strs(run_patch["run_protocols"]) if (not known_protos or pn in known_protos)]
+            rp_in = [pn for pn in _dedupe_strs(run_patch["run_protocols"]) if pn in known_protos]
             if rp_in:
                 if run_patch.get("replace_run_protocols"):
                     norm["run_protocols"] = rp_in
+                    active_pdet = {
+                        pn: norm["protocol_details"][pn]
+                        for pn in norm["run_protocols"]
+                        if pn in norm["protocol_details"]
+                    }
+                    norm["protocol_effects"] = _parse_protocol_effects(
+                        active_pdet, None, norm["run_protocols"]
+                    )
                 else:
                     norm["run_protocols"] = _dedupe_strs(norm["run_protocols"] + rp_in)
-            norm["protocol_effects"] = _parse_protocol_effects(
-                norm["protocol_details"], norm["protocol_effects"], norm["run_protocols"]
-            )
+                    norm["protocol_effects"] = _parse_protocol_effects(
+                        norm["protocol_details"], norm["protocol_effects"], norm["run_protocols"]
+                    )
         ubk = run_patch.get("unlocked_budget_k")
         if isinstance(ubk, (int, float)) and not isinstance(ubk, bool) and ubk > 0:
             if run_patch.get("replace_budget"):

@@ -1,4 +1,4 @@
-"""VCS v1.1.1 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
+"""VCS v1.1.2 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
 
 Read-only F8 Auto Sync / F9 Snapshot + 58-Card Shape Vision + Multi-Copy Solver + Auto-Collapse on Story/Battle.
 Zero network calls, zero memory reads, zero input simulation.
@@ -1205,19 +1205,22 @@ def solve_local(mode: str, bridge: Bridge, is_auto: bool = False) -> None:
 
 def _mask_overlay_tiles(grid: np.ndarray, overlay_ref) -> np.ndarray:
     """Zero out difference contribution from overlay rect when OBS capture mode is active."""
-    if not obs_capture_mode or not _last_capture_viewport:
+    if not obs_capture_mode or not _last_capture_viewport or _overlay_screen_rect is None:
         return grid
     try:
         vp = _last_capture_viewport
-        vw, vh = float(vp.get("width") or 0), float(vp.get("height") or 0)
-        if vw <= 0 or vh <= 0:
+        csize = vp.get("cropped_size") or [vp.get("width") or 0, vp.get("height") or 0]
+        cw, ch = float(csize[0] or 0), float(csize[1] or 0)
+        if cw <= 0 or ch <= 0:
             return grid
-        vl, vt = float(vp.get("left") or 0), float(vp.get("top") or 0)
-        geo = overlay_ref.frameGeometry()
-        x0 = max(0, int(((geo.left() - vl) / vw) * 12))
-        y0 = max(0, int(((geo.top() - vt) / vh) * 6))
-        x1 = min(12, int(math.ceil(((geo.right() - vl) / vw) * 12)))
-        y1 = min(6, int(math.ceil(((geo.bottom() - vt) / vh) * 6)))
+        cbox = vp.get("crop_box") or [0, 0, int(cw), int(ch)]
+        vl = float(vp.get("left") or 0) + float(cbox[0] or 0)
+        vt = float(vp.get("top") or 0) + float(cbox[1] or 0)
+        ox0, oy0, ox1, oy1 = _overlay_screen_rect
+        x0 = max(0, int(((ox0 - vl) / cw) * 12))
+        y0 = max(0, int(((oy0 - vt) / ch) * 6))
+        x1 = min(12, int(math.ceil(((ox1 - vl) / cw) * 12)))
+        y1 = min(6, int(math.ceil(((oy1 - vt) / ch) * 6)))
         if x1 > x0 and y1 > y0:
             out = grid.copy()
             out[y0:y1, x0:x1] = 0.0
@@ -1229,6 +1232,7 @@ def _mask_overlay_tiles(grid: np.ndarray, overlay_ref) -> np.ndarray:
 
 def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
     """True background frame-diff polling thread (F8 toggle, click-boosted settle, zero deadlock)."""
+    global _last_render_sig
     prev_grid: np.ndarray | None = None
     last_analyzed_grid: np.ndarray | None = None
     last_scan_ts = 0.0
@@ -1243,6 +1247,18 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
             continue
         if not is_ocr_ready():
             continue
+        # Pause & auto-collapse when game window exists and user alt-tabbed to desktop/IDE/Start Menu
+        try:
+            gh_now = find_game_hwnd()
+            if gh_now and not is_game_foreground(int(overlay_ref.winId())):
+                stable_ticks = 0
+                motion_ticks = 0
+                if not overlay_ref.collapsed:
+                    _last_render_sig = None
+                    bridge.auto_collapse_sig.emit(True)
+                continue
+        except Exception:
+            pass
         now = time.monotonic()
         # Passive read-only left mouse button check (click-boosted settle, zero simulation)
         try:
@@ -1280,6 +1296,7 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
             if step_changed >= 22 or step_diff >= 4.8:
                 motion_ticks += 1
                 if motion_ticks >= 5 and not overlay_ref.collapsed:
+                    _last_render_sig = None
                     bridge.auto_collapse_sig.emit(True)
             else:
                 motion_ticks = 0
@@ -1303,7 +1320,7 @@ def main() -> None:
     sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
     sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.110")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.112")
     except Exception:
         pass
 
@@ -1331,7 +1348,7 @@ def main() -> None:
         app.quit(); os._exit(0)
 
     def _mutate_pill(key: str, clear: bool = False) -> None:
-        global state_epoch
+        global state_epoch, modal_open
         selected = remark = ""
         if not clear:
             title = dict(RUN_STATE_META).get(key, key)

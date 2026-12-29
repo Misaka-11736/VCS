@@ -706,6 +706,9 @@ def _find_white_square_tiles(
 
 
 def _classify_scene(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]], mean_lum: float = 0.0) -> str:
+    # Reject OS overlays (e.g. Windows Start Menu) covering the game window
+    if ("搜索应用" in full_text) or ("已固定" in full_text and "最近使用" in full_text):
+        return "UNKNOWN"
     has_shop = any(k in full_text for k in ("心得商店", "剩余刷新", "确认交易", "待购买", "重置购买"))
     has_core_ui = any(k in full_text for k in ("可解锁格子数", "装备心得", "更换机体", "保存并退出", "COACHOPERAT", "芯盒特性", "切换芯盒", "骑士直觉", "区域联动", "三段论", "三位一体", "初心共鸣"))
     has_box_name = any(cb in full_text for cb in entities["core_boxes"])
@@ -815,25 +818,52 @@ def _parse_star_badge(boxes: list[dict[str, Any]], full_text: str) -> int:
 
 
 def _parse_top_bar(boxes: list[dict[str, Any]], full_text: str) -> dict[str, Any]:
-    top = [b for b in boxes if b["ry"] <= 0.24]
+    top = [b for b in boxes if b["ry"] <= 0.28]
     top_text = " ".join(b["clean"] for b in top)
     stars_val = _parse_star_badge(boxes, full_text)
+    if stars_val == 0:
+        # On BASE_DAILY / CHAR_SCHEDULE the yellow star icon next to the count is often dropped by OCR,
+        # leaving a standalone digit box at rx 0.34..0.42, ry 0.14..0.22 (separate from fans K).
+        star_num_b = next(
+            (
+                b for b in boxes
+                if 0.34 <= b["rx"] <= 0.42 and 0.14 <= b["ry"] <= 0.22
+                and re.fullmatch(r"\d{1,3}", b["clean"])
+            ),
+            None,
+        )
+        if star_num_b is not None:
+            sv = int(star_num_b["clean"])
+            if 0 < sv <= 999:
+                stars_val = sv
     m_fans = re.search(r"(\d+(?:\.\d+)?)\s*[Kk]", top_text)
     m_pt = re.search(r"(?:UN|U)?(\d{2,5})\s*PT", top_text, re.I) or re.search(r"\d+\s*/\s*(\d{2,5})\s*PT", full_text, re.I)
-    m_days = re.search(r"(?:剩余养成日|距[^\d]{0,6})\s*(\d+)\s*天", full_text)
+    m_days = re.search(r"(?:剩余养成日|养成日|成日|距[^\d]{0,6})\s*(\d+)\s*天", full_text)
     m_upg = re.search(r"已升级次数\D{0,4}(\d+)\s*/\s*(\d+)", full_text)
     m_shlv = re.search(r"商店等级\D{0,3}(\d+)", full_text)
+    m_date = re.search(
+        r"(?<!\d)(0[1-9]|1[0-2])\s*/\s*(0[1-9]|[12]\d|3[01])",
+        " ".join(b["clean"] for b in boxes if b["rx"] >= 0.85 and b["ry"] <= 0.22),
+    )
+    date_str = f"{m_date.group(1)}/{m_date.group(2)}" if m_date else ""
+    m_win = re.search(r"当前胜点\D{0,3}(\d+)\s*/\s*(\d+)", top_text) or re.search(r"胜点\D{0,3}(\d+)\s*/\s*(\d+)", full_text)
+    m_intel = re.search(r"情报\D{0,3}(\d+)\s*/\s*\d+", top_text) or re.search(r"情报\D{0,3}(\d+)\s*/\s*\d+", full_text)
+    # Only flag match day from UI headers/buttons — NEVER from protocol buff descriptions like "比赛日商店中额外出现..."
+    is_match_day = ("前往比赛" in full_text) or any(
+        "比赛日" in b["clean"] and "比赛日商店" not in b["clean"] and (b["ry"] <= 0.28 or b["ry"] >= 0.85)
+        for b in boxes
+    )
     return {
         "stars": stars_val,
         "fans_k": float(m_fans.group(1)) if m_fans else 0.0,
         "pt": int(m_pt.group(1)) if m_pt else 0,
-        "date": "",
+        "date": date_str,
         "stage": "",
-        "win_pts": 0,
-        "win_target": 0,
+        "win_pts": int(m_win.group(1)) if m_win else 0,
+        "win_target": int(m_win.group(2)) if m_win else 0,
         "days_left": int(m_days.group(1)) if m_days else 0,
-        "intel": 0,
-        "is_match_day": "比赛日" in full_text or "前往比赛" in full_text,
+        "intel": int(m_intel.group(1)) if m_intel else 0,
+        "is_match_day": is_match_day,
         "card_upgrades": {"used": int(m_upg.group(1)), "max": int(m_upg.group(2))} if m_upg else None,
         "shop_level": int(m_shlv.group(1)) if m_shlv else 0,
     }
@@ -1045,18 +1075,23 @@ def _locate_card_columns(
     return [(0.05 + i * 0.17, 0.22 + i * 0.17, cols[i]["_nm"] if i < len(cols) else "", cols[0]["ry"] if cols else 0.72) for i in range(4)]
 
 
-def _extract_stat_in_col(col_boxes: list[dict[str, Any]], label: str) -> int:
+def _extract_stat_in_col(
+    col_boxes: list[dict[str, Any]],
+    label: str,
+    rgb: Image.Image | None = None,
+    cx1: float = 0.0,
+) -> int:
     lbl_bs = [b for b in col_boxes if label in b["clean"]]
     if not lbl_bs:
         return 0
     lb = lbl_bs[0]
-    m_same = re.search(rf"{label}\D{{0,4}}(\d{{2,4}})", lb["clean"])
+    m_same = re.search(rf"{label}\D{{0,4}}(\d{{1,4}})", lb["clean"])
     if m_same:
         return int(m_same.group(1))
     # Nearest pure-number box to the right on the SAME row (tight ry <= 0.014!)
     nums = [
         b for b in col_boxes
-        if abs(b["ry"] - lb["ry"]) <= 0.014 and b["rx"] > lb["rx"] and re.fullmatch(r"\d{2,4}", b["clean"])
+        if abs(b["ry"] - lb["ry"]) <= 0.014 and b["rx"] > lb["rx"] + 0.02 and re.fullmatch(r"\d{1,4}", b["clean"])
     ]
     if nums:
         nums.sort(key=lambda b: (abs(b["ry"] - lb["ry"]), b["rx"]))
@@ -1064,11 +1099,23 @@ def _extract_stat_in_col(col_boxes: list[dict[str, Any]], label: str) -> int:
     # Slightly looser fallback picking strictly the closest row in y
     nums2 = [
         b for b in col_boxes
-        if abs(b["ry"] - lb["ry"]) <= 0.024 and b["rx"] > lb["rx"] and re.fullmatch(r"\d{2,4}", b["clean"])
+        if abs(b["ry"] - lb["ry"]) <= 0.024 and b["rx"] > lb["rx"] + 0.02 and re.fullmatch(r"\d{1,4}", b["clean"])
     ]
     if nums2:
         nums2.sort(key=lambda b: (abs(b["ry"] - lb["ry"]), b["rx"]))
         return int(nums2[0]["clean"])
+    # Targeted crop fallback for single-digit stats missed by full-frame detection (e.g. '4' on 七海)
+    if rgb is not None and cx1 > lb["rx1"]:
+        w, h = rgb.size
+        x0 = max(0, int(w * (cx1 - 0.048)))
+        x1 = min(w, int(w * (cx1 + 0.004)))
+        y0 = max(0, int(h * (lb["ry0"] - 0.004)))
+        y1 = min(h, int(h * (lb["ry1"] + 0.004)))
+        if x1 > x0 + 8 and y1 > y0 + 8:
+            rec_txt, _ = ocr_rec_line(rgb.crop((x0, y0, x1, y1)))
+            m_rec = re.search(r"(\d{1,4})", rec_txt or "")
+            if m_rec:
+                return int(m_rec.group(1))
     return 0
 
 
@@ -1143,9 +1190,19 @@ def _extract_team_board(
         if not nm:
             nm = f"队员{ci + 1}"
 
-        will = _extract_stat_in_col(col_bs, "意志")
-        logic = _extract_stat_in_col(col_bs, "逻辑")
-        sense = _extract_stat_in_col(col_bs, "感知")
+        will = _extract_stat_in_col(col_bs, "意志", rgb=rgb, cx1=cx1)
+        logic = _extract_stat_in_col(col_bs, "逻辑", rgb=rgb, cx1=cx1)
+        sense = _extract_stat_in_col(col_bs, "感知", rgb=rgb, cx1=cx1)
+        stress_bs = sorted(
+            [
+                b for b in col_bs
+                if 0.25 <= b["ry"] <= 0.38 and b["rx"] < cx0 + 0.08
+                and re.fullmatch(r"\d{1,3}", b["clean"])
+                and 0 <= int(b["clean"]) <= 100
+            ],
+            key=lambda b: b["rx"],
+        )
+        m_stress = int(stress_bs[0]["clean"]) if stress_bs else 0
         is_cap = any(cx0 <= cb["rx"] <= cx1 and abs(cb["ry"] - c_ry) <= 0.12 for cb in captain_boxes)
         if is_cap:
             captain_name = nm
@@ -1161,7 +1218,7 @@ def _extract_team_board(
             "will": will,
             "logic": logic,
             "sense": sense,
-            "stress": 0,
+            "stress": m_stress,
             "is_captain": is_cap,
             "talents": talents,
         })
@@ -1216,11 +1273,12 @@ def _extract_team_board(
             buff_eff_parts.append(cl)
 
     p_score, p_clv = _extract_bottom_bar_meta(boxes, full_text)
+    buff_effect = re.sub(r"([，。、：；])\d{1,2}(?=[^\d%％])", r"\1", "".join(buff_eff_parts))
     return {
         "captain": captain_name,
         "members": members,
         "team_talents": team_talents,
-        "captain_buff": {"name": buff_name, "effect": "".join(buff_eff_parts)},
+        "captain_buff": {"name": buff_name, "effect": buff_effect},
         "passive_record_score": p_score,
         "passive_challenge_level": p_clv,
     }
@@ -1273,19 +1331,40 @@ def _extract_team_board_subtab(
                 if re.fullmatch(r"(?:SSR|SR|R)", ob["clean"], re.I) and abs(ob["ry"] - b["ry"]) < 0.08 and 0.05 < ob["rx"] - b["rx"] < 0.30:
                     rarity = ob["clean"].upper()
                     break
-            # Find effect line directly below the card title
+            # Find effect line directly below the card title (skip 1-3 char icon noise like '间')
             eff_bs = [
                 ob for ob in boxes
                 if abs(ob["rx"] - b["rx"]) < 0.16 and 0.04 < ob["ry"] - b["ry"] < 0.24
+                and len(ob["clean"]) >= 4
                 and not re.fullmatch(r"(?:详情|NONE|SSR|SR|R|COACH|TEAMM?BOARD)", ob["clean"], re.I)
                 and not re.search(r"L[VWUY]\.?\s*\d+", ob["clean"], re.I)
             ]
             eff_bs.sort(key=lambda x: x["ry"])
             eff = eff_bs[0]["clean"] if eff_bs else ""
             protocols.append({"name": nm, "level": lv, "rarity": rarity, "effect": eff})
+        p_score, p_clv = _extract_bottom_bar_meta(boxes, full_text)
+        cap_used = cap_max = 0
+        br_text = " ".join(b["clean"] for b in boxes if b["rx"] >= 0.78 and b["ry"] >= 0.85)
+        m_pcap = re.search(r"(\d{1,2})\s*/\s*(\d{1,2})", br_text)
+        if m_pcap:
+            cu, cm = int(m_pcap.group(1)), int(m_pcap.group(2))
+            if 0 <= cu <= cm <= 32:
+                cap_used, cap_max = cu, cm
+        return {
+            "tab": tab,
+            "record_score": 0,
+            "challenge_level": 0,
+            "cards": cards,
+            "protocols": protocols,
+            "protocol_used_cap": cap_used,
+            "protocol_max_cap": cap_max,
+            "passive_record_score": p_score,
+            "passive_challenge_level": p_clv,
+        }
 
     elif tab == "relay":
         lvl_boxes = [b for b in boxes if re.fullmatch(r"等级\s*(\d+)", b["clean"])]
+        cost_boxes = [b for b in boxes if 0.18 <= b["rx"] <= 0.82 and 0.62 <= b["ry"] <= 0.76 and re.fullmatch(r"\d{3,6}", b["clean"])]
         used_names: set[str] = set()
         for b in sorted(boxes, key=lambda x: (round(x["ry"], 1), x["rx"])):
             if not (0.18 <= b["rx"] <= 0.82 and 0.35 <= b["ry"] <= 0.78):
@@ -1301,17 +1380,37 @@ def _extract_team_board_subtab(
             if near_lvs:
                 near_lvs.sort(key=lambda lb: b["ry"] - lb["ry"])
                 lv = int(re.search(r"(\d+)", near_lvs[0]["clean"]).group(1))  # type: ignore[union-attr]
-            cards.append({"name": nm, "level": lv})
+            c_val = 0
+            near_costs = [cb for cb in cost_boxes if abs(cb["rx"] - b["rx"]) < 0.06 and 0.008 <= (cb["ry"] - b["ry"]) <= 0.075]
+            if near_costs:
+                near_costs.sort(key=lambda cb: cb["ry"] - b["ry"])
+                c_val = int(near_costs[0]["clean"])
+            cards.append({"name": nm, "level": lv, "cost": c_val})
         p_score, p_clv = _extract_bottom_bar_meta(boxes, full_text)
-        m_rtot = re.search(r"参赛记录总评分\D{0,4}\d+\s*/\s*(\d{4,6})", full_text)
+        relay_used_cost = 0
+        m_rtot = re.search(r"参赛记录总评分\D{0,4}(\d{3,6})\s*/\s*(\d{4,6})", full_text)
         if m_rtot:
-            p_score = _norm_record_score(int(m_rtot.group(1)))
+            relay_used_cost = int(m_rtot.group(1))
+            raw_b = m_rtot.group(2)
+            rtot_val = _norm_record_score(int(raw_b))
+            # Guard against right bracket '】' misread as trailing digit '1' (e.g. '472801' vs bottom-bar '47280')
+            if p_score > 0:
+                if raw_b.startswith(str(p_score)) and len(raw_b) == len(str(p_score)) + 1:
+                    pass  # keep clean bottom-bar p_score
+                elif rtot_val <= 250000 and abs(rtot_val - p_score) <= p_score * 0.15:
+                    p_score = rtot_val
+            elif rtot_val > 250000 and len(raw_b) == 6 and raw_b[-1] in ("1", "7"):
+                p_score = int(raw_b[:5])
+            else:
+                p_score = rtot_val
         return {
             "tab": tab,
             "record_score": 0,
             "challenge_level": 0,
             "cards": cards,
             "protocols": protocols,
+            "relay_used_score": relay_used_cost,
+            "relay_budget": p_score,
             "passive_record_score": p_score,
             "passive_challenge_level": p_clv,
         }
@@ -1589,57 +1688,89 @@ def _decode_avatar_badge_digit(
     half = max(8.0, d_step * 0.34)
     sy0 = max(0, int(round(cy - half * 0.15)))
     sy1 = min(h, int(round(cy + half * 1.45)))
-    sx0 = max(0, int(round(cx + half * 0.20)))
-    sx1 = min(w, int(round(cx + half * 1.80)))
+    sx0 = max(0, int(round(cx + half * 0.12)))
+    sx1 = min(w, int(round(cx + half * 1.90)))
     if sx1 <= sx0 + 5 or sy1 <= sy0 + 6:
         return -1
     lum = arr[sy0:sy1, sx0:sx1].mean(axis=2)
     ws, hs = lum.shape[1], lum.shape[0]
     best_d: int | None = None
     best_sc = -1.0
-    for thr in (110, 120, 135):
-        ff = np_border_clear(lum < thr)
-        dn, dl, ds, dc = np_connected_components(ff, connectivity=8)
-        min_area = max(4, int(hs * ws * 0.045))
-        cands: list[tuple[float, float, int]] = []
-        for di in range(1, dn):
-            area = int(ds[di][4])
-            bw, bh = int(ds[di][2]), int(ds[di][3])
-            if area < min_area or bh < max(6, int(hs * 0.34)) or bw > bh * 1.25:
+    for use_clear in (True, False):
+        for thr in (100, 115, 130, 145):
+            raw_m = lum < thr
+            ff = np_border_clear(raw_m) if use_clear else raw_m
+            dn, dl, ds, dc = np_connected_components(ff, connectivity=8)
+            min_area = max(4, int(hs * ws * 0.035))
+            cands: list[tuple[float, float, int]] = []
+            for di in range(1, dn):
+                bx, by, bw, bh = int(ds[di][0]), int(ds[di][1]), int(ds[di][2]), int(ds[di][3])
+                area = int(ds[di][4])
+                if area < min_area or bh < max(6, int(hs * 0.32)) or bw > bh * 1.25:
+                    continue
+                # When border_clear is skipped, reject huge pill-frame strokes touching 2+ outer borders
+                if not use_clear and (bw >= ws * 0.80 or bh >= hs * 0.88):
+                    continue
+                if not use_clear and bx == 0 and by == 0:
+                    continue
+                cx_r = dc[di][0] / float(max(1, ws))
+                cy_r = dc[di][1] / float(max(1, hs))
+                if cx_r >= 0.12 and cy_r >= 0.18:
+                    cands.append((area * 0.02 + cx_r * 1.0 + cy_r * 0.6, float(dc[di][0]), di))
+            if not cands:
                 continue
-            cx_r = dc[di][0] / float(max(1, ws))
-            cy_r = dc[di][1] / float(max(1, hs))
-            if cx_r >= 0.12 and cy_r >= 0.20:
-                cands.append((area * 0.02 + cx_r * 1.0 + cy_r * 0.6, float(dc[di][0]), di))
-        if not cands:
-            continue
-        cands.sort(reverse=True)
-        # Check two-digit 10..19 pair first
-        if len(cands) >= 2:
-            c1, c2 = sorted(cands[:2], key=lambda t: t[1])
-            bb1, bb2 = ds[c1[2]], ds[c2[2]]
-            y_ov = min(bb1[1] + bb1[3], bb2[1] + bb2[3]) - max(bb1[1], bb2[1])
-            x_gap = bb2[0] - (bb1[0] + bb1[2])
-            if y_ov >= min(bb1[3], bb2[3]) * 0.55 and -2 <= x_gap <= max(5, int(ws * 0.25)):
-                ys1, xs1 = np.nonzero(dl == c1[2])
-                ys2, xs2 = np.nonzero(dl == c2[2])
-                d1, s1 = _match_talent_digit((dl[ys1.min():ys1.max() + 1, xs1.min():xs1.max() + 1] == c1[2]).astype(np.uint8))
-                d2, s2 = _match_talent_digit((dl[ys2.min():ys2.max() + 1, xs2.min():xs2.max() + 1] == c2[2]).astype(np.uint8))
-                if d1 == 1 and d2 is not None and s1 >= 0.42 and s2 >= 0.42:
-                    return 10 + d2
-        bi = cands[0][2]
-        ys, xs = np.nonzero(dl == bi)
-        gt = (dl[ys.min():ys.max() + 1, xs.min():xs.max() + 1] == bi).astype(np.uint8)
-        d, sc = _match_talent_digit(gt)
-        if d is not None and sc > best_sc:
-            best_sc, best_d = sc, d
+            cands.sort(reverse=True)
+            # Check two-digit 10..19 pair first
+            if len(cands) >= 2:
+                c1, c2 = sorted(cands[:2], key=lambda t: t[1])
+                bb1, bb2 = ds[c1[2]], ds[c2[2]]
+                y_ov = min(bb1[1] + bb1[3], bb2[1] + bb2[3]) - max(bb1[1], bb2[1])
+                x_gap = bb2[0] - (bb1[0] + bb1[2])
+                if y_ov >= min(bb1[3], bb2[3]) * 0.55 and -2 <= x_gap <= max(5, int(ws * 0.25)):
+                    ys1, xs1 = np.nonzero(dl == c1[2])
+                    ys2, xs2 = np.nonzero(dl == c2[2])
+                    d1, s1 = _match_talent_digit((dl[ys1.min():ys1.max() + 1, xs1.min():xs1.max() + 1] == c1[2]).astype(np.uint8))
+                    d2, s2 = _match_talent_digit((dl[ys2.min():ys2.max() + 1, xs2.min():xs2.max() + 1] == c2[2]).astype(np.uint8))
+                    if d1 == 1 and d2 is not None and s1 >= 0.65 and s2 >= 0.65:
+                        if 0.45 <= (bb2[2] / float(max(1, bb1[2]))) <= 2.2 and 0.65 <= (bb2[3] / float(max(1, bb1[3]))) <= 1.5:
+                            return 10 + d2
+            bi = cands[0][2]
+            ys, xs = np.nonzero(dl == bi)
+            gt = (dl[ys.min():ys.max() + 1, xs.min():xs.max() + 1] == bi).astype(np.uint8)
+            d, sc = _match_talent_digit(gt)
+            if d is not None and sc > best_sc:
+                best_sc, best_d = sc, d
+        if best_d is not None and best_sc >= 0.55:
+            break
+    # Fast upscaled OCR fallback when pixel template matching fails (e.g. '2'/'3' halo touching rim)
+    if best_d is None or best_sc < 0.52:
+        try:
+            ox0 = max(0, int(round(cx + half * 0.05)))
+            ox1 = min(w, int(round(cx + half * 1.95)))
+            oy0 = max(0, int(round(cy - half * 0.05)))
+            oy1 = min(h, int(round(cy + half * 1.50)))
+            if ox1 > ox0 + 6 and oy1 > oy0 + 6:
+                sub = arr[oy0:oy1, ox0:ox1]
+                # Keep dark digit pixels crisp on white background
+                slum = sub.mean(axis=2)
+                bw_im = Image.fromarray(np.where(slum < 115, 0, 255).astype(np.uint8), mode="L")
+                up = bw_im.resize((bw_im.width * 3, bw_im.height * 3), Image.Resampling.NEAREST).convert("RGB")
+                # Pad with white border for PP-OCRv5 line rec
+                pad = ImageOps.expand(up, border=10, fill=(255, 255, 255))
+                rec_txt, rec_sc = ocr_rec_line(pad)
+                m_rd = re.search(r"([0-9])", rec_txt or "")
+                if m_rd and rec_sc >= 0.55:
+                    return int(m_rd.group(1))
+        except Exception:
+            pass
     return best_d if (best_d is not None and best_sc >= 0.42) else -1
 
 
 def _extract_schedule_avatar_talents(arr: np.ndarray) -> list[dict[str, int]]:
     """Extract bottom-left 4 avatar talent rows ({歌,舞,游,杂}) when visible in CHAR_SCHEDULE."""
     h, w, _ = arr.shape
-    x0, y0 = int(w * 0.03), int(h * 0.80)
+    # Start at x0=0.005 so Avatar 1 (星瞳)'s leftmost 歌 badge (~rx=0.026) is never clipped!
+    x0, y0 = int(w * 0.005), int(h * 0.80)
     x1, y1 = int(w * 0.43), int(h * 0.90)
     if x1 <= x0 + 60 or y1 <= y0 + 20:
         return []
@@ -1716,8 +1847,12 @@ def _extract_schedule_avatar_talents(arr: np.ndarray) -> list[dict[str, int]]:
     return [dict(zip(_TALENT_ORDER, row)) for row in grid]
 
 
-def _scan_req_row_icons(arr: np.ndarray, x0_px: int, x1_px: int, y0_px: int, y1_px: int) -> list[tuple[float, str, float]]:
-    """Detect white talent glyph icons (歌/舞/游/杂) along a 直播要求 row left-to-right."""
+def _scan_req_row_badges(arr: np.ndarray, x0_px: int, x1_px: int, y0_px: int, y1_px: int) -> list[tuple[float, str, float, str, bool]]:
+    """Detect circular talent badges (yellow/white disc + dark glyph, or purple disc + white glyph)
+    along a 直播要求 row left-to-right.
+
+    Returns list of (rx_center, label, score, mode['Y'|'W'|'P'], has_red_zero).
+    """
     h, w, _ = arr.shape
     x0, x1 = max(0, x0_px), min(w, x1_px)
     y0, y1 = max(0, y0_px), min(h, y1_px)
@@ -1729,26 +1864,64 @@ def _scan_req_row_icons(arr: np.ndarray, x0_px: int, x1_px: int, y0_px: int, y1_
     B = crop[:, :, 2].astype(np.int16)
     mx = np.maximum(np.maximum(R, G), B)
     mn = np.minimum(np.minimum(R, G), B)
-    white = (R > 195) & (G > 195) & (B > 195) & ((mx - mn) < 45)
-    cl = np_morph_close(white, 3)
-    bn, _, bst, _ = np_connected_components(cl, connectivity=8)
+    lum = (R + G + B) / 3.0
     bh_row = y1 - y0
-    min_area = max(35, int(bh_row * bh_row * 0.12))
-    icons: list[tuple[float, str, float]] = []
-    for i in range(1, bn):
-        bx, by, bw, bh_c, area = bst[i]
-        if area < min_area or bw > bh_row * 1.35:
-            continue
-        sub = white[by:by + bh_c, bx:bx + bw].astype(np.uint8)
-        lbl, sc = _classify_talent_glyph(sub)
-        if sc >= 0.72:
-            rx_c = (x0 + bx + bw * 0.5) / float(w)
-            if icons and (rx_c - icons[-1][0]) < 0.022:
-                if sc > icons[-1][2]:
-                    icons[-1] = (rx_c, lbl, sc)
+    yel = (R > 165) & (G > 165) & (B < 115) & ((R + G - 2 * B) > 100)
+    wht = (R > 200) & (G > 200) & (B > 200) & ((mx - mn) < 35)
+    pur = (B > R + 12) & (B > G + 8) & (B > 110) & (R < 155)
+    badges: list[tuple[float, str, float, str, bool]] = []
+    for mode, msk, is_dark_fg in (("Y", yel, True), ("W", wht, True), ("P", pur, False)):
+        dm = np_morph_close(msk, 5)
+        dn, dl, ds, _ = np_connected_components(dm, connectivity=8)
+        for i in range(1, dn):
+            bx, by, bw, bh_c, area = ds[i]
+            if not (int(bh_row * 0.42) <= bw <= int(bh_row * 1.25) and int(bh_row * 0.42) <= bh_c <= int(bh_row * 1.25)):
+                continue
+            if area < int(bh_row * bh_row * 0.20):
+                continue
+            if abs(bw - bh_c) > max(6, int(bh_row * 0.30)):
+                continue
+            sub_disc = dl[by:by + bh_c, bx:bx + bw] == i
+            # Fill interior dark glyph holes inside the disc mask (np_morph_close alone leaves thick dark glyphs hollow!)
+            sub_filled = sub_disc | np_border_clear(~sub_disc)
+            if is_dark_fg:
+                fg = sub_filled & (lum[by:by + bh_c, bx:bx + bw] < 140)
             else:
-                icons.append((rx_c, lbl, sc))
-    return icons
+                fg = sub_filled & (R[by:by + bh_c, bx:bx + bw] > 180) & (G[by:by + bh_c, bx:bx + bw] > 180) & (B[by:by + bh_c, bx:bx + bw] > 180)
+            if int(fg.sum()) < 8:
+                continue
+            ys, xs = np.nonzero(fg)
+            tight = fg[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(np.uint8)
+            lbl, sc = _classify_talent_glyph(tight)
+            if not lbl:
+                continue
+            rx_c = (x0 + bx + bw * 0.5) / float(w)
+            rx_end = x0 + bx + bw
+            red_roi = arr[y0:y1, rx_end:min(w, rx_end + int(bh_row * 0.62))].astype(np.int16)
+            has_red_zero = False
+            if red_roi.size:
+                rc = int(((red_roi[:, :, 0] > 145) & ((red_roi[:, :, 0] - red_roi[:, :, 1]) > 50) & ((red_roi[:, :, 0] - red_roi[:, :, 2]) > 50)).sum())
+                has_red_zero = rc >= 5
+            if badges and abs(rx_c - badges[-1][0]) < 0.022:
+                if sc > badges[-1][2]:
+                    badges[-1] = (rx_c, lbl, sc, mode, has_red_zero)
+            else:
+                badges.append((rx_c, lbl, sc, mode, has_red_zero))
+    badges.sort(key=lambda t: t[0])
+    # Deduplicate overlapping detections from different color masks
+    dedup: list[tuple[float, str, float, str, bool]] = []
+    for bd in badges:
+        if dedup and (bd[0] - dedup[-1][0]) < 0.022:
+            if bd[2] > dedup[-1][2]:
+                dedup[-1] = bd
+        else:
+            dedup.append(bd)
+    return dedup
+
+
+def _scan_req_row_icons(arr: np.ndarray, x0_px: int, x1_px: int, y0_px: int, y1_px: int) -> list[tuple[float, str, float]]:
+    """Detect talent glyph icons (歌/舞/游/杂) along a 直播要求 row left-to-right."""
+    return [(rx, lbl, sc) for rx, lbl, sc, _, _ in _scan_req_row_badges(arr, x0_px, x1_px, y0_px, y1_px)]
 
 
 def _extract_char_schedule(
@@ -1807,11 +1980,57 @@ def _extract_char_schedule(
                     if kn and not any(k in kn for k in ("总览", "技能", "芯盒", "心盒")):
                         char_name = kn
                         break
-    m_stress = re.search(r"(\d{1,3})\s*/\s*100(?:\s*[>→一\-]+\s*(\d{1,3})\s*/\s*100)?", full_text)
-    stress_cur = int(m_stress.group(1)) if m_stress else 0
-    stress_next = int(m_stress.group(2)) if (m_stress and m_stress.group(2)) else stress_cur
+    # Stress & preview parsing: inspect the stress_box row first so split boxes
+    # like '0/100' + '20/100' (with '>', '》', '7', '→', or dropped arrow) parse reliably.
+    stress_explicit = False
+    stress_cur = 0
+    stress_next = 0
+    has_arrow_preview = False
+    stress_row_text = ""
+    if stress_box is not None:
+        stress_row_bs = sorted(
+            [b for b in boxes if b["rx"] < 0.35 and abs(b["ry"] - stress_box["ry"]) <= 0.025],
+            key=lambda b: b["rx"],
+        )
+        stress_row_text = " ".join(b["clean"] for b in stress_row_bs)
+        s_matches = [
+            int(m.group(1))
+            for m in re.finditer(r"(\d{1,3})\s*/\s*100", stress_row_text)
+            if 0 <= int(m.group(1)) <= 100
+        ]
+        if s_matches:
+            stress_explicit = True
+            stress_cur = s_matches[0]
+            if len(s_matches) >= 2:
+                stress_next = s_matches[1]
+            else:
+                # Also handle merged separator form where second /100 might follow > / 》 / 7 / →
+                m_pair = re.search(
+                    r"(\d{1,3})\s*/\s*100\s*(?:[>》〉→›»一\-]+|7)\s*(\d{1,3})\s*/\s*100",
+                    stress_row_text,
+                )
+                stress_next = int(m_pair.group(2)) if (m_pair and 0 <= int(m_pair.group(2)) <= 100) else stress_cur
+            has_arrow_preview = (stress_next != stress_cur) or bool(
+                re.search(r"[>》〉→›»]", stress_row_text)
+            )
+    if not stress_explicit:
+        m_stress = re.search(
+            r"(\d{1,3})\s*/\s*100(?:\s*(?:[>》〉→›»一\-]+|7|\s)?\s*(\d{1,3})\s*/\s*100)?",
+            full_text,
+        )
+        if m_stress and 0 <= int(m_stress.group(1)) <= 100:
+            stress_explicit = True
+            stress_cur = int(m_stress.group(1))
+            if m_stress.group(2) and 0 <= int(m_stress.group(2)) <= 100:
+                stress_next = int(m_stress.group(2))
+            else:
+                stress_next = stress_cur
+            has_arrow_preview = (stress_next != stress_cur) or bool(
+                stress_box and re.search(r"[>》〉→›»]", stress_box["clean"])
+            )
     stress_bar_est = _estimate_stress_bar(arr, stress_box)
-    if not m_stress and stress_bar_est is not None:
+    # NEVER let pixel bar estimate overwrite an explicit /100 numeric read (especially 0/100)
+    if not stress_explicit and stress_bar_est is not None:
         stress_cur = stress_bar_est
         stress_next = stress_bar_est
 
@@ -1846,12 +2065,12 @@ def _extract_char_schedule(
         strict_g = int(((Gd > 135) & ((Gd - Bd) > 75) & ((Gd - Rd) > 45)).sum())
         relaxed_g = int(((Gd > 120) & ((Gd - Bd) > 38) & ((Gd - Rd) > 25)).sum())
         green_preview = (strict_g > 20) or (relaxed_g > 45)
-    has_arrow_preview = bool(m_stress and m_stress.group(2) and stress_next != stress_cur) or bool(
-        stress_box and re.search(r"[>→]", stress_box["clean"])
-    )
     is_preview = bool(has_arrow_preview or green_preview)
 
-    m_cap = re.search(r"直播\D{0,4}[≤<≦]\s*([1-4])", full_text)
+    # Person icon before ≤ is often misread by OCR as a digit (e.g. 直播2≤3 / 直播2<3).
+    _cap_re = re.compile(r"直播[^\d≤<＜≦=]{0,4}\d?\s*[≤<＜≦=]\s*([1-4])")
+    right_cap_text = " ".join(b["clean"] for b in boxes if b["rx"] > 0.72 and 0.45 <= b["ry"] <= 0.72)
+    m_cap = _cap_re.search(right_cap_text) or _cap_re.search(full_text)
     stream_cap_ui = int(m_cap.group(1)) if m_cap else 0
 
     # Locate stream cards using BOTH "直播要求" OCR boxes AND paired green-tab anchors (Δx = 254 * s)
@@ -1891,6 +2110,15 @@ def _extract_char_schedule(
                 "from_green": True,
             })
     card_anchors.sort(key=lambda a: a["req_ry"])
+    # Drop spurious green-tab anchors (e.g. a card's green reward pill like 意志轰炸)
+    # that lack a 直播要求 OCR box and sit inside the previous card body (< 0.13 below).
+    filtered_anchors: list[dict[str, Any]] = []
+    for ca in card_anchors:
+        if ca.get("from_green") and ca.get("rb") is None and filtered_anchors:
+            if (ca["req_ry"] - filtered_anchors[-1]["req_ry"]) < 0.13:
+                continue
+        filtered_anchors.append(ca)
+    card_anchors = filtered_anchors
 
     # Parse visible stream cards
     streams: list[dict[str, Any]] = []
@@ -1952,34 +2180,59 @@ def _extract_char_schedule(
         req_pitch_fallback = (92.0 * s) / float(w)
         scan_x0 = int(((rb["rx1"] - 0.004) if rb is not None else (ca["req_x0"] + 0.048)) * w)
         scan_bh = max(16, int(((rb["ry1"] - rb["ry0"]) * h * 1.15) if rb is not None else (28 * s)))
-        row_icons = _scan_req_row_icons(
+        row_badges = _scan_req_row_badges(
             arr,
             scan_x0,
             int(cx1 * w),
             int(req_ry * h - scan_bh * 0.55),
             int(req_ry * h + scan_bh * 0.55),
         )
-        for ti, (cur_n, tot_n, tok_rx0, tok_ry0, tok_ry1, can_probe_icon) in enumerate(req_tokens[:4]):
-            icon_lbl, icon_sc = ("", 0.0)
-            if len(row_icons) >= len(req_tokens) and ti < len(row_icons):
-                icon_lbl, icon_sc = row_icons[ti][1], row_icons[ti][2]
-            elif can_probe_icon:
-                # If OCR packed the badge icon glyph into tok_rx0 (e.g. "A03"), probe both left & slightly inside
-                icon_lbl, icon_sc = _detect_icon_talent_left_of(rgb, tok_rx0, tok_ry0, tok_ry1)
-                if icon_sc < 0.52 and ti > 0:
-                    prev_rx0 = req_tokens[0][2]
-                    # Check pitch consistency (92 * s) for multi-badge row
-                    if abs((tok_rx0 - prev_rx0) - ti * req_pitch_fallback) < req_pitch_fallback * 0.45:
-                        p_lbl, p_sc = _detect_icon_talent_left_of(rgb, prev_rx0 + ti * req_pitch_fallback, tok_ry0, tok_ry1)
-                        if p_sc > icon_sc:
-                            icon_lbl, icon_sc = p_lbl, p_sc
-            # Use known-stream canon prior ONLY when a single icon is occluded/low-confidence
-            if len(req_tokens) == 1 and len(canon_priors) == 1 and (not icon_lbl or icon_sc < 0.85):
-                icon_lbl = canon_priors[0]
-            if icon_lbl and icon_lbl not in reqs:
-                reqs[icon_lbl] = f"{cur_n}/{tot_n}"
-                if cur_n < tot_n:
+        # Prefer colored-disc badge detection when it catches >= as many badges as OCR tokens
+        # (handles merged OCR strings like '1/11/1A1/1' and '11' + '1/100/1' reliably!).
+        if row_badges and len(row_badges) >= max(len(req_tokens), 1):
+            for bi_idx, (bd_rx, icon_lbl, icon_sc, bd_mode, has_red_zero) in enumerate(row_badges[:4]):
+                # Use known-stream canon prior ONLY when a single icon is low-confidence
+                if len(row_badges) == 1 and len(canon_priors) == 1 and icon_sc < 0.85:
+                    icon_lbl = canon_priors[0]
+                if not icon_lbl or icon_lbl in reqs:
+                    continue
+                # Match fraction token immediately right of this badge if available
+                tok_m = None
+                for cur_n, tot_n, tok_rx0, _, _, _ in req_tokens:
+                    if -0.004 <= (tok_rx0 - bd_rx) <= 0.030:
+                        tok_m = (cur_n, tot_n)
+                        break
+                if has_red_zero:
+                    cur_v, tot_v = (0, tok_m[1]) if (tok_m and tok_m[1] >= 1) else (0, 1)
+                elif bd_mode in ("W", "Y"):
+                    # White/yellow discs are only rendered for MET requirements; guard against merged OCR '0/1' bleeding left
+                    cur_v, tot_v = (tok_m[0], tok_m[1]) if (tok_m and tok_m[0] >= tok_m[1]) else (1, 1)
+                elif tok_m is not None:
+                    cur_v, tot_v = tok_m
+                else:
+                    cur_v, tot_v = 0, 1
+                reqs[icon_lbl] = f"{cur_v}/{tot_v}"
+                if cur_v < tot_v:
                     unmet += 1
+        else:
+            for ti, (cur_n, tot_n, tok_rx0, tok_ry0, tok_ry1, can_probe_icon) in enumerate(req_tokens[:4]):
+                icon_lbl, icon_sc = ("", 0.0)
+                if row_badges and ti < len(row_badges):
+                    icon_lbl, icon_sc = row_badges[ti][1], row_badges[ti][2]
+                elif can_probe_icon:
+                    icon_lbl, icon_sc = _detect_icon_talent_left_of(rgb, tok_rx0, tok_ry0, tok_ry1)
+                    if icon_sc < 0.52 and ti > 0:
+                        prev_rx0 = req_tokens[0][2]
+                        if abs((tok_rx0 - prev_rx0) - ti * req_pitch_fallback) < req_pitch_fallback * 0.45:
+                            p_lbl, p_sc = _detect_icon_talent_left_of(rgb, prev_rx0 + ti * req_pitch_fallback, tok_ry0, tok_ry1)
+                            if p_sc > icon_sc:
+                                icon_lbl, icon_sc = p_lbl, p_sc
+                if len(req_tokens) == 1 and len(canon_priors) == 1 and (not icon_lbl or icon_sc < 0.85):
+                    icon_lbl = canon_priors[0]
+                if icon_lbl and icon_lbl not in reqs:
+                    reqs[icon_lbl] = f"{cur_n}/{tot_n}"
+                    if cur_n < tot_n:
+                        unmet += 1
 
         # Reward rows below 直播要求: 粉丝 / 积分 / 参与者(common_bonus) / 主持人(host_bonus) / 心得卡
         card_band = [b for b in boxes if cx0 <= b["rx"] <= cx1 and req_ry + 0.01 < b["ry"] < card_bot]
@@ -2023,12 +2276,26 @@ def _extract_char_schedule(
                     if not has_role_left:
                         pt = v
             elif (
-                cb["rx"] < cx0 + 0.14
-                and re.fullmatch(r"[\u4e00-\u9fff]{2,6}", txt)
+                re.fullmatch(r"[\u4e00-\u9fff]{2,6}", txt)
                 and txt not in ("粉丝", "积分", "意志", "逻辑", "感知", "日程", "直播", "训练", "休息")
                 and not any(k in txt for k in ("参与者", "主持人", "直播要求"))
             ):
-                card_name = _resolve_known(txt, entities["cards"], CARD_ALIASES, min_ratio=0.72)
+                resolved_c = _resolve_known(txt, entities["cards"], CARD_ALIASES, min_ratio=0.72)
+                if resolved_c:
+                    card_name = resolved_c
+        # Fallback for pt when cursor slightly occludes the leading '+' (e.g. '大182' right of '积分')
+        if pt == 0:
+            jf_b = next((cb for cb in card_band if cb["clean"] == "积分"), None)
+            if jf_b is not None:
+                p_row = [
+                    ob for ob in card_band
+                    if abs(ob["ry"] - jf_b["ry"]) < 0.022 and ob["rx"] > jf_b["rx"]
+                ]
+                for ob in sorted(p_row, key=lambda x: x["rx"]):
+                    ds = re.sub(r"\D", "", ob["clean"])
+                    if ds and 20 <= int(ds) <= 999:
+                        pt = int(ds)
+                        break
 
         is_hot = any(
             any(hk in cb["clean"] for hk in ("火爆", "火热", "加成"))
@@ -2042,21 +2309,50 @@ def _extract_char_schedule(
             "is_hot": is_hot,
         })
 
-    # Scheduled checkmarks on bottom avatars (detect yellow checks at ry 0.88..0.95)
+    # Scheduled checkmarks on bottom avatars (strictly below the yellow talent badge strip at ry<=0.88)
     scheduled_slots: list[int] = []
     for i in range(4):
         x0, x1 = int(w * (0.04 + i * 0.08)), int(w * (0.12 + i * 0.08))
-        roi = arr[int(h * 0.85):int(h * 0.95):2, x0:x1:2].astype(np.int16)
-        if roi.size and int(((roi[:, :, 0] > 180) & (roi[:, :, 1] > 170) & (roi[:, :, 2] < 110)).sum()) >= 6:
+        roi = arr[int(h * 0.905):int(h * 0.955):2, x0:x1:2].astype(np.int16)
+        if roi.size and int(((roi[:, :, 0] > 215) & (roi[:, :, 1] > 205) & (roi[:, :, 2] < 40)).sum()) >= 10:
             scheduled_slots.append(i + 1)
 
     avatar_talents = [] if skip_avatar_talents else _extract_schedule_avatar_talents(arr)
 
     plan = ""
-    for tr in DEFAULT_TRAININGS:
-        if tr in full_text:
-            plan = tr
-            break
+    plan_hdr = next(
+        (b for b in boxes if b["rx"] < 0.25 and 0.55 <= b["ry"] <= 0.80 and "今日安排" in b["clean"]),
+        None,
+    )
+    if plan_hdr is not None:
+        p_cands = sorted(
+            [
+                b for b in boxes
+                if b["rx"] < 0.24 and 0.015 < (b["ry"] - plan_hdr["ry"]) < 0.095
+                and b["clean"] not in ("粉丝", "积分", "意志", "逻辑", "感知", "日程")
+                and not any(tag in b["clean"] for tag in ("粉丝积分", "意志逻辑", "未安排", "待安排", "暂无"))
+            ],
+            key=lambda b: b["ry"] - plan_hdr["ry"],
+        )
+        for pc in p_cands:
+            txt_p = pc["clean"]
+            if "休息" in txt_p:
+                plan = "休息"
+                break
+            m_tr = _resolve_known(txt_p, DEFAULT_TRAININGS, TRAINING_ALIASES, min_ratio=0.72)
+            if m_tr:
+                plan = m_tr
+                break
+            m_st = _resolve_known(txt_p, DEFAULT_STREAMS, STREAM_ALIASES, min_ratio=0.68)
+            if m_st:
+                plan = m_st
+                break
+    if not plan:
+        left_plan_text = " ".join(b["clean"] for b in boxes if b["rx"] < 0.24 and 0.62 <= b["ry"] <= 0.82)
+        for tr in DEFAULT_TRAININGS:
+            if tr in left_plan_text:
+                plan = tr
+                break
 
     # Extract on-screen 3x3 final training rates (e.g. 体能训练 [+40, +18, +22])
     train_rates: dict[str, list[int]] = {}
@@ -3113,50 +3409,141 @@ def _extract_pre_run_overview(boxes: list[dict[str, Any]], full_text: str, entit
 
 
 def _extract_protocol_equip(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]]) -> dict[str, Any]:
-    m_cap = re.search(r"(?<!\d)(\d{1,2})\s*/\s*(\d{1,2})(?!\d)", full_text)
-    used_cap = int(m_cap.group(1)) if m_cap else 0
-    max_cap = int(m_cap.group(2)) if m_cap else 16
-    if used_cap > max_cap and max_cap == 16 and used_cap >= 20:
-        used_cap = used_cap % 100
-    left_bs = sorted([b for b in boxes if b["rx"] < 0.46 and b["ry"] >= 0.36], key=lambda x: x["ry"])
+    def _parse_cap_pair(text: str) -> tuple[int, int] | None:
+        for m in re.finditer(r"(\d{1,3})\s*/\s*(\d{1,2})(?!\d)", text):
+            g1, g2 = m.group(1), m.group(2)
+            u, mx = int(g1), int(g2)
+            if not (8 <= mx <= 32):
+                continue
+            if u > mx and len(g1) >= 2:
+                # Lightning icon before used_cap is often misread as a leading digit (e.g. '415/16' or '215/16').
+                u_trim = int(g1[1:])
+                if 0 <= u_trim <= mx:
+                    return u_trim, mx
+                if len(g1) == 3 and 0 <= int(g1[2:]) <= mx:
+                    return int(g1[2:]), mx
+                continue
+            if 0 <= u <= mx:
+                return u, mx
+        return None
+
+    # Bottom-right capacity bar (rx > 0.44, ry > 0.82)
+    cap_bs = sorted([b for b in boxes if b["rx"] > 0.44 and b["ry"] > 0.82], key=lambda x: -x["ry"])
+    cap_pair: tuple[int, int] | None = None
+    for b in cap_bs:
+        cap_pair = _parse_cap_pair(b["clean"])
+        if cap_pair is not None:
+            break
+    if cap_pair is None:
+        cap_pair = _parse_cap_pair(full_text)
+    used_cap, max_cap = cap_pair if cap_pair is not None else (0, 16)
+
+    # Left-side scrollable card list (rx < 0.45)
+    left_bs = sorted([b for b in boxes if b["rx"] < 0.45 and b["ry"] >= 0.36], key=lambda x: x["ry"])
+    eq_badges = [b for b in left_bs if "已装备" in b["clean"] and b["rx"] < 0.30]
+    cap_nums = [
+        b for b in left_bs
+        if 0.33 <= b["rx"] < 0.45 and re.fullmatch(r"\d{1,2}", b["clean"])
+    ]
     cards: list[dict[str, Any]] = []
     seen: set[str] = set()
-    eq_ys = [b["ry"] for b in left_bs if "已装备" in b["clean"]]
     for b in left_bs:
+        if b["rx"] >= 0.32:
+            continue
+        if any(skip in b["clean"] for skip in ("已装备", "容量")):
+            continue
         nm = _resolve_known(b["clean"], entities["protocols"], min_ratio=0.68)
         if not nm or nm in seen:
             continue
         seen.add(nm)
         cost = 0
-        cnums = [ob for ob in left_bs if abs(ob["ry"] - b["ry"]) <= 0.03 and ob["rx"] > 0.32 and re.fullmatch(r"\d{1,2}", ob["clean"])]
+        cnums = sorted(
+            [ob for ob in cap_nums if abs(ob["ry"] - b["ry"]) <= 0.035],
+            key=lambda ob: abs(ob["ry"] - b["ry"]),
+        )
         if cnums:
             cost = int(cnums[0]["clean"])
-        equipped = any(0.0 < (b["ry"] - ey) <= 0.07 for ey in eq_ys)
-        cards.append({"name": nm, "cost": cost, "equipped": equipped})
+        equipped = any(0.0 < (b["ry"] - eb["ry"]) < 0.08 for eb in eq_badges)
+        cards.append({"name": nm, "cost": cost, "equipped": bool(equipped)})
 
-    # Detail protocol card (either Img 5 modal left/center OR Img 9 right pane)
+    # Right-side large detail card (rx > 0.44), with fallback for modal layout
+    right_bs = [b for b in boxes if b["rx"] > 0.44]
+    right_text = " ".join(b["clean"] for b in right_bs)
+
+    def _detect_detail_equipped() -> bool:
+        btn_bs = [b for b in right_bs if b["rx"] > 0.65 and 0.68 <= b["ry"] <= 0.90]
+        for bb in btn_bs:
+            if "已装备" in bb["clean"] or "卸下" in bb["clean"]:
+                return True
+        for bb in btn_bs:
+            if "装备" in bb["clean"]:
+                return False
+        if any("已装备" in b["clean"] for b in right_bs):
+            return True
+        return False
+
     detail_protocol: dict[str, Any] = {}
-    for b in boxes:
-        m_lv = re.search(r"L[VWUY]\.?\s*(\d{1,2})\s*(.+)", b["clean"], re.I)
-        if m_lv:
-            nm = _resolve_known(m_lv.group(2).strip(), entities["protocols"], min_ratio=0.62)
-            if nm:
-                detail_protocol = {"name": nm, "level": int(m_lv.group(1)), "cost": 0, "equipped": "已装备" in full_text}
-                break
-    if not detail_protocol:
-        lv_b = next((b for b in boxes if re.fullmatch(r"L[VWUY]\.?\s*(\d{1,2})", b["clean"], re.I)), None)
-        if lv_b is not None:
+    search_pools = (right_bs, boxes)
+    for pool in search_pools:
+        if detail_protocol:
+            break
+        # Merged form: "LV.24 天师Master"
+        for b in pool:
+            m_lv = re.search(r"L[VWUY]\.?\s*(\d{1,2})\s*(.+)", b["clean"], re.I)
+            if m_lv:
+                nm = _resolve_known(m_lv.group(2).strip(), entities["protocols"], min_ratio=0.62)
+                if nm:
+                    detail_protocol = {
+                        "name": nm,
+                        "level": int(m_lv.group(1)),
+                        "cost": 0,
+                        "equipped": _detect_detail_equipped(),
+                    }
+                    break
+        if detail_protocol:
+            break
+        # Split form: "LV.24" + "天师Master" on the same row
+        lv_bs = [b for b in pool if re.fullmatch(r"L[VWUY]\.?\s*(\d{1,2})", b["clean"], re.I)]
+        for lv_b in lv_bs:
             lv_val = int(re.search(r"(\d{1,2})", lv_b["clean"]).group(1))  # type: ignore[union-attr]
-            for b in boxes:
-                if abs(b["ry"] - lv_b["ry"]) <= 0.05 and b["rx"] > lv_b["rx"]:
-                    nm = _resolve_known(b["clean"], entities["protocols"], min_ratio=0.62)
-                    if nm:
-                        detail_protocol = {"name": nm, "level": lv_val, "cost": 0, "equipped": "已装备" in full_text}
-                        break
+            row_names = sorted(
+                [b for b in pool if abs(b["ry"] - lv_b["ry"]) <= 0.05 and b["rx"] > lv_b["rx"]],
+                key=lambda b: b["rx"] - lv_b["rx"],
+            )
+            for rb in row_names:
+                nm = _resolve_known(rb["clean"], entities["protocols"], min_ratio=0.62)
+                if nm:
+                    detail_protocol = {
+                        "name": nm,
+                        "level": lv_val,
+                        "cost": 0,
+                        "equipped": _detect_detail_equipped(),
+                    }
+                    break
+            if detail_protocol:
+                break
     if detail_protocol:
-        m_dc = re.search(r"技能容量占用\D{0,4}(\d{1,2})", full_text)
+        m_dc = re.search(r"技能容量占用\D{0,4}(\d{1,2})", right_text) or re.search(r"技能容量占用\D{0,4}(\d{1,2})", full_text)
         if m_dc:
             detail_protocol["cost"] = int(m_dc.group(1))
+        else:
+            lbl_b = next((b for b in right_bs if "技能容量占用" in b["clean"]), None)
+            if lbl_b is not None:
+                c_row = sorted(
+                    [
+                        b for b in right_bs
+                        if abs(b["ry"] - lbl_b["ry"]) <= 0.03 and b["rx"] > lbl_b["rx"]
+                        and re.fullmatch(r"\d{1,2}", b["clean"])
+                    ],
+                    key=lambda b: b["rx"],
+                )
+                if c_row:
+                    detail_protocol["cost"] = int(c_row[0]["clean"])
+        # Cross-fill cost from matching left-list card if still 0
+        if detail_protocol["cost"] == 0:
+            mc = next((c for c in cards if c["name"] == detail_protocol["name"] and c["cost"] > 0), None)
+            if mc is not None:
+                detail_protocol["cost"] = mc["cost"]
     return {"used_cap": used_cap, "max_cap": max_cap, "cards": cards, "detail_protocol": detail_protocol}
 
 
@@ -3231,7 +3618,7 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
         "hovered_tooltip": {},
         "today_itinerary": {"members": []},
         "pre_run_overview": {"record_score": 0, "challenge_level": 0, "protocols": []},
-        "protocol_equip": {"used_cap": 0, "max_cap": 16, "cards": []},
+        "protocol_equip": {"used_cap": 0, "max_cap": 16, "cards": [], "detail_protocol": {}},
         "pre_run_roster": {"candidates": [], "is_breakthrough": False},
         "pre_run_relay": {"cards": []},
         "base_daily": {"ready_depart": False},

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.1 4-bit bitmask schedule, host & multi-day round lookahead optimizer (pure stdlib, < 3 ms)."""
+"""VCS v1.1.2 4-bit bitmask schedule, host & multi-day round lookahead optimizer (pure stdlib, < 3 ms)."""
 
 from __future__ import annotations
 
@@ -123,6 +123,7 @@ def _normalize_streams(sch_streams: list[Any], catalog: dict[str, list[dict[str,
             "title": title, "req": req_vec, "fans": fans, "pts": pts,
             "common": common, "extra": extra, "drop_card": drop_card,
             "is_hot": bool(st.get("is_hot")),
+            "from_ocr": bool(st.get("from_ocr")),
         })
     return norm
 
@@ -264,7 +265,12 @@ def solve_schedule_plan(
     char_name = raw_char if _is_valid_member_name(raw_char) else ""
     is_preview, current_plan = bool(sch.get("is_preview")), _s(sch.get("current_plan"))
     raw_sc = sch.get("stress_cur")
-    stress_cur = _i(sch.get("stress_bar_est"), _i(raw_sc)) if (raw_sc is None or (_i(raw_sc) == 0 and isinstance(sch.get("stress_bar_est"), (int, float)))) else _i(raw_sc)
+    if is_preview and raw_sc is not None:
+        stress_cur = max(0, _i(raw_sc))
+    elif raw_sc is None:
+        stress_cur = max(0, _i(sch.get("stress_bar_est"), 0))
+    else:
+        stress_cur = max(0, _i(raw_sc))
     stress_next = _i(sch.get("stress_next"), stress_cur)
 
     days_left = _i(top_bar.get("days_left")) or _i(run.get("days_left")) or 2
@@ -274,9 +280,12 @@ def solve_schedule_plan(
     day_cap = (blowout - 1) if final_round else 88
 
     ui_cap = _i(sch.get("stream_cap_ui"))
-    calc_cap = max(get_stream_max_people(run, db), 2 + int(mods.get("stream_cap_bonus") or 0))
-    max_p = max(ui_cap, calc_cap) if 1 <= ui_cap <= 4 else calc_cap
-    has_night_chat = bool(mods.get("has_night_chat")) or bool(_d(run.get("protocol_effects")).get("has_night_chat")) or any("宏观调整" in str(p) for p in _l(run.get("run_protocols")))
+    calc_cap = get_stream_max_people(run, db)
+    max_p = ui_cap if 1 <= ui_cap <= 4 else calc_cap
+    has_night_chat = bool(mods.get("has_night_chat")) or any(
+        "宏观调整" in str(p) and _i(_d(_d(run.get("protocol_details")).get(str(p))).get("level"), 10) >= 10
+        for p in _l(run.get("run_protocols"))
+    )
 
     members: list[str] = []
     for m in _l(run.get("members")):
@@ -414,12 +423,15 @@ def solve_schedule_plan(
             continue
         idx_ex = next((i for i, x in enumerate(cached_streams) if _s(x.get("title")) == tt), None)
         if idx_ex is None:
-            cached_streams.append(dict(st_d))
+            new_st = dict(st_d)
+            new_st["from_ocr"] = True
+            cached_streams.append(new_st)
         else:
             merged_st = dict(cached_streams[idx_ex])
             for mk, mv in st_d.items():
                 if mv and (mk not in merged_st or not merged_st[mk] or mk in ("is_hot", "fans", "pt", "reqs")):
                     merged_st[mk] = mv
+            merged_st["from_ocr"] = True
             cached_streams[idx_ex] = merged_st
 
     # Hard cap daily cached streams to at most 3 entries (a day only ever offers 3 streams)
@@ -551,7 +563,9 @@ def solve_schedule_plan(
                 dc_bonus += 45
             else:
                 dc_bonus += 20
-        fp_sum = int(round(st["fans"] * stream_fans_mult * hot_exp_mult)) + int(round(st["pts"] * stream_pt_mult)) + dc_bonus * 10
+        fp_fans = st["fans"] * hot_exp_mult if st.get("from_ocr") else st["fans"] * stream_fans_mult * hot_exp_mult
+        fp_pts = st["pts"] if st.get("from_ocr") else st["pts"] * stream_pt_mult
+        fp_sum = int(round(fp_fans)) + int(round(fp_pts)) + dc_bonus * 10
         w_ex, l_ex, s_ex = st["extra"]
         for l_mask, t_mask, dp, ep, th, nc, cr, sr_cnt, sum_ep, max_ep, sq_ep in combos:
             tt = l_tal_cache[l_mask]
@@ -599,8 +613,10 @@ def solve_schedule_plan(
         host_txt = f"主持:{_short(members[anch])} " if (anch >= 0 and any(st["extra"])) else ""
         drop_txt = f" +送【{st['drop_card']}】" if st.get("drop_card") else ""
         hot_tag = "[火爆+30%粉]" if best.get("hot_now") else ""
-        adj_fans = int(round(st["fans"] * stream_fans_mult * (1.30 if best.get("hot_now") else 1.0))) if (st["fans"] and not _l(sch_streams)) else int(round(st["fans"] * (1.30 if best.get("hot_now") else 1.0)))
-        adj_pts = int(round(st["pts"] * stream_pt_mult)) if (st["pts"] and not _l(sch_streams)) else st["pts"]
+        hot_mult = 1.30 if best.get("hot_now") else 1.0
+        already_buffed = bool(st.get("from_ocr")) or bool(_l(sch_streams))
+        adj_fans = int(round(st["fans"] * hot_mult)) if already_buffed else int(round(st["fans"] * stream_fans_mult * hot_mult))
+        adj_pts = st["pts"] if already_buffed else int(round(st["pts"] * stream_pt_mult))
         if best["met"]:
             lines.append(f"【直播人选】(已扫{len(cached_streams)}场) 开【{st['title']}】{hot_tag} {host_txt}参播:{'+'.join(live_names)} (粉+{adj_fans}/PT+{adj_pts}/压+{stream_d}){drop_txt}")
         else:
