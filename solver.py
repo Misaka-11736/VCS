@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.2 deterministic local tactical solver (pure stdlib, < 45 ms)."""
+"""VCS v1.1.4 deterministic local tactical solver (pure stdlib, < 45 ms)."""
 
 from __future__ import annotations
 
@@ -1831,6 +1831,7 @@ def solve_tactics(
     if scene == "STORY_OR_BATTLE":
         return {
             "scene": "STORY_OR_BATTLE",
+            "story_kind": _s(ss.get("story_kind")) or "explicit",
             "title": "剧情/战斗演出中",
             "lines": [],
             "grid_lines": [],

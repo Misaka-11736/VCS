@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.0 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
+"""VCS v1.1.4 pure-local offline vision extractor (PP-OCRv5 ONNX + NumPy/PIL).
 
 Pure-local offline vision extractor built solely on onnxruntime, NumPy, and Pillow.
 Designed for both clean screenshots and real laptop photos (16:9, 16:10, 21:9,
@@ -705,90 +705,194 @@ def _find_white_square_tiles(
     return out
 
 
-def _classify_scene(boxes: list[dict[str, Any]], full_text: str, entities: dict[str, list[str]], mean_lum: float = 0.0) -> str:
+def _compute_color_saturation(arr: np.ndarray) -> tuple[float, float]:
+    """Compute (mean HSV saturation, fraction with sat > 0.35) on a 4x subsampled RGB array."""
+    if arr.size == 0 or arr.ndim != 3 or arr.shape[2] < 3:
+        return 0.0, 0.0
+    sub = arr[::4, ::4, :3].astype(np.float32)
+    mx = sub.max(axis=2)
+    mn = sub.min(axis=2)
+    sat = np.where(mx > 1e-3, (mx - mn) / np.maximum(mx, 1.0), 0.0)
+    return float(sat.mean()), float((sat > 0.35).mean())
+
+
+def _classify_scene(
+    boxes: list[dict[str, Any]],
+    full_text: str,
+    entities: dict[str, list[str]],
+    mean_lum: float = 0.0,
+    sat_mean: float = 0.0,
+    high_sat_frac: float = 0.0,
+) -> str:
+    scene, _ = _classify_scene_detail(
+        boxes, full_text, entities,
+        mean_lum=mean_lum, sat_mean=sat_mean, high_sat_frac=high_sat_frac,
+    )
+    return scene
+
+
+def _classify_scene_detail(
+    boxes: list[dict[str, Any]],
+    full_text: str,
+    entities: dict[str, list[str]],
+    mean_lum: float = 0.0,
+    sat_mean: float = 0.0,
+    high_sat_frac: float = 0.0,
+) -> tuple[str, str]:
     # Reject OS overlays (e.g. Windows Start Menu) covering the game window
     if ("搜索应用" in full_text) or ("已固定" in full_text and "最近使用" in full_text):
-        return "UNKNOWN"
+        return "UNKNOWN", ""
+    ft_up = full_text.upper()
     has_shop = any(k in full_text for k in ("心得商店", "剩余刷新", "确认交易", "待购买", "重置购买"))
-    has_core_ui = any(k in full_text for k in ("可解锁格子数", "装备心得", "更换机体", "保存并退出", "COACHOPERAT", "芯盒特性", "切换芯盒", "骑士直觉", "区域联动", "三段论", "三位一体", "初心共鸣"))
+    has_core_ui = any(k in full_text for k in ("可解锁格子数", "装备心得", "更换机体", "保存并退出", "芯盒特性", "切换芯盒", "骑士直觉", "区域联动", "三段论", "三位一体", "初心共鸣"))
     has_box_name = any(cb in full_text for cb in entities["core_boxes"])
     header_text = "".join(b["clean"] for b in boxes if b["ry"] < 0.22)
     is_tb_header = ("团队看板" in header_text or "TEAMBOARD" in header_text)
     is_tb = ("参赛队伍" in full_text or "养成状态加成" in full_text or is_tb_header)
     is_record_subtab = ("团队信念加成" in full_text) or ("印象" in full_text and any("参赛记录" in b["clean"] and "评分更高" not in b["clean"] for b in boxes))
+    has_tactical_ui = (
+        has_shop
+        or has_core_ui
+        or has_box_name
+        or is_tb
+        or is_record_subtab
+        or any(
+            k in full_text
+            for k in (
+                "战斗风格", "切换风格", "今日行程", "协议技能装备详情", "可装备协议技能",
+                "组建队伍", "命运链接", "招募规则", "突破预览", "选择选手", "上阵选手",
+                "中继空间", "协议详情", "主要技能", "补充技能", "提升星级",
+                "完成安排", "今日安排", "直播要求", "体能训练", "策略训练", "表演训练",
+                "升级效果预览", "心得卡升级限制", "进入比赛", "前往比赛", "购买心得", "心得升级",
+                "准备出发", "选择日程", "安排日程", "开始日程", "选择同行", "同行伙伴", "结伴同行",
+                "获得心得", "战斗评分", "敌方阵容", "上场策略", "对手情报", "对抗判定",
+            )
+        )
+        or any(k in ft_up for k in ("RELAYSPACE", "ROLERECRUIT", "MATCHDAY"))
+        or ("比赛日" in full_text and not is_tb_header)
+        or ("出发" in full_text and "修改" in full_text and any(k in full_text for k in ("参赛记录", "挑战等级")))
+    )
 
     if any(k in full_text for k in ("战斗风格", "切换风格")):
-        return "COMBAT_STYLE"
+        return "COMBAT_STYLE", ""
     if any(b["ry"] < 0.20 and "今日行程" in b["clean"] for b in boxes):
-        return "TODAY_ITINERARY"
+        return "TODAY_ITINERARY", ""
     if ("协议技能装备详情" in full_text) or ("可装备协议技能" in full_text) or (not is_tb and "技能容量占用" in full_text and ("已装备" in full_text or "稀有度" in full_text)):
-        return "PROTOCOL_EQUIP"
+        return "PROTOCOL_EQUIP", ""
     if is_tb and "养成状态加成" in full_text:
-        return "TEAM_BOARD"
+        return "TEAM_BOARD", ""
     if is_record_subtab:
-        return "TEAM_BOARD_SUBTAB"
+        return "TEAM_BOARD_SUBTAB", ""
     if ("出发" in full_text and "修改" in full_text) and any(k in full_text for k in ("中继空间", "参赛记录", "挑战等级")):
-        return "PRE_RUN_OVERVIEW"
+        return "PRE_RUN_OVERVIEW", ""
     if any(k in full_text for k in ("组建队伍", "名选手")) or ("完成选择" in full_text and "查看详情" in full_text):
-        return "PRE_RUN_ROSTER"
+        return "PRE_RUN_ROSTER", ""
     if not is_tb and any(k in full_text for k in ("命运链接", "招募规则", "突破预览", "ROLERECRUIT", "选择选手", "上阵选手")):
-        return "PRE_RUN_ROSTER"
+        return "PRE_RUN_ROSTER", ""
     if not is_tb and any(k in full_text for k in ("中继空间", "RELAYSPACE")) and not has_core_ui:
-        return "PRE_RUN_RELAY"
+        return "PRE_RUN_RELAY", ""
     if not is_tb and any(k in full_text for k in ("协议详情", "主要技能", "补充技能", "提升星级")):
-        return "PROTOCOL_WAREHOUSE"
+        return "PROTOCOL_WAREHOUSE", ""
     if any(k in full_text for k in ("完成安排", "今日安排", "直播要求", "烤棉花糖", "演奏回", "清唱专场")):
-        return "CHAR_SCHEDULE"
+        return "CHAR_SCHEDULE", ""
     if any(k in full_text for k in ("体能训练", "策略训练", "表演训练")) and not is_tb:
-        return "CHAR_SCHEDULE"
+        return "CHAR_SCHEDULE", ""
     if has_shop:
-        return "SHOP_CORE_BOX"
+        return "SHOP_CORE_BOX", ""
+
+    # Explicit live 3D combat / battle-loading / ultimate cut-in (strictly gated off tactical UIs)
+    if not has_tactical_ui:
+        has_left_detail = any(b["rx"] < 0.12 and b["ry"] < 0.15 and "详情" in b["clean"] for b in boxes)
+        has_right_detail = any(b["rx"] > 0.88 and b["ry"] < 0.15 and "详情" in b["clean"] for b in boxes)
+        has_top_left_back = any(b["rx"] < 0.16 and b["ry"] < 0.10 and "返回" in b["clean"] for b in boxes)
+        top_center_text = "".join(b["clean"] for b in boxes if 0.42 <= b["rx"] <= 0.58 and b["ry"] < 0.13)
+        has_bo3_score = bool(re.search(r"[0-2□口]\s*[:：]\s*[0-2]", top_center_text))
+        is_live_combat = (
+            (has_left_detail and has_right_detail)
+            or (has_bo3_score and not has_top_left_back)
+            or any(
+                k in ft_up
+                for k in (
+                    "BATTLESYSTEM", "READYTOFIGHT", "YTOFIGHTREAD",
+                    "IN-ACTION", "IH-ACTION", "V-TYPE.TEAM",
+                )
+            )
+            or ("COMBAT" in ft_up and "READY" in ft_up)
+            or ("BATTLE" in ft_up and "MODULE" in ft_up)
+            or ("PERFE" in ft_up and ("VICTORY" in ft_up or "VIGTORY" in ft_up))
+            or any(k in full_text for k in ("正在连接赛场服务器", "正在加载战术指导系统"))
+            or (
+                len(boxes) <= 6
+                and any(b["rx"] > 0.65 and ("启动！" in b["clean"] or "破防时" in b["clean"]) for b in boxes)
+            )
+        )
+        if is_live_combat:
+            return "STORY_OR_BATTLE", "explicit"
+
     if has_core_ui or has_box_name:
         if any(k in full_text for k in ("待购买", "买入", "回收")):
-            return "SHOP_CORE_BOX"
-        return "CORE_BOX"
-    if (re.search(r"R[0O]UND\s*\.?\s*[123]", full_text, re.I) and any(k in full_text for k in ("爆点", "POSITION", "RATING", "破招", "格挡", "会心", "闪避"))):
-        return "QUEUE_STRATEGY"
+            return "SHOP_CORE_BOX", ""
+        return "CORE_BOX", ""
+    if (
+        (
+            re.search(r"R[0O][UIH1lN]{1,3}D\s*[\.\-]?\s*[123]", full_text, re.I)
+            and any(k in ft_up for k in ("爆点", "POSITION", "POSTON", "POSTIN", "POSMON", "RATING", "破招", "格挡", "会心", "闪避", "对抗判定"))
+        )
+        or ("爆点" in full_text and "对抗判定" in full_text)
+    ):
+        return "QUEUE_STRATEGY", ""
     if any(k in full_text for k in ("队列", "敌方阵容", "上场策略", "对手情报")) and "保存并退出" not in full_text:
-        return "QUEUE_STRATEGY"
-    if any(k in full_text for k in ("比赛结算", "本场mvp", "挑战成功", "挑战失败")):
-        return "SETTLEMENT"
+        return "QUEUE_STRATEGY", ""
+    if (
+        any(k in full_text for k in ("比赛结算", "挑战成功", "挑战失败", "战斗评分"))
+        or "本场MVP" in ft_up
+        or ("MVP" in ft_up and any(k in full_text for k in ("总伤害", "触发技能", "对抗信息", "本场")))
+    ):
+        return "SETTLEMENT", ""
     if any(k in full_text for k in ("选择同行", "同行伙伴", "结伴同行")):
-        return "COMPANION_PICK"
+        return "COMPANION_PICK", ""
     if not is_tb and any(b["ry"] < 0.16 and "协议" in b["clean"] for b in boxes):
-        return "PROTOCOL_WAREHOUSE"
+        return "PROTOCOL_WAREHOUSE", ""
     if any(k in full_text for k in ("升级效果预览", "心得卡升级限制")):
-        return "CARD_UPGRADE"
+        return "CARD_UPGRADE", ""
     if any(k in full_text for k in ("进入比赛", "前往比赛", "购买心得", "心得升级", "MATCHDAY")) or ("比赛日" in full_text and not is_tb_header):
-        return "MATCH_DAY_BASE"
+        return "MATCH_DAY_BASE", ""
     if any(k in full_text for k in ("准备出发", "选择日程", "安排日程", "开始日程")) and not is_tb:
-        return "BASE_DAILY"
+        return "BASE_DAILY", ""
 
     # TEAM_BOARD vs TEAM_BOARD_SUBTAB
     if is_tb:
         stat_hits = sum(1 for b in boxes if any(k in b["clean"] for k in ("意志", "逻辑", "感知")))
         if stat_hits >= 4 or "养成状态加成" in full_text:
-            return "TEAM_BOARD"
-        return "TEAM_BOARD_SUBTAB"
+            return "TEAM_BOARD", ""
+        return "TEAM_BOARD_SUBTAB", ""
 
     if any(k in full_text for k in ("日程安排", "基地")):
-        return "BASE_DAILY"
+        return "BASE_DAILY", ""
     if any(k in full_text for k in ("登录", "开始游戏", "设置", "主菜单")):
-        return "OUTER_NON_TACTICAL"
+        return "OUTER_NON_TACTICAL", ""
 
-    ft_up = full_text.upper()
-    if (
-        any(k in ft_up for k in ("跳过剧情", "自动播放", "隐藏UI", "隐藏U", "已经历剧情跳过", "虚环超级联赛控制终端", "EMITSYSTEM"))
-        or ("回顾" in full_text and "隐藏" in full_text)
-        or ("CONNECTION" in ft_up and "CHRONOS" in ft_up)
-    ):
-        return "STORY_OR_BATTLE"
-    if (1 <= len(boxes) <= 7) and ("获得心得" not in full_text):
-        if any(re.search(r"^[^:：\d]{2,10}[:：].{2,}", b["clean"]) for b in boxes):
-            return "STORY_OR_BATTLE"
-    if len(boxes) <= 3 and mean_lum >= 14.0 and ("获得心得" not in full_text):
-        return "STORY_OR_BATTLE"
-    return "UNKNOWN"
+    if not has_tactical_ui:
+        avg_controls = sum(
+            1 for k in ("跳过", "自动", "回顾", "隐藏")
+            if any(b["rx"] > 0.72 and b["ry"] < 0.16 and b["clean"] == k for b in boxes)
+        )
+        if (
+            any(k in ft_up for k in ("跳过剧情", "自动播放", "隐藏UI", "已经历剧情跳过", "虚环超级联赛控制终端"))
+            or ("回顾" in full_text and "隐藏" in full_text)
+            or avg_controls >= 2
+            or ("CONNECTION" in ft_up and "CHRONOS" in ft_up)
+        ):
+            return "STORY_OR_BATTLE", "explicit"
+        if (
+            len(boxes) <= 3
+            and ("获得心得" not in full_text)
+            and (20.0 <= mean_lum <= 210.0)
+            and sat_mean >= 0.22
+            and high_sat_frac >= 0.25
+        ):
+            return "STORY_OR_BATTLE", "sparse_3d"
+    return "UNKNOWN", ""
 
 
 # ---------------------------------------------------------------------------
@@ -3664,7 +3768,11 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
     full_text = " ".join(b["clean"] for b in boxes)
 
     mean_lum = float(arr.mean()) if arr.size else 0.0
-    scene = _classify_scene(boxes, full_text, entities, mean_lum=mean_lum)
+    sat_mean, high_sat_frac = _compute_color_saturation(arr)
+    scene, story_kind = _classify_scene_detail(
+        boxes, full_text, entities,
+        mean_lum=mean_lum, sat_mean=sat_mean, high_sat_frac=high_sat_frac,
+    )
     top_bar = _parse_top_bar(boxes, full_text)
     objectives = _parse_objectives(arr, boxes)
     dropped_cards: list[dict[str, Any]] = []
@@ -3679,6 +3787,7 @@ def extract_screen_state(img: Image.Image, known_entities: dict[str, Any] | None
 
     state: dict[str, Any] = {
         "scene": scene,
+        "story_kind": story_kind,
         "elapsed_ms": 0.0,
         "top_bar": top_bar,
         "objectives": objectives,

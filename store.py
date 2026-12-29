@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.3 local game knowledge base & current-run persistence (pure stdlib)."""
+"""VCS v1.1.4 local game knowledge base & current-run persistence (pure stdlib)."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def app_dir() -> str:
     return os.path.dirname(os.path.abspath(__file__))
 
 
-APP_VERSION = "1.1.3"
+APP_VERSION = "1.1.4"
 
 
 def bump_version_base10(ver: str) -> str:

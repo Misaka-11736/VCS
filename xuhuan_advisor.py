@@ -1,4 +1,4 @@
-"""VCS v1.1.3 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
+"""VCS v1.1.4 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环).
 
 Read-only F8 Auto Sync / F9 Snapshot + 58-Card Shape Vision + Multi-Copy Solver + Auto-Collapse on Story/Battle.
 Zero network calls, zero memory reads, zero input simulation.
@@ -85,6 +85,9 @@ obs_capture_mode = False
 _overlay_screen_rect: tuple[int, int, int, int] | None = None
 _last_capture_viewport: dict = {}
 _last_render_sig: tuple | None = None
+_auto_collapsed_active = False
+_story_manual_override = False
+_sparse_story_streak = 0
 _stop_event = threading.Event()
 _force_auto_rescan = threading.Event()
 
@@ -946,19 +949,27 @@ class Overlay(QWidget):
         self.move(*_clamp_pos(tx, self.y(), self.width(), self.height(), avail))
 
     def toggle_collapse(self) -> None:
+        global _auto_collapsed_active, _story_manual_override, _last_render_sig
+        if self.collapsed and self._auto_collapsed:
+            _story_manual_override = True
+            _last_render_sig = None
+            _force_auto_rescan.set()
         self._auto_collapsed = False
+        _auto_collapsed_active = False
         self.collapsed = not self.collapsed; self._sync_height()
 
     def set_auto_collapsed(self, active: bool) -> None:
+        global _auto_collapsed_active
         if active:
-            self.board_widget.set_layout_data(None)
             if not self.collapsed:
                 self._auto_collapsed = True
+                _auto_collapsed_active = True
                 self.collapsed = True
                 self._sync_height()
         else:
             if self._auto_collapsed:
                 self._auto_collapsed = False
+                _auto_collapsed_active = False
                 self.collapsed = False
                 self._sync_height()
 
@@ -1118,7 +1129,7 @@ def _auto_tile_diff(a: np.ndarray, b: np.ndarray) -> tuple[float, int]:
 
 
 def solve_local(mode: str, bridge: Bridge, is_auto: bool = False) -> None:
-    global busy, _last_render_sig
+    global busy, _last_render_sig, _story_manual_override, _sparse_story_streak
     try:
         if not is_ocr_ready():
             if not is_auto:
@@ -1169,6 +1180,13 @@ def solve_local(mode: str, bridge: Bridge, is_auto: bool = False) -> None:
 
         if res.get("auto_collapse"):
             if is_auto:
+                if _story_manual_override:
+                    return
+                story_kind = str(res.get("story_kind") or "explicit")
+                if story_kind == "sparse_3d" and not _auto_collapsed_active:
+                    _sparse_story_streak += 1
+                    if _sparse_story_streak < 2:
+                        return
                 _last_render_sig = ("STORY_OR_BATTLE",)
                 bridge.auto_collapse_sig.emit(True)
                 return
@@ -1178,8 +1196,14 @@ def solve_local(mode: str, bridge: Bridge, is_auto: bool = False) -> None:
                  "grid_lines": [], "board_layout": None, "elapsed_ms": total_ms})
             return
 
+        _sparse_story_streak = 0
+        if scene != "UNKNOWN":
+            _story_manual_override = False
+
         if res.get("skip") or (not lines and not grid_lines):
             if is_auto:
+                if _auto_collapsed_active and scene != "UNKNOWN":
+                    bridge.auto_collapse_sig.emit(False)
                 return
             bridge.result_sig.emit(
                 {"scene": scene, "title": title,
@@ -1238,7 +1262,7 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
     last_scan_ts = 0.0
     last_click_ts = 0.0
     stable_ticks = 0
-    motion_ticks = 0
+    unsettled_ticks = 0
     did_initial_scan = False
     while not _stop_event.is_set():
         time.sleep(0.15)
@@ -1247,15 +1271,12 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
             continue
         if not is_ocr_ready():
             continue
-        # Pause & auto-collapse when game window exists and user alt-tabbed to desktop/IDE/Start Menu
+        # Quietly pause auto-OCR when user alt-tabbed / used Win+Shift+S; NEVER fake-collapse as 播片收起
         try:
             gh_now = find_game_hwnd()
             if gh_now and not is_game_foreground(int(overlay_ref.winId())):
                 stable_ticks = 0
-                motion_ticks = 0
-                if not overlay_ref.collapsed:
-                    _last_render_sig = None
-                    bridge.auto_collapse_sig.emit(True)
+                unsettled_ticks = 0
                 continue
         except Exception:
             pass
@@ -1281,6 +1302,7 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
             last_analyzed_grid = cur_grid
             last_scan_ts = now
             stable_ticks = 0
+            unsettled_ticks = 0
             bridge.trigger.emit("auto", True)
             continue
         if prev_grid is None:
@@ -1290,28 +1312,37 @@ def auto_watch_loop(bridge: Bridge, overlay_ref) -> None:
         step_diff, step_changed = _auto_tile_diff(cur_grid, prev_grid)
         prev_grid = cur_grid
         if step_diff < 2.2 and step_changed <= 2:
-            motion_ticks = 0
+            unsettled_ticks = 0
             stable_ticks += 1
             if overlay_ref._auto_collapsed:
                 _last_render_sig = None
         else:
-            # Require sustained full-screen motion (avoid collapsing on character wave animations / brief UI transitions)
-            if step_changed >= 32 or step_diff >= 7.5:
-                motion_ticks += 1
-                if motion_ticks >= 8 and not overlay_ref.collapsed:
-                    _last_render_sig = None
-                    bridge.auto_collapse_sig.emit(True)
-            else:
-                motion_ticks = 0
+            # Never blindly collapse on pixel motion; run OCR once after sustained motion to distinguish combat vs scrolling
             stable_ticks = 0
+            unsettled_ticks += 1
+            if unsettled_ticks >= 10 and not overlay_ref._auto_collapsed and (now - last_scan_ts) >= 1.5:
+                unsettled_ticks = 0
+                last_analyzed_grid = cur_grid
+                last_scan_ts = now
+                bridge.trigger.emit("auto", True)
             continue
         need_ticks = 1 if (now - last_click_ts) <= 1.2 else 2
-        if stable_ticks < need_ticks or (now - last_scan_ts) < 0.30:
+        if stable_ticks < need_ticks:
             continue
         if last_analyzed_grid is not None:
             ana_diff, ana_changed = _auto_tile_diff(cur_grid, last_analyzed_grid)
-            if ana_diff < 2.8 and ana_changed < 2:
+            same_as_last = ana_diff < 2.8 and ana_changed < 2
+            if overlay_ref._auto_collapsed:
+                min_cd = 0.80 if same_as_last else 0.30
+                if (now - last_scan_ts) < min_cd:
+                    continue
+            elif _sparse_story_streak == 1:
+                if (now - last_scan_ts) < 0.60:
+                    continue
+            elif (now - last_scan_ts) < 0.30 or same_as_last:
                 continue
+        elif (now - last_scan_ts) < 0.30:
+            continue
         last_analyzed_grid = cur_grid
         last_scan_ts = now
         stable_ticks = 0
@@ -1323,7 +1354,7 @@ def main() -> None:
     sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
     sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.113")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.114")
     except Exception:
         pass
 
