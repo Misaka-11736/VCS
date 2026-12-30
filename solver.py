@@ -553,15 +553,21 @@ def _solve_shop(ss, db, run, t0):
     if not cb_r.get("members_synced"):
         lines.append("【未扫队伍】请先点底栏【参赛队伍】同步属性（当前按空位粗估）")
     buy_line = f"【买】{'、'.join(picks)}" if picks else "【买】当前商品均不涨战力或PT不足，不买省PT（可刷新或去升级核心卡）"
-    if not pt_known and paid_pool:
+    if not pt_known and (paid_pool or unknown_price_cnt > 0 or any(it not in free for it in items)):
         buy_line += "（PT待确认，请核对右上角余额）"
     if unknown_price_cnt > 0:
         buy_line += f"（另有{unknown_price_cnt}张卡价格待识别）"
     lines.append(buy_line)
 
-    # Safe sell advice: only when board is truly full at kv, and card is unused even at kv+4, green LV1 no-trait.
+    # Safe sell advice: only when past early fighter-filling stage (kv>=12), board is truly full,
+    # and card is unused even at kv+4, green LV1 no-trait.
     placed_cids = {str(cp.get("cid")) for cp in cb_r.get("card_placements") or ()}
-    board_full = len(placed_cids) < len(base_sp) and cb_r["unlock_k_target"] == len(cb_r["unlock_order"])
+    board_full = (
+        kv >= 12
+        and len(placed_cids) > 0
+        and len(placed_cids) < len(base_sp)
+        and cb_r["unlock_k_target"] == len(cb_r["unlock_order"])
+    )
     sells: list[str] = []
     if board_full:
         cb_plus = solve_core_box(
