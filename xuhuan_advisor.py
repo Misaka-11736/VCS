@@ -29,7 +29,7 @@ _AC = {"破招": ("#451A03", "#F59E0B"), "格挡": ("#2E1065", "#8B5CF6"), "会�
 _STYLE_CHAR = {"破招": "破", "格挡": "格", "会心": "会", "闪避": "闪"}
 _MAX_MEMBERS = 5
 _FRAME_GRID_W, _FRAME_GRID_H = 32, 18
-_UI_FONT_STACK = "'Microsoft YaHei UI','Segoe UI',sans-serif"
+_UI_FONT_STACK = "'Microsoft YaHei UI','Segoe UI','Segoe UI Symbol',sans-serif"
 _ET = ("chrome", "edge", "firefox", "brave", "opera", "vscode", "visual studio", "cursor", "antigravity", "pycharm", "notepad", "explorer", "资源管理器")
 _EC = {"chrome_widgetwin_1", "chrome_widgetwin_0", "mozillawindowclass", "cabinetwclass", "explorewclass", "progman", "workerw",
        "shell_traywnd", "txguifoundation", "qt5qwindowicon", "qt6qwindowicon", "notepad", "consolewindowclass", "applicationframewindow"}
@@ -243,7 +243,9 @@ def format_result_html(scene: str, lines: list[str], grid_lines: list[str], elap
     if grid_html := _format_grid_table_html(grid_lines, ac):
         parts.append(grid_html)
     rows = [_HL.sub(lambda m: f'<span style="color:{hl};font-weight:600;">{m[0]}</span>',
-                    html.escape(s if s.startswith("▸") else f"▸ {s}")).replace("⚠", '<span style="color:#FF4D6D;">⚠\uFE0E</span>')
+                    html.escape(s if s.startswith("▸") else f"▸ {s}"))
+            .replace("▸", f'<span style="font-family:\'Segoe UI Symbol\',sans-serif;">▸</span>')
+            .replace("⚠", '<span style="color:#FF4D6D;">⚠\uFE0E</span>')
             for x in lines if (s := str(x or "").strip())]
     if rows: parts.append(f'<p style="line-height:138%;margin:0;color:#F1F5F9;">{"<br>".join(rows)}</p>')
     return "".join(parts) or '<p style="margin:0;"></p>'
@@ -527,6 +529,8 @@ def _normalize_tutorial_html(body: str) -> str:
     txt = txt.replace("➔", "→")
     if "↺" in txt and "新开一局" not in txt:
         txt = txt.replace("↺", "↺（新开一局）")
+    txt = txt.replace("↺", '<span style="font-family:\'Segoe UI Symbol\',sans-serif;">↺</span>')
+    txt = txt.replace("▸", '<span style="font-family:\'Segoe UI Symbol\',sans-serif;">▸</span>')
     wrap_css = (
         f"background:#0B101D;color:#E2E8F0;font-family:{_UI_FONT_STACK};"
         "font-size:12px;line-height:150%;"
@@ -820,11 +824,12 @@ class CoreBoxBoardWidget(QWidget):
                     at, (bgc, bdc) = str(cp.get("attr") or ""), _AC.get(str(cp.get("attr") or ""), ("#1E293B", "#38BDF8"))
                     is_sp = bool(cp.get("special")) or s
                     _drect(p, rc, QColor(bgc), "#FACC15" if is_sp and not a else ("#00F0FF" if a else bdc), 1.8 if a else 1.2)
-                    _dtxt(p, QRectF(rc.x() + (6 if is_sp else 0), rc.y() + 2, cw - (6 if is_sp else 0), ch * 0.52), str(cp.get("name") or "")[:5], "#FFF", 7)
+                    pad_l = 9.5 if is_sp else 0.0
+                    _dtxt(p, QRectF(rc.x() + pad_l, rc.y() + 2, cw - pad_l - (1.0 if is_sp else 0.0), ch * 0.52), str(cp.get("name") or "")[:5], "#FFF", 7)
                     _dtxt(p, QRectF(rc.x(), rc.y() + ch * 0.5, cw, ch * 0.45), f"★{int(cp.get('stars') or 0)}{at[:1]}", "#FDE047", 7, "Consolas")
                     if is_sp:
                         dm = QPainterPath()
-                        dx, dy, dr = rc.x() + 5.5, rc.y() + 5.5, 3.6
+                        dx, dy, dr = rc.x() + 5.0, rc.y() + 5.5, 3.0
                         dm.moveTo(dx, dy - dr)
                         dm.lineTo(dx + dr, dy)
                         dm.lineTo(dx, dy + dr)
@@ -878,6 +883,7 @@ class Overlay(_DragMixin, QWidget):
                                      ("close_btn", "×", 18, "退出(Ctrl+F12)", on_close, _RD)):
             setattr(self, at, _btn(tx, cb, q, (w, 18), tp))
             hr_it.append(getattr(self, at))
+        self.reset_btn.setStyleSheet(_BQ.replace("'Microsoft YaHei UI'", "'Segoe UI Symbol','Microsoft YaHei UI'") % ("rgba(100,116,139,32)", "#CBD5E1", "rgba(100,116,139,95)") + _HV)
         _lay(QHBoxLayout, self.header, sp=3, items=hr_it)
         dg = _cfg(_lay(QGridLayout, self.drawer), setHorizontalSpacing=6, setVerticalSpacing=4)
         self.pills = {k: _StatePill(k, t, on_edit, on_clear) for k, t in RUN_STATE_META}
@@ -896,9 +902,9 @@ class Overlay(_DragMixin, QWidget):
         self.scroll_area.setFixedWidth(CW)
         self.scroll_area.viewport().setAutoFillBackground(False)
         self.scroll_area.setWidget(self.label)
-        ft = _lbl('<span style="color:#94A3B8;font:10px Consolas;">[F8]自动 [F9]快照 [F10]隐身 [F11]折叠</span>',
-                  "border-top:1px solid rgba(100,116,139,65);padding-top:4px;")
-        _lay(QVBoxLayout, self.body, (0, 4, 0, 0), 5, (self.drawer, self.board_widget, self.scroll_area, ft))
+        self.footer = _lbl('<span style="color:#94A3B8;font:10px Consolas;">[F8]自动 [F9]快照 [F10]隐身 [F11]折叠</span>',
+                             "border-top:1px solid rgba(100,116,139,65);padding-top:4px;")
+        _lay(QVBoxLayout, self.body, (0, 4, 0, 0), 5, (self.drawer, self.board_widget, self.scroll_area, self.footer))
         _lay(QVBoxLayout, self, (12, 7, 10, 8), 3, (self.header, self.body))
         self._tm = QTimer(self)
         self._tm.timeout.connect(self._tick)
@@ -939,24 +945,55 @@ class Overlay(_DragMixin, QWidget):
             hl = self.label.heightForWidth(lbl_w)
             content_h = max(28, (hl if hl >= 0 else self.label.sizeHint().height()) + 4)
             self.label.setMinimumHeight(content_h)
-            overhead_h = 46
+            # Measure real overhead so scroll_area never overlaps the footer.
+            self.header.layout().activate()
             if self.pills_expanded:
+                self.drawer.layout().activate()
                 self.drawer.adjustSize()
-                overhead_h += max(56, self.drawer.sizeHint().height() + 5)
+            outer_m = (12, 7, 10, 8)
+            outer_sp = 3
+            body_sp = 5
+            hdr_h = max(self.header.sizeHint().height(), self.header.minimumSizeHint().height(), 20)
+            ftr_h = max(self.footer.sizeHint().height(), self.footer.minimumSizeHint().height(), 18)
+            vis_body_items = 2  # scroll_area + footer
+            extra_h = 0
+            if self.pills_expanded:
+                vis_body_items += 1
+                extra_h += max(self.drawer.sizeHint().height(), self.drawer.height(), 56)
             if self.board_widget.isVisible():
-                overhead_h += self.board_widget.height() + 5
+                vis_body_items += 1
+                extra_h += self.board_widget.height()
+            body_margins_v = 4
+            overhead_h = (
+                outer_m[1] + outer_m[3] + outer_sp
+                + hdr_h + ftr_h + body_margins_v
+                + body_sp * (vis_body_items - 1)
+                + extra_h + 6
+            )
             max_win_h = max(240, av.height() - 40)
-            max_scroll_h = max(72, max_win_h - overhead_h)
+            max_scroll_h = max(48, max_win_h - overhead_h)
             scroll_h = min(content_h, max_scroll_h)
             self.scroll_area.setFixedHeight(scroll_h)
-            need_sb = content_h > max_scroll_h
+            need_sb = content_h > scroll_h
             self.scroll_area.setVerticalScrollBarPolicy(
                 Qt.ScrollBarPolicy.ScrollBarAlwaysOn if need_sb else Qt.ScrollBarPolicy.ScrollBarAlwaysOff
             )
             self.body.layout().activate()
             self.layout().activate()
-            w, m, txt = HUD_W, (12, 7, 10, 8), "收起"
-            h = max(150 if self.pills_expanded else 92, min(self.layout().sizeHint().height() + 4, max_win_h))
+            total_hint_h = self.layout().sizeHint().height() + 4
+            if total_hint_h > max_win_h and scroll_h > 48:
+                shrink = total_hint_h - max_win_h
+                scroll_h = max(48, scroll_h - shrink)
+                self.scroll_area.setFixedHeight(scroll_h)
+                need_sb = content_h > scroll_h
+                self.scroll_area.setVerticalScrollBarPolicy(
+                    Qt.ScrollBarPolicy.ScrollBarAlwaysOn if need_sb else Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+                )
+                self.body.layout().activate()
+                self.layout().activate()
+                total_hint_h = self.layout().sizeHint().height() + 4
+            w, m, txt = HUD_W, outer_m, "收起"
+            h = max(150 if self.pills_expanded else 92, min(total_hint_h, max_win_h))
         _cfg(self.collapse_btn, setText=txt)
         _cfg(self.layout(), setContentsMargins=m)
         _cfg(self, setFixedSize=(w, h), move=_clamp(lx if self.dock_side == "left" else rx - w, ty, w, h, av))
@@ -997,8 +1034,9 @@ class Overlay(_DragMixin, QWidget):
         self.label.setText(format_result_html(scene, lines, [], None, self.mode))
         self._sync()
     def set_result(self, res: dict) -> None:
+        global _auto_collapsed_active
         if res.get("auto_collapse"): return self.set_auto_collapsed(True)
-        if self._auto_collapsed: self._auto_collapsed = self.collapsed = False
+        if self._auto_collapsed: self._auto_collapsed = _auto_collapsed_active = self.collapsed = False
         gl = [] if self.board_widget.set_layout_data(res.get("board_layout")) else [str(x) for x in (res.get("grid_lines") or []) if str(x).strip()]
         ti, lns = str(res.get("title") or res.get("scene") or "战术建议"), [str(x) for x in (res.get("lines") or []) if str(x).strip()]
         self.label.setText(format_result_html(ti, lns, gl, res.get("elapsed_ms"), self.mode))

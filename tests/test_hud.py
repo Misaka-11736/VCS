@@ -160,22 +160,36 @@ class HudTests(unittest.TestCase):
                 self.assertFalse(fb["obs_capture_mode"])
 
     def test_u06_scroll_area_for_long_content(self) -> None:
+        from PySide6.QtCore import QRect
         ov = xa.Overlay(_noop, _noop, _noop, _noop, _noop, _noop, _noop)
         ov.pills_expanded = True
         long_lines = [f"【建议{i}】这是一条比较长的战术建议文本，用来测试短屏下滚动条是否正常出现且不裁切内容。" for i in range(1, 22)]
-        ov.set_result({"scene": "CHAR_SCHEDULE", "title": "日程规划", "lines": long_lines, "elapsed_ms": 12.0})
-        ov.show()
-        self.app.processEvents()
-        self.assertIsInstance(ov.scroll_area, QScrollArea)
-        self.assertFalse(ov.scroll_area.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents))
-        self.assertTrue(ov.label.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents))
-        # Height is bounded by screen available height.
-        av = xa._screen_geom_for(ov.x(), ov.y(), ov.width(), ov.height())
-        self.assertLessEqual(ov.height(), max(240, av.height() - 40))
-        if ov.label.height() > ov.scroll_area.height():
+        with mock.patch.object(xa, "_screen_geom_for", return_value=QRect(0, 0, 800, 800)):
+            ov.set_result({"scene": "CHAR_SCHEDULE", "title": "日程规划", "lines": long_lines, "elapsed_ms": 12.0})
+            ov.show()
+            self.app.processEvents()
+            self.assertIsInstance(ov.scroll_area, QScrollArea)
+            self.assertFalse(ov.scroll_area.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents))
+            self.assertTrue(ov.label.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents))
+            self.assertLessEqual(ov.height(), 760)
+            self.assertFalse(
+                ov.scroll_area.geometry().intersects(ov.footer.geometry()),
+                f"scroll_area {ov.scroll_area.geometry()} overlaps footer {ov.footer.geometry()}",
+            )
+            self.assertLess(ov.scroll_area.geometry().bottom(), ov.footer.geometry().top())
             self.assertEqual(ov.scroll_area.verticalScrollBarPolicy(), Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
             self.assertGreater(ov.scroll_area.verticalScrollBar().maximum(), 0)
-        ov.hide()
+            ov.hide()
+
+    def test_v14_set_result_clears_global_auto_collapsed(self) -> None:
+        ov = xa.Overlay(_noop, _noop, _noop, _noop, _noop, _noop, _noop)
+        ov.set_auto_collapsed(True)
+        self.assertTrue(xa._auto_collapsed_active)
+        self.assertTrue(ov._auto_collapsed)
+        ov.set_result({"scene": "CORE_BOX", "title": "芯盒", "lines": ["ok"]})
+        self.assertFalse(ov._auto_collapsed)
+        self.assertFalse(ov.collapsed)
+        self.assertFalse(xa._auto_collapsed_active)
 
     def test_u09_no_double_brackets_in_banner(self) -> None:
         h1 = xa.format_result_html("【VCS v1.1.5 · 自动同步已开启】41 协议", ["正文"], [], None, "auto")
