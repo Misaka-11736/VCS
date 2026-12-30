@@ -1,45 +1,46 @@
 {
-  "version": "1.1.5",
+  "version": "1.1.6",
   "min_exe_version": "1.1.5",
-  "released_at": "2026-12-29T20:46:49+08:00",
-  "notes": "VCS v1.1.5 极速数据驱动与国内多源秒级自动热更新正式版",
+  "released_at": "2026-12-30T12:10:55+08:00",
+  "notes": "全面修复 v1.1.5 深度审查发现的核心问题：接入 RSA-2048 离线签名校验与单实例保护；修复商店价格/卡名/PT预算与 21:9/16:10/720p 全分辨率 OCR；重构确定性多起点芯盒求解器（《区域骑士》达 113★）；保护 SSR【奇迹杯】不被误卸并补齐 41 协议词条；直播要求图标精确识别；重构快速录入表单、滚动布局与 OBS 录屏位置记忆。",
   "release_url": "https://github.com/Misaka-11736/VCS/releases/latest",
   "files": {
     "store.py": {
-      "sha256": "f326deac5b7eaf5ace35085cb9555d5110325561633393162fc82afc0387ab1a",
-      "size": 27002
+      "sha256": "156f69903387a7ade90db2800350fab96e6249d4a7b8141fcd82a4effa99ab84",
+      "size": 34880
     },
     "ocr_engine.py": {
-      "sha256": "208040dd1eb7f1ab47ea61d4c6b57e128aa296ffda43ed5f85b28a1ebd989efc",
-      "size": 7842
+      "sha256": "9c9ef6f6f479c990eff0b3bafb8f6021729386efcf10686f25f31d9ceec72114",
+      "size": 8005
     },
     "vision_ocr.py": {
-      "sha256": "cdbc6a5701cc58807984fb3e20fb8888cbfe715bb99371547c54010e44afe5cf",
-      "size": 49243
+      "sha256": "aa9e63311c6aaeba2722b6f256aa2c9ed63ddbffa9207982303d314e33c7d197",
+      "size": 90688
     },
     "corebox_solver.py": {
-      "sha256": "3d7e7bb746e916fb945fcd8020ea3e3f6953ff2ee05328360504a05e917842c3",
-      "size": 22921
+      "sha256": "59a01aa0ba24f5dd2d260113ec1f0e0dda337ced6ff3ba59299f35378baa5377",
+      "size": 47209
     },
     "schedule_solver.py": {
-      "sha256": "e00209f6c4b567b10def839c3a2063abbf36cb0de3f66096fa18173cfd4a97d7",
-      "size": 23053
+      "sha256": "5cdf7c01ad8323f485e93e4aedcc7ab5f0dc9c196e8aa33908ed82e7fa847889",
+      "size": 32080
     },
     "solver.py": {
-      "sha256": "250d53a0bae53a31f6b5bc9577b9cd27b3e391df0c36f2900f73b9c25e485483",
-      "size": 26262
+      "sha256": "df9f10026ec1314bbcf6cba9d3b5ee497547254d3c930e15a372181abadb42bf",
+      "size": 48443
     },
     "xuhuan_advisor.py": {
-      "sha256": "fec0869d206a3f98afbfc7ab7a8b82b0af5d50d087c95a7ed0ad1b72ae30f9d3",
-      "size": 54567
+      "sha256": "fc53d74e4e6d2502eae69700cc409ba791005e7b365b4155881ed03294c7ae66",
+      "size": 87631
     },
     "updater.py": {
-      "sha256": "063dd2670df2fe69c5005f773f9419de56c3c4f653fa20eea39c55f61972f78c",
-      "size": 19520
+      "sha256": "843fe6df96d401f7a4d194ac422e3e8a39559a28e16fdd83178e555318777952",
+      "size": 30684
     },
     "gamedata.json": {
-      "sha256": "1f343e4752e3477eedae218eaf82f7168f9263f0cab5207dee009e7d45e77d01",
-      "size": 268404
+      "sha256": "fb7207cad4dca929ac06f018bf0bb7e4fe65edc9426c47b2d4bc5fd758c078c3",
+      "size": 262892
     }
-  }
+  },
+  "signature": "DoFGqpmEcNDGgMHmXMF0m72w2iiZCRFjXWcE8B1Hj81ZQdTV0u/O51yEqHf88BRmPoyHGoPhVsWfb76O5TLlmyDrGOODgX+RFpSqx9IyJUl+I56md2gqaJSWVqQjQ7IlU9OLvG4ggnPxZAyi7uTGsjX2o/FLDr+8on7AqKOD4hJK6Q8Oy6myHb8jA3IVyFgX8aNVmTraZMSYVqhic3qa59b/stgscLRVF7Twggdor9npywN5ydG4+x+cPVss5opqkE1BQ51H/KOOLmuF+lVpwQToHB2J0CPhVToDpN3kcVW+GVaSwQyaEbok43JDKIwOv2mlhdsDLHy6YMnysasToA=="
 }

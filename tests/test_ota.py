@@ -235,8 +235,9 @@ class TestVcsBootLoaderSecurity(unittest.TestCase):
             (hp / "store.py").write_bytes(payload)
             evil = hp / "evil_unlisted_vcs_test.py"
             evil.write_text("MARKER = 'boom'\n", encoding="utf-8")
+            hp_ver = f"{vcs_boot._ver_tuple(vcs_boot.BUNDLED_EXE_VERSION)[0]}.{vcs_boot._ver_tuple(vcs_boot.BUNDLED_EXE_VERSION)[1]}.{vcs_boot._ver_tuple(vcs_boot.BUNDLED_EXE_VERSION)[2] + 1}"
             manifest = _make_manifest(
-                version="1.1.6",
+                version=hp_ver,
                 files={"store.py": {"sha256": hashlib.sha256(payload).hexdigest()}},
                 signature="mocked",
             )
