@@ -365,11 +365,16 @@ class TestStreamDownloadAndPowerShellScript(unittest.TestCase):
                     f"err_log={el!r}"
                 )
 
+            ps_env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+            # GitHub Actions runs steps under pwsh (PS 7), whose PSModulePath leaks PS 7's
+            # Microsoft.PowerShell.Archive into powershell.exe 5.1 (causing 3-arg ExtractToDirectory error).
+            # Dropping PSModulePath lets powershell.exe 5.1 build its own clean default module path.
             res_fail = subprocess.run(
                 ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ps_fail)],
                 capture_output=True,
                 text=True,
                 errors="replace",
+                env=ps_env,
             )
             self.assertNotEqual(res_fail.returncode, 0, _fmt_ps_diag("ps_fail", res_fail))
             self.assertTrue((hp / "marker.txt").is_file(), "hotpatch must NOT be deleted on failure")
@@ -400,6 +405,7 @@ class TestStreamDownloadAndPowerShellScript(unittest.TestCase):
                 capture_output=True,
                 text=True,
                 errors="replace",
+                env=ps_env,
             )
             self.assertEqual(res_ok.returncode, 0, _fmt_ps_diag("ps_ok", res_ok))
             self.assertEqual((dst / "new_file.txt").read_text(encoding="utf-8"), "hello-v116")
