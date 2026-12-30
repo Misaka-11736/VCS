@@ -189,8 +189,13 @@ class TestVisionGolden(unittest.TestCase):
         objs = st["objectives"]
         self.assertEqual(len(objs), 3)
         self.assertEqual([o["done"] for o in objs], [False, True, True])
-        pts = [s["pt"] for s in st["schedule"]["streams"]]
-        self.assertEqual(pts, [132, 148])
+        sts = {s["title"]: s for s in st["schedule"]["streams"]}
+        self.assertEqual(sts["热门网游"]["pt"], 132)
+        self.assertEqual(sts["热门网游"]["reqs"], {"game": [0, 2], "talk": [0, 1]})
+        self.assertEqual(sts["热门网游"]["unmet_count"], 2)
+        self.assertEqual(sts["Boss挑战"]["pt"], 148)
+        self.assertEqual(sts["Boss挑战"]["reqs"], {"sing": [0, 2], "game": [0, 2], "talk": [0, 2]})
+        self.assertEqual(sts["Boss挑战"]["unmet_count"], 3)
 
     @unittest.skipUnless(os.path.isfile(_img_path("media_1798517899572_ca5d0d8b.jpg")), "screenshot missing")
     def test_v05_schedule_ca5d(self):
@@ -198,11 +203,21 @@ class TestVisionGolden(unittest.TestCase):
         self.assertEqual(st["scene"], "CHAR_SCHEDULE")
         sts = {s["title"]: s for s in st["schedule"]["streams"]}
         self.assertEqual(sts["弹唱歌会"]["pt"], 182)
+        self.assertEqual(sts["弹唱歌会"]["reqs"], {"sing": [1, 1], "dance": [1, 1], "talk": [1, 1]})
         self.assertEqual(sts["弹唱歌会"]["unmet_count"], 0)
         self.assertFalse(sts["弹唱歌会"]["reward_warning"])
         self.assertEqual(sts["主题歌会"]["pt"], 182)
-        self.assertGreaterEqual(sts["主题歌会"]["unmet_count"], 1)
+        self.assertEqual(sts["主题歌会"]["reqs"], {"sing": [1, 1], "dance": [1, 1], "game": [0, 1]})
+        self.assertEqual(sts["主题歌会"]["unmet_count"], 1)
         self.assertTrue(sts["主题歌会"]["reward_warning"])
+
+    @unittest.skipUnless(os.path.isfile(_fr_path("v132518", "v132518_081s.jpg")), "frame missing")
+    def test_v05_met_game_icon_v132518_081s(self):
+        st = _extract(_fr_path("v132518", "v132518_081s.jpg"), self.gd)
+        sts = {s["title"]: s for s in st["schedule"]["streams"]}
+        self.assertEqual(sts["弹唱歌会"]["reqs"], {"sing": [1, 1], "dance": [1, 1], "talk": [1, 1]})
+        self.assertEqual(sts["主题歌会"]["reqs"], {"sing": [1, 1], "dance": [1, 1], "game": [1, 1]})
+        self.assertEqual(sts["主题歌会"]["unmet_count"], 0)
 
     @unittest.skipUnless(os.path.isfile(_fr_path("v155430", "v155430_000s.jpg")), "frame missing")
     def test_v06_queue_strategy(self):

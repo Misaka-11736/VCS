@@ -75,7 +75,6 @@ _REC_KM = {
     "积分成长": ("pt_growth_pct", 0.01), "意志成长": ("will_growth_pct", 0.01),
     "逻辑成长": ("logic_growth_pct", 0.01), "感知成长": ("sense_growth_pct", 0.01),
 }
-_REQ_ICON_ORDER = ("sing", "dance", "game", "talk")
 
 
 def _load_gd():
@@ -1262,34 +1261,111 @@ def _ext_proto_equip(boxes, ft, ent):
     }
 
 
+def _classify_req_icon(ic_rgb):
+    """Polarity-invariant geometric classifier for stream requirement icons."""
+    if ic_rgb.size == 0 or min(ic_rgb.shape[:2]) < 8:
+        return ""
+    hsv = cv2.cvtColor(ic_rgb, cv2.COLOR_RGB2HSV)
+    hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+    area = ic_rgb.shape[0] * ic_rgb.shape[1]
+    # Met circle is strictly white (low S, high V) or yellow-green (H 22..50, high V) - never purple card bg!
+    met_bg = ((sat < 45) & (val > 195)) | ((hue >= 22) & (hue <= 52) & (sat >= 90) & (val > 165))
+    if float(met_bg.mean()) > 0.22 and int((val < 115).sum()) > max(18, int(area * 0.04)):
+        fg = val < 115
+        # Fill the met circle contour (keeps dark interior icons while excluding outer drop-shadow rim)
+        cnts, _ = cv2.findContours(met_bg.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if cnts:
+            inner = np.zeros(met_bg.shape, np.uint8)
+            cv2.drawContours(inner, [max(cnts, key=cv2.contourArea)], -1, 1, thickness=-1)
+            inner = cv2.erode(inner, np.ones((3, 3), np.uint8)) > 0
+            fg = fg & inner
+    else:
+        fg = (val > 195) & (sat < 55)
+    # Remove isolated 1px noise rows/cols before bounding box
+    if int(fg.sum()) < max(15, int(area * 0.03)):
+        return ""
+    row_ok = np.flatnonzero(fg.sum(axis=1) >= 2)
+    col_ok = np.flatnonzero(fg.sum(axis=0) >= 2)
+    if row_ok.size < 4 or col_ok.size < 4:
+        return ""
+    crop = fg[row_ok[0]:row_ok[-1] + 1, col_ok[0]:col_ok[-1] + 1]
+    bh, bw = crop.shape
+    if bh < 4 or bw < 4:
+        return ""
+    ar = bh / float(bw)
+    v_top = float(crop[:max(1, bh // 3)].mean())
+    v_bot = float(crop[2 * bh // 3:].mean())
+    h_lft = float(crop[:, :max(1, bw // 3)].mean())
+    h_ctr = float(crop[:, max(1, bw // 3):max(2, 2 * bw // 3)].mean())
+    h_rgt = float(crop[:, 2 * bw // 3:].mean())
+    if ar <= 0.72:
+        return "game"
+    if ar >= 1.32:
+        return "sing"
+    if h_ctr < min(h_lft, h_rgt) - 0.12 and v_top > v_bot + 0.12:
+        return "talk"
+    if h_ctr >= max(h_lft, h_rgt) - 0.02:
+        return "dance"
+    return ""
+
+
 def _parse_stream_reqs(arr, rb, band):
-    """V-05: Dedicated upscaled ROI + red-digit check for stream requirements."""
+    """V-05: Per-slot icon classification + per-slot OCR + red-digit check for stream requirements."""
     h, w = arr.shape[:2]
     reqs: dict[str, list[int]] = {}
     unmet_count = 0
-    x0 = max(0, int(w * max(0.58, rb["rx0"] + 0.045)))
-    x1 = min(w, int(w * min(0.77, rb["rx0"] + 0.175)))
-    y0 = max(0, int(h * (rb["ry0"] - 0.004)))
-    y1 = min(h, int(h * (rb["ry1"] + 0.004)))
-    if x1 - x0 < 20 or y1 - y0 < 8:
+    sy0 = max(0, int(h * (rb["ry0"] - 0.005)))
+    sy1 = min(h, int(h * (rb["ry1"] + 0.005)))
+    if sy1 - sy0 < 8:
         return reqs, unmet_count
-    crop = arr[y0:y1, x0:x1]
-    up = cv2.resize(crop, (crop.shape[1] * 2, crop.shape[0] * 2), interpolation=cv2.INTER_CUBIC)
-    txt, _ = ocr_rec_line(up)
-    pairs = re.findall(r"(\d)\s*/\s*(\d)", txt)
-    # Check red text pixels per horizontal pair slot (red digits indicate unmet requirement)
-    r_arr = crop.astype(np.int16)
-    red_mask = (r_arr[:, :, 0] > 180) & (r_arr[:, :, 0] - r_arr[:, :, 1] > 60) & (r_arr[:, :, 0] - r_arr[:, :, 2] > 60)
-    red_total = int(red_mask.sum())
-    if pairs:
-        for idx, (c_s, t_s) in enumerate(pairs[:4]):
-            cv, tv = int(c_s), int(t_s)
-            key = _REQ_ICON_ORDER[idx]
-            reqs[key] = [cv, tv]
-            if cv < tv:
+
+    # Fixed 16:9-relative stride for the up to 4 requirement slots after "直播要求："
+    base_x = max(0.620, rb["rx0"] + 0.049) * w + 0.004 * w
+    stride = 0.036 * w
+    ic_w = 0.017 * w
+    tx_w = 0.020 * w
+    slot_crops = []
+    slot_meta = []
+    for idx in range(4):
+        sx0 = int(round(base_x + idx * stride))
+        sx1 = int(round(sx0 + ic_w))
+        tx1 = min(w, int(round(sx1 + tx_w)))
+        if sx1 >= w or tx1 - sx1 < 8 or sx1 > int(0.785 * w):
+            break
+        ic = arr[sy0:sy1, sx0:sx1]
+        tx = arr[sy0:sy1, sx1:tx1]
+        key = _classify_req_icon(ic)
+        ta = tx.astype(np.int16)
+        red_px = int(((ta[:, :, 0] > 175) & (ta[:, :, 0] - ta[:, :, 1] > 55) & (ta[:, :, 0] - ta[:, :, 2] > 55)).sum())
+        if not key and red_px < 10:
+            continue
+        up = cv2.resize(tx, (tx.shape[1] * 2, tx.shape[0] * 2), interpolation=cv2.INTER_CUBIC)
+        slot_crops.append(up)
+        slot_meta.append((key, red_px))
+
+    if slot_crops:
+        ocr_res = ocr_rec_batch(slot_crops)
+        for (key, red_px), (raw_t, _sc) in zip(slot_meta, ocr_res):
+            m_pair = re.search(r"(\d)\s*/\s*(\d)", strip_cjk_spaces(raw_t))
+            is_red = red_px >= 10
+            if m_pair:
+                cv_val, tv_val = int(m_pair.group(1)), int(m_pair.group(2))
+                if cv_val < tv_val or is_red:
+                    unmet_count += 1
+                if key:
+                    reqs[key] = [cv_val, tv_val]
+            elif is_red:
                 unmet_count += 1
-    if unmet_count == 0 and red_total >= 12:
-        unmet_count = max(1, red_total // 35)
+
+    # Full-row fallback for red-pixel unmet check if stride missed
+    if unmet_count == 0:
+        x0 = max(0, int(w * max(0.620, rb["rx0"] + 0.049)))
+        x1 = min(w, int(w * min(0.785, rb["rx0"] + 0.205)))
+        if x1 > x0:
+            r_arr = arr[sy0:sy1, x0:x1].astype(np.int16)
+            red_total = int(((r_arr[:, :, 0] > 180) & (r_arr[:, :, 0] - r_arr[:, :, 1] > 60) & (r_arr[:, :, 0] - r_arr[:, :, 2] > 60)).sum())
+            if red_total >= 12:
+                unmet_count = max(1, red_total // 35)
     return reqs, unmet_count
 
 
