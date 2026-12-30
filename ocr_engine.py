@@ -58,7 +58,8 @@ def ocr_rec_batch(crops, max_w=512):
         a = _rgb(c)
         if min(a.shape[:2]) < 2: continue
         rw = max(32, min(512, max_w, int(round(48.0 * a.shape[1] / a.shape[0]))))
-        rs = (cv2.resize(a, (rw, 48)).astype(np.float32)[:, :, ::-1] / 127.5 - 1.0).transpose(2, 0, 1)
+        interp = cv2.INTER_CUBIC if a.shape[0] < 36 else cv2.INTER_LINEAR
+        rs = (cv2.resize(a, (rw, 48), interpolation=interp).astype(np.float32)[:, :, ::-1] / 127.5 - 1.0).transpose(2, 0, 1)
         bkts.setdefault(next((b for b in _BKT if rw <= b), 512), []).append((i, rw, rs))
     with _RL:
         for bw, its in sorted(bkts.items()):
@@ -92,7 +93,8 @@ def ocr_detect_and_read(img, max_side=960, box_thresh=0.45, min_score=0.45, thre
             cw, ch, rx, ry, rw = x1 - x0, y1 - y0, (x0 + x1) * 0.5 * iw, (y0 + y1) * 0.5 * ih, (x1 - x0) * iw
             if cw < 6 or ch < 6 or rx < 0.018 or cw * ch < 120: continue
             crop = rgb[y0:y1, x0:x1]
-            k = (int(rx * 200), int(ry * 200), int(rw * 200), (cv2.resize(cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY), (24, 12)) >> 3).tobytes())
+            k = (int(rx * 200), int(ry * 200), int(rw * 200), int(ch * ih * 200),
+                 (cv2.resize(cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY), (32, 16), interpolation=cv2.INTER_AREA) >> 1).tobytes())
             hit = _C.get(k)
             if hit is not None: _C.move_to_end(k)
             else: mi.append(len(meta)), mc.append(crop), mk.append(k)
