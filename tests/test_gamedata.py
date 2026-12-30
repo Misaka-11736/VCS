@@ -16,12 +16,16 @@ GD_PATH = ROOT / "gamedata.json"
 
 
 def _load_old_store_module() -> types.ModuleType:
-    src = subprocess.check_output(
-        ["git", "show", "3d11a2c:store.py"],
-        cwd=str(ROOT),
-        text=True,
-        encoding="utf-8",
-    )
+    try:
+        src = subprocess.check_output(
+            ["git", "show", "3d11a2c:store.py"],
+            cwd=str(ROOT),
+            text=True,
+            encoding="utf-8",
+            stderr=subprocess.DEVNULL,
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError, OSError) as exc:
+        raise unittest.SkipTest(f"历史提交不可用: {exc}") from exc
     with tempfile.TemporaryDirectory() as td:
         tmp_path = Path(td) / "old_store_v115.py"
         tmp_path.write_text(src, encoding="utf-8")
