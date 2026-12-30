@@ -356,13 +356,22 @@ class TestStreamDownloadAndPowerShellScript(unittest.TestCase):
                 ),
                 encoding="utf-8-sig",
             )
+            def _fmt_ps_diag(label: str, res: subprocess.CompletedProcess[str]) -> str:
+                el = err_log.read_text(encoding="utf-8-sig", errors="replace") if err_log.is_file() else "<missing>"
+                return (
+                    f"{label}: rc={res.returncode}\n"
+                    f"stdout={res.stdout!r}\n"
+                    f"stderr={res.stderr!r}\n"
+                    f"err_log={el!r}"
+                )
+
             res_fail = subprocess.run(
                 ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ps_fail)],
                 capture_output=True,
                 text=True,
                 errors="replace",
             )
-            self.assertNotEqual(res_fail.returncode, 0)
+            self.assertNotEqual(res_fail.returncode, 0, _fmt_ps_diag("ps_fail", res_fail))
             self.assertTrue((hp / "marker.txt").is_file(), "hotpatch must NOT be deleted on failure")
             self.assertTrue(err_log.is_file(), "update_error.log must be written on failure")
             self.assertFalse(ps_fail.exists(), "temp PS script must self-delete in finally")
@@ -392,7 +401,7 @@ class TestStreamDownloadAndPowerShellScript(unittest.TestCase):
                 text=True,
                 errors="replace",
             )
-            self.assertEqual(res_ok.returncode, 0, res_ok.stderr)
+            self.assertEqual(res_ok.returncode, 0, _fmt_ps_diag("ps_ok", res_ok))
             self.assertEqual((dst / "new_file.txt").read_text(encoding="utf-8"), "hello-v116")
             self.assertEqual((dst / "config.json").read_text(encoding="utf-8"), '{"keep":true}')
             self.assertEqual((dst / "ui_prefs.json").read_text(encoding="utf-8"), '{"x":1}')
