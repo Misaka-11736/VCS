@@ -1,6 +1,9 @@
-# Local secrets & user runtime state (never commit)
+# Local secrets, signing keys & user runtime state (never commit)
 config.json
 current_run.json
+ui_prefs.json
+*.pem
+.vcs_sign/
 
 # Screenshots / local debug artifacts
 bugs/
@@ -14,6 +17,7 @@ hotpatch/
 hotpatch_staging/
 hotpatch_bak/
 update_pkg.zip
+update_error.log
 *.zip
 models/*.tmp
 
@@ -30,4 +34,5 @@ promo_video/
 # Local docs, draft plans, and raw wiki capture dumps
 docs/
 PLAN_*.md
+RELEASE_NOTES_v*.md
 raw_wiki_*/

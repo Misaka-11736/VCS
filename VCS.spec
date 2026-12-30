@@ -7,7 +7,6 @@ a = Analysis(
     datas=[
         ('app.ico', '.'),
         ('gamedata.json', '.'),
-        ('update_manifest.json', '.'),
         ('models/ch_PP-OCRv5_det_mobile.onnx', 'models'),
         ('models/ch_PP-OCRv5_rec_mobile.onnx', 'models'),
     ],
@@ -22,14 +21,27 @@ a = Analysis(
         'schedule_solver',
         'urllib.request',
         'urllib.error',
+        'urllib.parse',
         'ssl',
         'hashlib',
+        'hmac',
+        'base64',
         'shutil',
         'subprocess',
         'webbrowser',
         'zipfile',
         'importlib.util',
         'importlib.abc',
+        'concurrent.futures',
+        'dataclasses',
+        'enum',
+        'queue',
+        'heapq',
+        'bisect',
+        'logging',
+        'threading',
+        'tempfile',
+        'json',
     ],
     hookspath=[],
     hooksconfig={},
@@ -95,6 +107,7 @@ a = Analysis(
     optimize=0,
 )
 
+# Keep only required Qt plugins: qwindows.dll, qmodernwindowsstyle.dll, qico.dll, qjpeg.dll
 _STRIP_BINARY_TOKENS = (
     'opengl32sw.dll',
     'qt6quick',
@@ -106,13 +119,27 @@ _STRIP_BINARY_TOKENS = (
     'qt6virtualkeyboard',
     '_avif',
     '_webp',
+    'qwebp.dll',
+    'qpdf.dll',
+    'qsvg.dll',
+    'qsvgicon.dll',
+    'qtvirtualkeyboardplugin.dll',
+    'qtiff.dll',
+    'qdirect2d.dll',
+    'qicns.dll',
+    'qtga.dll',
+    'qwbmp.dll',
+    'qtuiotouchplugin.dll',
+    'qminimal.dll',
+    'qoffscreen.dll',
     'opencv_videoio_ffmpeg',
 )
 a.binaries = [
     entry
     for entry in a.binaries
-    if not any(tok in entry[0].lower() for tok in _STRIP_BINARY_TOKENS)
+    if not any(tok in entry[0].replace('\\', '/').lower() for tok in _STRIP_BINARY_TOKENS)
 ]
+
 
 def _is_qt_translation(entry):
     path = entry[0].replace('\\', '/').lower()
@@ -135,7 +162,7 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,
     console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
@@ -144,6 +171,7 @@ exe = EXE(
     entitlements_file=None,
     uac_admin=True,
     icon=['app.ico'],
+    version='version_info.txt',
 )
 
 coll = COLLECT(
@@ -151,7 +179,7 @@ coll = COLLECT(
     a.binaries,
     a.datas,
     strip=False,
-    upx=True,
+    upx=False,
     upx_exclude=[],
     name='VCS',
 )
