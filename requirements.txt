@@ -1,0 +1,13 @@
+# Runtime dependencies (Windows 10/11 64-bit, Python 3.10+)
+mss>=9.0
+Pillow>=10.0
+numpy>=1.26
+opencv-python-headless>=4.9
+onnxruntime>=1.18
+keyboard>=0.13
+PySide6>=6.6
+psutil>=5.9
+
+# Dev/release-only (NOT required in packaged exe / hotpatch runtime)
+# cryptography>=42.0   # RSA-2048 OTA manifest signing in publish_update.py
+# pyinstaller>=6.6     # Packaging dist/VCS/VCS.exe via VCS.spec
