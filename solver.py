@@ -11,20 +11,53 @@ from corebox_solver import (
 from schedule_solver import clear_schedule_cache, solve_schedule_plan
 from store import (
     _dedupe_strs, apply_run_patch, compute_team_talents, evaluate_protocol_at,
-    extract_modifiers_from_text, get_stream_max_people, parse_card_tooltip_to_dsl, resolve_char_alias,
+    extract_modifiers_from_text, get_stream_max_people, parse_card_tooltip_to_dsl,
+    resolve_char_alias, short_char_name,
 )
 
 WILL_TH = (0, 30, 60, 90, 150, 210, 240, 270, 390, 450, 540, 630, 720, 900, 1100, 1300, 1550, 1800, 2400, 3000)
 COUNTER_BEATS = {"破招": "格挡", "格挡": "会心", "会心": "闪避", "闪避": "破招"}
 COUNTERED_BY = {v: k for k, v in COUNTER_BEATS.items()}
-_SH = {"七海Nana7mi": "七海", "雪糕cheese": "雪糕", "东爱璃Lovely": "东爱璃",
-       "宣小纸不怕火": "宣小纸", "白神遥Haruka": "白神遥", "恬豆发芽了": "恬豆", "伊万酱哒油": "伊万"}
 _QUAL_COST = {"绿": 2000, "蓝": 6000, "紫": 12000, "金": 25000, "SSR": 25000}
-_MOD_INT = (("stream_cap_bonus", "同播+{}"), ("daily_stress_heal", "每日降压{}"), ("init_pt", "初始{:+d}PT"),
-            ("init_fans", "初始粉{:+d}"), ("init_will", "初始意志{:+d}"), ("init_logic", "初始逻辑{:+d}"),
-            ("init_sense", "初始感知{:+d}"), ("emotion_talk_bonus", "情管+{}"), ("has_night_chat", "夜聊降压"), ("has_miracle_cup", "晚间奇迹杯"))
-_MOD_PCT = (("fans_growth_pct", "粉丝"), ("pt_growth_pct", "积分"), ("will_growth_pct", "意志"), ("logic_growth_pct", "逻辑"),
-            ("sense_growth_pct", "感知"), ("stream_fans_pct", "直播"), ("train_great_prob", "斐然"), ("stream_hot_prob", "火热"))
+_TAB_ZH = {"team": "参赛队伍", "record": "参赛记录", "relay": "中继心得", "level": "挑战等级", "protocol": "本局协议"}
+_MOD_INT = (
+    ("stream_cap_bonus", "同播+{}"),
+    ("daily_stress_heal", "每日降压{}"),
+    ("init_pt", "初始{:+d}PT"),
+    ("init_fans", "初始粉{:+d}"),
+    ("init_will", "初始意志{:+d}"),
+    ("init_logic", "初始逻辑{:+d}"),
+    ("init_sense", "初始感知{:+d}"),
+    ("emotion_talk_bonus", "情管+{}"),
+    ("train_stress_delta", "训压{:+d}"),
+    ("night_chat_lucky_extra", "夜聊单人再-{}"),
+    ("free_high_cards", "免费高阶卡+{}"),
+    ("date_stress_heal", "约会-{}"),
+    ("card_upgrade_cap_bonus", "升卡上限+{}"),
+    ("shop_refresh_bonus", "刷新+{}"),
+    ("diff_last_train_stress_delta", "换训压{:+d}"),
+    ("same_last_train_stress_delta", "连训压{:+d}"),
+    ("init_shop_level_bonus", "初始商店+{}"),
+    ("has_night_chat", "夜聊降压"),
+    ("has_miracle_cup", "晚间奇迹杯"),
+    ("has_date", "约会"),
+    ("has_mercenary", "雇佣兵"),
+    ("can_swap_captain", "轮值队长"),
+    ("extra_intel_prob", "额外情报"),
+    ("cart_bulk_discount", "一次买够折扣"),
+    ("card_upgrade_discount", "升卡打折"),
+    ("has_pressure_event", "压力事件"),
+)
+_MOD_PCT = (
+    ("fans_growth_pct", "粉丝"),
+    ("pt_growth_pct", "积分"),
+    ("will_growth_pct", "意志"),
+    ("logic_growth_pct", "逻辑"),
+    ("sense_growth_pct", "感知"),
+    ("train_all_pct", "全训"),
+    ("train_great_prob", "斐然"),
+    ("stream_hot_prob", "火热"),
+)
 _LOCKED_CACHE_LOCK, _SHOP_CACHE, _LOCKED_COREBOX_CACHE = threading.Lock(), {}, {"key": None, "result": None}
 def clear_solver_cache() -> None:
     with _LOCKED_CACHE_LOCK:
@@ -35,11 +68,11 @@ def clear_solver_cache() -> None:
 _STATIC = {"PRE_RUN_ROSTER": ("赛前筹备 · 选人", ["【赛前选人】优先兼顾队长机制与歌/舞/游/杂覆盖"]),
            "PRE_RUN_RELAY": ("中继空间 · 留卡估值", ["【中继带卡】开局格子紧缺，优先带低格依赖核心卡"]),
            "TODAY_ITINERARY": ("今日行程", ["【已同步】点击空白处进入下一天"]), "COMPANION_PICK": ("同行事件", ["【同行提醒】优先补才艺缺口或主力高好感"]),
-           "RELAY_SPACE": ("中继空间", ["确认已携带核心初始卡后再开始比赛；按 F8 开启自动窥屏"])}
+           "RELAY_SPACE": ("中继空间", ["确认已携带核心初始卡后再开始比赛；按 F8 开启自动识别"])}
 def _d(v: Any) -> dict[str, Any]: return v if isinstance(v, dict) else {}
 def _l(v: Any) -> list[Any]: return v if isinstance(v, list) else []
 def _s(v: Any) -> str: return v.strip() if isinstance(v, str) else ""
-def _sh(nm: str) -> str: return _SH.get(_s(nm), _s(nm))
+def _sh(nm: str, db: dict[str, Any] | None = None) -> str: return short_char_name(nm, db)
 def _norm_attr(raw: Any) -> str: return next((a for a in ("破招", "格挡", "会心", "闪避") if a in _s(raw)), "")
 def _fmt_pct(v: Any) -> str:
     p = round(float(v) * 100.0, 1)
@@ -53,8 +86,58 @@ def _pref_attrs(box_name: str, db: dict[str, Any]) -> list[str]:
                  for k, e in _d(db.get("core_boxes")).items() if k and (k in box_name or box_name in k)), [])
 def _fmt_mods(mods: dict[str, Any]) -> str:
     tags = [tpl.format(mods[k]) for k, tpl in _MOD_INT if mods.get(k)]
+    sfp, spp = float(mods.get("stream_fans_pct") or 0), float(mods.get("stream_pt_pct") or 0)
+    if sfp and sfp == spp:
+        tags.append(f"直播{_fmt_pct(sfp)}")
+    else:
+        if sfp:
+            tags.append(f"直播粉{_fmt_pct(sfp)}")
+        if spp:
+            tags.append(f"直播PT{_fmt_pct(spp)}")
     tags += [f"{z}{_fmt_pct(mods[k])}" for k, z in _MOD_PCT if mods.get(k)]
+    if gc := _s(mods.get("grant_card")):
+        tags.append(f"送【{gc}】")
+    if gb := _s(mods.get("grant_core_box")):
+        tags.append(f"赐【{gb}】")
+    if isinstance(mods.get("cart_discount_tiers"), dict) and mods["cart_discount_tiers"]:
+        best_disc = max((float(v) for v in mods["cart_discount_tiers"].values() if isinstance(v, (int, float))), default=0.0)
+        if best_disc > 0:
+            tags.append(f"满件最高{_fmt_pct(-best_disc)}")
     return " / ".join(tags + [f"{tk[:2]}{_fmt_pct(tv)}" for tk, tv in _d(mods.get("train_pct")).items() if tv])
+def _score_protocol(name: str, equipped: bool, db: dict[str, Any]) -> float:
+    ev = evaluate_protocol_at(name, db=db)
+    if not ev.get("found"):
+        return 1.0 + (0.5 if equipped else 0.0)
+    rarity_w = {"SSR": 50.0, "SR": 26.0, "R": 12.0}.get(_s(ev.get("rarity")).upper(), 15.0)
+    lv = max(1, int(ev.get("level") or 1))
+    st = max(1, int(ev.get("stars") or 1))
+    act = _d(ev.get("active_modifiers"))
+    val = rarity_w + lv * 0.8 + st * 4.0
+    val += float(act.get("stream_cap_bonus") or 0) * 45.0
+    val += 30.0 if act.get("has_miracle_cup") else 0.0
+    val += 24.0 if act.get("has_night_chat") else 0.0
+    val += 14.0 if act.get("has_date") else 0.0
+    val += 18.0 if act.get("grant_core_box") else 0.0
+    val += 10.0 if act.get("grant_card") else 0.0
+    val += float(act.get("free_high_cards") or 0) * 20.0
+    val += float(act.get("daily_stress_heal") or 0) * 1.4
+    val += float(act.get("emotion_talk_bonus") or 0) * 1.5
+    val += float(act.get("train_all_pct") or 0) * 120.0
+    val += sum(float(v) for v in _d(act.get("train_pct")).values()) * 60.0
+    val += float(act.get("stream_fans_pct") or 0) * 100.0
+    val += float(act.get("stream_pt_pct") or 0) * 80.0
+    val += float(act.get("train_great_prob") or 0) * 80.0
+    val += float(act.get("stream_hot_prob") or 0) * 60.0
+    val += float(act.get("init_pt") or 0) * 0.06
+    val += float(act.get("init_fans") or 0) * 0.002
+    val += (float(act.get("init_will") or 0) + float(act.get("init_logic") or 0) + float(act.get("init_sense") or 0)) * 0.25
+    val += float(act.get("shop_refresh_bonus") or 0) * 2.0
+    val += float(act.get("card_upgrade_cap_bonus") or 0) * 8.0
+    val += 8.0 if act.get("card_upgrade_discount") else 0.0
+    val += 10.0 if act.get("cart_bulk_discount") else 0.0
+    val += float(act.get("init_shop_level_bonus") or 0) * 12.0
+    val += 0.25 if equipped else 0.0
+    return round(val, 4)
 def _out(scene: str, title: str, lines: list[str], t0: float, *, grid_lines=None, board_layout=None,
          core_box_meta=None, run_patch=None, state_patch=None, skip: bool = False, extra: dict[str, Any] | None = None):
     res = {"scene": scene, "title": title, "lines": lines, "grid_lines": grid_lines or [],
@@ -96,8 +179,8 @@ def _dossier(eff: dict[str, Any], db: dict[str, Any]) -> list[str]:
     cbn = _s(_d(eff.get("captain_buff")).get("name"))
     if mems:
         ts = compute_team_talents(eff, db)
-        ct = f"★{_sh(cap)}" + (f"·{cbn}" if cbn else "") if cap else "队长待定"
-        l1 = f"【参赛队伍】{len(mems)}人({ct}) {'/'.join(_sh(m) for m in mems[:4])}" + (f" | {ts}" if ts else "")
+        ct = f"★{_sh(cap, db)}" + (f"·{cbn}" if cbn else "") if cap else "队长待定"
+        l1 = f"【参赛队伍】{len(mems)}人({ct}) {'/'.join(_sh(m, db) for m in mems[:4])}" + (f" | {ts}" if ts else "")
     else:
         l1 = "【参赛队伍】待同步 → 点底栏【参赛队伍】"
     rs, rm = _i(eff.get("record_score")), _d(eff.get("record_modifiers"))
@@ -112,9 +195,20 @@ def _dossier(eff: dict[str, Any], db: dict[str, Any]) -> list[str]:
              for pn in rps[:4] if (ev := evaluate_protocol_at(pn, level=_i(_d(pdet.get(pn)).get("level")), db=db))["found"]]
     l5 = "【本局协议】" + ("；".join(ptags) if ptags else ("未选附加协议(0) ✓" if ob.get("protocol") else "待同步"))
     eqp, mp = _dedupe_strs(_l(db.get("equipped_protocol_skills"))), get_stream_max_people(eff, db)
-    dtags = [f"{dn}" + (f"({br})" if (br := _fmt_mods(ev["active_modifiers"])) else "")
-             for dn in eqp[:4] if (ev := evaluate_protocol_at(dn, db=db))["found"]]
-    l6 = f"【默认协议】{'；'.join(dtags)} ➔ 总同播上限 {mp} 人" if dtags else f"【默认协议】未录入 | 同播上限 {mp} 人"
+    pdb = _d(db.get("protocols"))
+    dtags = []
+    for dn in eqp[:4]:
+        ent = _d(pdb.get(dn))
+        raw_lv = _i(ent.get("user_level")) or _i(ent.get("level"))
+        det_lv = _i(_d(pdet.get(dn)).get("level"))
+        lv_pick = max(raw_lv, det_lv)
+        ev = evaluate_protocol_at(dn, level=lv_pick, db=db)
+        if not ev["found"]:
+            continue
+        lv_s = f" LV.{ev['level']}" if lv_pick > 0 else "(未扫等级)"
+        br = _fmt_mods(ev["active_modifiers"])
+        dtags.append(f"{dn}{lv_s}" + (f"({br})" if br else ""))
+    l6 = f"【默认协议】{'；'.join(dtags)} → 总同播上限 {mp} 人" if dtags else f"【默认协议】未录入 | 同播上限 {mp} 人"
     return [l1, l2, l3, l4, l5, l6]
 
 def auto_harvest_gamedata(ss: dict[str, Any], gd: dict[str, Any]) -> dict[str, Any]:
@@ -124,30 +218,39 @@ def auto_harvest_gamedata(ss: dict[str, Any], gd: dict[str, Any]) -> dict[str, A
         tb = _d(ss.get("team_board"))
         cap, cb = resolve_char_alias(_s(tb.get("captain")), gd), _d(tb.get("captain_buff"))
         if cap and cb.get("name") and cap in _d(gd.get("characters")):
-            if (mlv := re.search(r"Lv\.?\s*(\d+)", _s(cb.get("name")), re.I)) and _s(cb.get("effect")):
-                mods = extract_modifiers_from_text(_s(cb["effect"]))
+            mlv = re.search(r"Lv\.?\s*(\d+)", _s(cb.get("name")), re.I)
+            lv_str = mlv.group(1) if mlv else (str(_i(cb.get("level"))) if _i(cb.get("level")) > 0 else "")
+            if lv_str and _s(cb.get("effect")):
+                mods = extract_modifiers_from_text(_s(cb["effect"]), gd)
                 obj = {"effect": _s(cb["effect"]), **({"modifiers": mods} if mods else {})}
-                patch.setdefault("characters", {}).setdefault(cap, {}).setdefault("captain_buff_levels", {})[mlv.group(1)] = obj
+                patch.setdefault("characters", {}).setdefault(cap, {}).setdefault("captain_buff_levels", {})[lv_str] = obj
     elif scene == "PROTOCOL_EQUIP":
         pe = _d(ss.get("protocol_equip"))
         cards = [c for c in _l(pe.get("cards")) if isinstance(c, dict) and _s(c.get("name")) in pdb]
         eq = [_s(c["name"]) for c in cards if c.get("equipped")]
-        uneq = [_s(c["name"]) for c in cards if not c.get("equipped")]
-        eq_sum, used_cap = sum(_i(c.get("cost")) for c in cards if c.get("equipped")), _i(pe.get("used_cap"))
+        list_uneq = [_s(c["name"]) for c in cards if not c.get("equipped")]
+        eq_sum = sum(_i(c.get("cost")) for c in cards if c.get("equipped"))
+        raw_uc = pe.get("used_cap")
+        used_cap: int | None = None if raw_uc is None else _i(raw_uc)
+        explicit_uneq: list[str] = []
         dp = _d(pe.get("detail_protocol"))
         if (dpn := _s(dp.get("name"))) in pdb:
             ent = {k2: _i(dp[k1]) for k1, k2 in (("level", "user_level"), ("cost", "cost")) if _i(dp.get(k1)) > 0}
-            if ent: patch.setdefault("protocols", {})[dpn] = ent
+            if ent:
+                patch.setdefault("protocols", {})[dpn] = ent
             if dp.get("equipped") is True and dpn not in eq:
                 eq.append(dpn)
                 eq_sum += _i(dp.get("cost"))
-                uneq = [x for x in uneq if x != dpn]
+                list_uneq = [x for x in list_uneq if x != dpn]
             elif dp.get("equipped") is False:
-                uneq.append(dpn)
+                explicit_uneq.append(dpn)
                 eq = [x for x in eq if x != dpn]
+        cap_consistent = (used_cap is not None and used_cap > 0 and eq_sum == used_cap)
         if eq:
             patch["equipped_protocol_skills"] = _dedupe_strs(eq)
-            patch["equipped_protocol_replace"] = bool(used_cap > 0 and eq_sum == used_cap)
+            patch["equipped_protocol_replace"] = cap_consistent
+        # S-02 guard: when used_cap is None or eq_sum < used_cap, NEVER bulk-unequip list cards
+        uneq = (list_uneq + explicit_uneq) if cap_consistent else explicit_uneq
         if uneq:
             patch["unequipped_protocol_skills"] = _dedupe_strs(uneq)
     elif scene == "PROTOCOL_WAREHOUSE":
@@ -285,29 +388,51 @@ def solve_tactics(screen_state: dict[str, Any], gamedata: dict[str, Any], curren
         tab, lines = _s(sub.get("tab")).lower(), _dossier(eff, db)
         if tab == "relay":
             picks = _relay_knapsack([_d(c) for c in _l(sub.get("cards"))], _i(run.get("record_score")), db)
-            if picks: lines.append(f"【留卡背包 {sum(p[1] for p in picks)}/{_i(run.get('record_score'))}】推荐: " + "、".join(p[0] for p in picks))
-        elif tab == "record" and _i(sub.get("record_score")) > 0: sp["intel_note"] = f"记录分{_i(sub['record_score'])}"
-        elif tab == "protocol" and (cap := _s(eff.get("captain"))): sp["leader_skills"] = f"★{_sh(cap)} | 同播{get_stream_max_people(eff, db)}人"
-        return _out("TEAM_BOARD_SUBTAB", f"团队看板 · {tab or '子页'}", lines, t0, run_patch=rp, state_patch=sp)
+            if picks:
+                lines.append(f"【中继选卡 {sum(p[1] for p in picks)}/{_i(run.get('record_score'))}】推荐: " + "、".join(p[0] for p in picks))
+        elif tab == "record" and _i(sub.get("record_score")) > 0:
+            sp["intel_note"] = f"记录分{_i(sub['record_score'])}"
+        elif tab == "protocol" and (cap := _s(eff.get("captain"))):
+            sp["leader_skills"] = f"★{_sh(cap, db)} | 同播{get_stream_max_people(eff, db)}人"
+        return _out("TEAM_BOARD_SUBTAB", f"团队看板 · {_TAB_ZH.get(tab, '子页')}", lines, t0, run_patch=rp, state_patch=sp)
     if scene == "PROTOCOL_EQUIP":
         pe, pdb = _d(ss.get("protocol_equip")), _d(db.get("protocols"))
-        mc, uc, dp = _i(pe.get("max_cap"), 16), _i(pe.get("used_cap")), _d(pe.get("detail_protocol"))
-        lines = [f"【协议配装】容量 {uc}/{mc}P | 已收录 {len(pdb)} 条官方协议"]
+        raw_mc, raw_uc = pe.get("max_cap"), pe.get("used_cap")
+        mc = 16 if (raw_mc is None or _i(raw_mc) <= 0) else _i(raw_mc)
+        uc_s = "待识" if raw_uc is None else f"{_i(raw_uc)}"
+        mc_s = "待识" if raw_mc is None else f"{mc}"
+        dp = _d(pe.get("detail_protocol"))
+        lines = [f"【协议配装】容量 {uc_s}/{mc_s}P | 已收录 {len(pdb)} 条官方协议"]
         if (dpn := _s(dp.get("name"))) in pdb and (dpl := _i(dp.get("level"))) > 0:
-            ev = evaluate_protocol_at(dpn, level=dpl, db=db)
-            lines.append(f"【当前选中 ✓ 已同步等级】{dpn} LV.{dpl} ({'已装备' if dp.get('equipped') else '未装备'}) | {_fmt_mods(ev['active_modifiers'])}")
-        items = [(_s(c["name"]), _i(c.get("cost")) or 5,
-                  float(evaluate_protocol_at(_s(c["name"]), db=db)["active_modifiers"].get("stream_cap_bonus", 0)) * 90.0 + 10.0)
-                 for c in (_d(x) for x in _l(pe.get("cards"))) if _s(c.get("name")) in pdb]
+            ev = evaluate_protocol_at(dpn, level=dpl, stars=_i(dp.get("stars")), db=db)
+            mtxt = _s(ev.get("main_text"))
+            mt_s = f" | 主:{mtxt[:28]}" if mtxt else ""
+            lines.append(
+                f"【当前选中 ✓ 已同步等级】{dpn} LV.{dpl}·★{ev['stars']} "
+                f"({'已装备' if dp.get('equipped') else '未装备'}) | {_fmt_mods(ev['active_modifiers'])}{mt_s}"
+            )
+        vis_cards = [c for c in (_d(x) for x in _l(pe.get("cards"))) if _s(c.get("name")) in pdb]
+        items = [
+            (_s(c["name"]), _i(c.get("cost")) or int(evaluate_protocol_at(_s(c["name"]), db=db).get("cost") or 5),
+             _score_protocol(_s(c["name"]), bool(c.get("equipped")), db))
+            for c in vis_cards
+        ]
         best_p, best_v, ni = [], -1.0, min(len(items), 12)
         for mk in range(1, 1 << ni):
             sub_ = [items[i] for i in range(ni) if mk & (1 << i)]
-            if (sc := sum(x[1] for x in sub_)) <= mc and (sv := sum(x[2] for x in sub_)) > best_v: best_p, best_v = sub_, sv
-        if best_p: lines.append(f"【最优组合 {sum(x[1] for x in best_p)}/{mc}P】" + " + ".join(f"【{x[0]}】({x[1]}P)" for x in best_p))
-        return _out("PROTOCOL_EQUIP", f"协议装配 · 容量{mc}P背包", lines, t0)
+            if sum(x[1] for x in sub_) <= mc and (sv := sum(x[2] for x in sub_)) > best_v:
+                best_p, best_v = sub_, sv
+        if best_p:
+            scope_note = "（仅比较当前屏幕可见协议）" if len(vis_cards) < len(pdb) else ""
+            lines.append(f"【推荐组合 {sum(x[1] for x in best_p)}/{mc}P】" + " + ".join(f"【{x[0]}】({x[1]}P)" for x in best_p) + scope_note)
+        return _out("PROTOCOL_EQUIP", f"协议装配 · 容量{mc_s}P推荐", lines, t0)
     if scene == "PROTOCOL_WAREHOUSE":
         ps = [_d(p) for p in _l(_d(ss.get("protocol_warehouse")).get("protocols")) if _s(_d(p).get("name"))]
-        return _out("PROTOCOL_WAREHOUSE", f"协议仓库 · 已识别{len(ps)}张", [f"【{p['name']}】LV.{_i(p.get('level'))}" for p in ps[:3]] or ["未检出协议"], t0)
+        items_s = [
+            f"【{p['name']}】LV.{_i(p.get('level'))}" + (f"·★{_i(p.get('stars'))}" if 1 <= _i(p.get("stars")) <= 5 else "")
+            for p in ps[:5]
+        ]
+        return _out("PROTOCOL_WAREHOUSE", f"协议仓库 · 已同步{len(ps)}张", items_s or ["未检出协议"], t0)
     if scene == "QUEUE_STRATEGY":
         qs = _d(ss.get("queue_strategy"))
         ef, of = _norm_attr(qs.get("enemy_first_strategy")), _norm_attr(qs.get("our_strategy"))

@@ -1,14 +1,49 @@
 # -*- coding: utf-8 -*-
 """VCS v1.1.5 data-driven local store backed by gamedata.json (pure stdlib)."""
 from __future__ import annotations
-import copy, json, os, re, sys, tempfile, time
+import copy, json, os, re, sys, tempfile, threading, time
 from typing import Any
 
 APP_VERSION = "1.1.5"
+FILE_LOCK = threading.RLock()
+_FILE_LOCK = FILE_LOCK
 RUN_STATE_KEYS = ("leader_skills", "roster_talent", "core_gap", "intel_note")
 ONBOARDING_KEYS = ("team", "record", "relay", "protocol")
 RUN_STATE_META = [("leader_skills", "队长/协议"), ("roster_talent", "阵容/才艺"), ("core_gap", "芯盒/星数"), ("intel_note", "赛程/敌情")]
 TALENT_KEYS, _STAT_KEYS = ("歌", "舞", "游", "杂"), ("will", "logic", "sense", "stress")
+_DEFAULT_SHORT_NAMES = {
+    "七海Nana7mi": "七海",
+    "雪糕cheese": "雪糕",
+    "东爱璃Lovely": "东爱璃",
+    "宣小纸不怕火": "宣小纸",
+    "白神遥Haruka": "白神遥",
+    "恬豆发芽了": "恬豆",
+    "伊万酱哒油": "伊万",
+    "菜菜子Nanako": "菜菜子",
+}
+_PLACEHOLDER_MEMBER_RE = re.compile(r"(主力|队员|角色)\d+")
+_NEG_WINDOW_RE = re.compile(r"(?:无法|取消|移除|禁止|不会|不能|不|禁|无)")
+_DEFAULT_MOD_NUM_KEYS = (
+    "stream_fans_pct", "stream_pt_pct", "will_growth_pct", "logic_growth_pct",
+    "sense_growth_pct", "fans_growth_pct", "pt_growth_pct", "train_all_pct",
+    "train_great_prob", "stream_hot_prob",
+)
+_DEFAULT_MOD_INT_KEYS = (
+    "stream_cap_bonus", "daily_stress_heal", "init_pt", "init_fans",
+    "init_will", "init_logic", "init_sense", "night_chat_lucky_extra",
+    "free_high_cards", "train_stress_delta", "emotion_talk_bonus",
+    "card_upgrade_cap_bonus", "date_stress_heal",
+    "shop_refresh_bonus", "diff_last_train_stress_delta",
+    "same_last_train_stress_delta", "init_shop_level_bonus",
+    "miracle_pt", "miracle_fans",
+)
+_DEFAULT_MOD_BOOL_KEYS = (
+    "has_mercenary", "has_date", "has_night_chat", "extra_intel_prob",
+    "can_swap_captain", "has_miracle_cup", "cart_bulk_discount",
+    "card_upgrade_discount", "has_pressure_event",
+)
+_DEFAULT_MOD_STR_KEYS = ("grant_card", "grant_core_box")
+_DEFAULT_MOD_DICT_KEYS = ("cart_discount_tiers",)
 _cp, _META_CACHE = copy.deepcopy, None
 def resource_path(rel: str) -> str:
     hp = os.environ.get("VCS_HOTPATCH_DIR", "")
@@ -106,8 +141,10 @@ def _atomic_write_json(path: str, obj: Any) -> None:
                 time.sleep(0.03)
     finally:
         if os.path.exists(tmp):
-            try: os.unlink(tmp)
-            except OSError: pass
+            try:
+                os.unlink(tmp)
+            except OSError:
+                _ = None
 def _official(db: dict[str, Any] | None = None) -> set[str]:
     return set(_meta(db).get("official_protocols") or _d(_d(db).get("protocols")))
 def _sanitize_protos(items: Any, db: dict[str, Any] | None = None) -> list[str]:
@@ -115,51 +152,121 @@ def _sanitize_protos(items: Any, db: dict[str, Any] | None = None) -> list[str]:
 def resolve_char_alias(name: str, db: dict[str, Any] | None = None) -> str:
     s, amap = _s(name), _d(_d(db).get("aliases")).get("characters") or _d(_d(db).get("char_aliases"))
     return (amap.get(s) or amap.get(s.lower()) or s) if s else ""
+def short_char_name(name: str, db: dict[str, Any] | None = None) -> str:
+    s = _s(name)
+    if not s:
+        return ""
+    resolved = resolve_char_alias(s, db) or s
+    short_map = _d(_d(_d(db).get("aliases")).get("char_short_names"))
+    for key in (resolved, s):
+        if key in short_map and _s(short_map[key]):
+            return _s(short_map[key])
+    for key in (resolved, s):
+        if key in _DEFAULT_SHORT_NAMES:
+            return _DEFAULT_SHORT_NAMES[key]
+    return resolved
 def is_valid_member_name(name: str, db: dict[str, Any] | None = None) -> bool:
     s, bad = resolve_char_alias(name, db), _meta(db).get("bad_member_tokens") or ()
-    if not s or not (2 <= len(s) <= 16) or re.fullmatch(r"[\d\W_]+", s) or any(t in s.lower() for t in bad): return False
+    if not s or not (2 <= len(s) <= 16) or re.fullmatch(r"[\d\W_]+", s):
+        return False
+    if _PLACEHOLDER_MEMBER_RE.fullmatch(s):
+        return False
+    if any(t in s.lower() for t in bad):
+        return False
     return (not (chars := _d(_d(db).get("characters")))) or (s in chars) or any("\u4e00" <= c <= "\u9fff" for c in s)
 _is_valid_member_name = is_valid_member_name
 def _valid_member(name: Any, db: dict[str, Any] | None = None) -> str:
     return c if is_valid_member_name(c := resolve_char_alias(name, db), db) else ""
 
+def _mod_key_lists(meta: dict[str, Any]) -> tuple[list[str], list[str], list[str], list[str], list[str]]:
+    def _comb(field: str, defaults: tuple[str, ...]) -> list[str]:
+        return _dedupe_strs(list(meta.get(field) or ()) + list(defaults))
+    return (
+        _comb("mod_num_keys", _DEFAULT_MOD_NUM_KEYS),
+        _comb("mod_int_keys", _DEFAULT_MOD_INT_KEYS),
+        _comb("mod_bool_keys", _DEFAULT_MOD_BOOL_KEYS),
+        _comb("mod_str_keys", _DEFAULT_MOD_STR_KEYS),
+        _comb("mod_dict_keys", _DEFAULT_MOD_DICT_KEYS),
+    )
+
 def _merge_mods(acc: dict[str, Any], inc: Any, db: dict[str, Any] | None = None) -> None:
     meta, src = _meta(db), _d(inc)
+    num_keys, int_keys, bool_keys, str_keys, dict_keys = _mod_key_lists(meta)
     for k, v in _d(src.get("train_pct")).items():
-        if _n(v): acc.setdefault("train_pct", {})[k] = round(float(acc.get("train_pct", {}).get(k, 0)) + float(v), 4)
-    for k in meta.get("mod_num_keys") or ():
-        if _n(src.get(k)): acc[k] = round(float(acc.get(k, 0)) + float(src[k]), 4)
-    for k in meta.get("mod_int_keys") or ():
-        if _n(src.get(k)): acc[k] = int(acc.get(k, 0)) + int(src[k])
-    for k in meta.get("mod_bool_keys") or ():
-        if src.get(k): acc[k] = True
-def extract_modifiers_from_text(text: str) -> dict[str, Any]:
+        if _n(v):
+            acc.setdefault("train_pct", {})[k] = round(float(acc.get("train_pct", {}).get(k, 0)) + float(v), 4)
+    for k in num_keys:
+        if _n(src.get(k)):
+            acc[k] = round(float(acc.get(k, 0)) + float(src[k]), 4)
+    for k in int_keys:
+        if _n(src.get(k)):
+            if k in ("miracle_pt", "miracle_fans"):
+                acc[k] = max(int(acc.get(k, 0)), int(src[k]))
+            else:
+                acc[k] = int(acc.get(k, 0)) + int(src[k])
+    for k in bool_keys:
+        if src.get(k):
+            acc[k] = True
+    for k in str_keys:
+        sv = _s(src.get(k))
+        if sv:
+            cur = _s(acc.get(k))
+            if not cur:
+                acc[k] = sv
+            elif sv not in cur.split("/"):
+                acc[k] = f"{cur}/{sv}"
+    for k in dict_keys:
+        dv = src.get(k)
+        if isinstance(dv, dict) and dv:
+            target = acc.setdefault(k, {})
+            if isinstance(target, dict):
+                target.update(_cp(dv))
+
+def _has_non_negated_kw(s: str, pat: str) -> bool:
+    if not pat:
+        return False
+    start = 0
+    while True:
+        idx = s.find(pat, start)
+        if idx < 0:
+            return False
+        prefix = s[max(0, idx - 4):idx]
+        if not _NEG_WINDOW_RE.search(prefix):
+            return True
+        start = idx + len(pat)
+
+def extract_modifiers_from_text(text: str, db: dict[str, Any] | None = None) -> dict[str, Any]:
     s, mods = _s(text), {}
-    if not s: return mods
+    if not s:
+        return mods
     tr_re = r"(体能|策略|表演)训练收益\s*([+＋\-－])\s*(\d+(?:\.\d+)?)\s*%"
     if tp := {f"{m[1]}训练": round((-1 if m[2] in "-－" else 1) * float(m[3]) / 100, 4) for m in re.finditer(tr_re, s)}:
         mods["train_pct"] = tp
     for zh, key in (("意志", "will"), ("逻辑", "logic"), ("感知", "sense"), ("粉丝", "fans"), ("积分", "pt")):
         if m := re.search(rf"{zh}成长\s*(?:(降低|减少|[-－])|提升|增加|[+＋])\s*(\d+(?:\.\d+)?)\s*%", s):
             mods[f"{key}_growth_pct"] = round((-1 if m[1] else 1) * float(m[2]) / 100, 4)
-    for kind, pat, key in _meta().get("text_mod_rules") or ():
-        if kind == "kw" and pat in s: mods[key] = True
-        elif kind != "kw" and (m := re.search(pat, s)):
+    for kind, pat, key in _meta(db).get("text_mod_rules") or ():
+        if kind == "kw":
+            if _has_non_negated_kw(s, pat):
+                mods[key] = True
+        elif m := re.search(pat, s):
             if kind == "re_pct":
                 val = round((-1 if m[1] in "-－" else 1) * float(m[2]) / 100, 4)
                 mods["stream_fans_pct"] = val
-                if "粉丝" not in m[0]: mods["stream_pt_pct"] = val
-            else: mods[key] = int(m[1]) if kind == "re_int" else round((-1 if kind == "re_neg" else 1) * float(m[1]) / 100, 4)
+                if "粉丝" not in m[0]:
+                    mods["stream_pt_pct"] = val
+            else:
+                mods[key] = int(m[1]) if kind == "re_int" else round((-1 if kind == "re_neg" else 1) * float(m[1]) / 100, 4)
     return mods
-def evaluate_protocol_at(proto: Any, level: int = 0, name: Any = "", stars: int = 0, db: dict[str, Any] | None = None) -> dict[str, Any]:
-    is_str = isinstance(proto, str)
-    pname, st_in = _s(proto if is_str else name), (name if (is_str and _n(name)) else stars)
-    entry = _d(_d(db).get("protocols")).get(pname) if is_str else proto
+
+def evaluate_protocol_at(name: str, level: int = 0, stars: int = 0, db: dict[str, Any] | None = None) -> dict[str, Any]:
+    pname = _s(name)
+    entry = _d(_d(db).get("protocols")).get(pname)
     if not isinstance(entry, dict):
-        return {"found": False, "name": pname, "level": int(level or 0), "stars": int(st_in or 1),
+        return {"found": False, "name": pname, "level": int(level or 0), "stars": int(stars or 1),
                 "cost": 5, "main_unlocked": False, "active_modifiers": {}}
     lv = max(1, min(int(entry.get("max_level") or 30), int(level or entry.get("user_level") or entry.get("level") or 1)))
-    st = max(1, min(5, int(st_in or entry.get("user_stars") or entry.get("stars") or 1)))
+    st = max(1, min(5, int(stars or entry.get("user_stars") or entry.get("stars") or 1)))
     cbs, mulv, act = _l(entry.get("cost_by_star")), int(entry.get("main_unlock_level") or 10), {}
     if lv >= mulv:
         mbl = _d(entry.get("main_by_level"))
@@ -167,7 +274,8 @@ def evaluate_protocol_at(proto: Any, level: int = 0, name: Any = "", stars: int 
         chosen = _d(mbl.get(str(keys[-1]))) if keys else {}
         mtxt = _s(chosen.get("text")) or _s(entry.get("main_skill") or entry.get("official_desc"))
         _merge_mods(act, chosen.get("modifiers") or entry.get("main_modifiers"), db)
-    else: mtxt = f"🔒LV.{mulv}解锁: {_s(entry.get('official_desc') or entry.get('main_skill'))}"
+    else:
+        mtxt = f"🔒LV.{mulv}解锁: {_s(entry.get('official_desc') or entry.get('main_skill'))}"
     kmap, un_subs, lk_subs = _d(_d(db).get("protocol_slot_kinds")), [], []
     for sl in entry.get("sub_slots") or ():
         ust, vals = int(sl.get("unlock_star") or 1), _l(sl.get("values"))
@@ -186,19 +294,39 @@ def evaluate_protocol_at(proto: Any, level: int = 0, name: Any = "", stars: int 
     return {"found": True, "name": pname, "rarity": _s(entry.get("rarity")), "level": lv, "stars": st, "cost": cost,
             "main_unlock_level": mulv, "main_unlocked": lv >= mulv, "main_text": mtxt,
             "unlocked_subs": un_subs, "locked_subs": lk_subs, "active_modifiers": act}
+
 def compute_active_modifiers(run: dict[str, Any], db: dict[str, Any] | None = None) -> dict[str, Any]:
     meta, r, d = _meta(db), _d(run), _d(db)
-    acc: dict[str, Any] = {"train_pct": {"体能训练": 0.0, "策略训练": 0.0, "表演训练": 0.0},
-                           **{k: 0.0 for k in meta.get("mod_num_keys") or ()},
-                           **{k: 0 for k in meta.get("mod_int_keys") or ()},
-                           **{k: False for k in meta.get("mod_bool_keys") or ()}}
+    num_keys, int_keys, bool_keys, str_keys, dict_keys = _mod_key_lists(meta)
+    acc: dict[str, Any] = {
+        "train_pct": {"体能训练": 0.0, "策略训练": 0.0, "表演训练": 0.0},
+        **{k: 0.0 for k in num_keys},
+        **{k: 0 for k in int_keys},
+        **{k: False for k in bool_keys},
+        **{k: "" for k in str_keys},
+        **{k: {} for k in dict_keys},
+    }
     for pn in _sanitize_protos(_l(d.get("equipped_protocol_skills")) + _l(r.get("run_protocols")), d):
         det = _d(_d(r.get("protocol_details")).get(pn))
         ev = evaluate_protocol_at(pn, int(det.get("level") or 0), int(det.get("stars") or 0), db=d)
-        _merge_mods(acc, ev["active_modifiers"] if ev["found"] else extract_modifiers_from_text(det.get("effect")), d)
+        _merge_mods(acc, ev["active_modifiers"] if ev["found"] else extract_modifiers_from_text(det.get("effect"), d), d)
     _merge_mods(acc, r.get("record_modifiers"), d)
-    cb_eff, ch = _s(_d(r.get("captain_buff")).get("effect")), _d(_d(d.get("characters")).get(resolve_char_alias(r.get("captain"), d)))
-    _merge_mods(acc, extract_modifiers_from_text(cb_eff) if cb_eff else _d(ch.get("captain_buff")).get("modifiers"), d)
+    cb = _d(r.get("captain_buff"))
+    cb_name, cb_eff = _s(cb.get("name")), _s(cb.get("effect"))
+    ch = _d(_d(d.get("characters")).get(resolve_char_alias(r.get("captain"), d)))
+    if cb_eff:
+        cb_mods = extract_modifiers_from_text(cb_eff, d)
+    else:
+        cb_mods = None
+        if mlv := re.search(r"Lv\.?\s*(\d+)", cb_name, re.I):
+            lv_ent = _d(_d(ch.get("captain_buff_levels")).get(mlv.group(1)))
+            if lv_ent.get("modifiers"):
+                cb_mods = lv_ent["modifiers"]
+            elif _s(lv_ent.get("effect")):
+                cb_mods = extract_modifiers_from_text(_s(lv_ent["effect"]), d)
+        if cb_mods is None:
+            cb_mods = _d(ch.get("captain_buff")).get("modifiers")
+    _merge_mods(acc, cb_mods, d)
     return acc
 def parse_card_tooltip_to_dsl(name: str, text: str, attr: str = "") -> dict[str, Any]:
     pat = r"(攻击|抗压|驻场加成|连携加成|治疗效果|同接减伤)\s*([+＋\-－])\s*(\d+(?:\.\d+)?)\s*%"
@@ -229,11 +357,60 @@ def _normalize_run(raw: Any, db: dict[str, Any] | None = None) -> dict[str, Any]
     for lk in ("objectives", "relay_cards", "owned_cards"): run[lk] = [_cp(x) for x in _l(r.get(lk)) if isinstance(x, dict)]
     dc, ob, rs = _d(r.get("day_plan_cache")), _d(r.get("onboarding")), _d(r.get("run_state") or r.get("pills"))
     st = [_cp(x) for x in _l(dc.get("streams")) if isinstance(x, dict) and _s(x.get("title"))]
-    run["day_plan_cache"] = {"days_left": int(dc.get("days_left") or 0), "scanned_members": _dedupe_strs(dc.get("scanned_members")), "streams": st}
+    run["day_plan_cache"] = {
+        "days_left": int(dc.get("days_left") or 0),
+        "date": _s(dc.get("date")),
+        "scanned_members": _dedupe_strs(dc.get("scanned_members")),
+        "streams": st,
+    }
     run["core_box_name"] = _s(r.get("core_box_name") or r.get("core_box"))
     run["onboarding"] = {k: ob.get(k) is True for k in ONBOARDING_KEYS}
     run["run_state"] = {k: _s(rs.get(k)) for k in RUN_STATE_KEYS}
     return run
+
+def merge_stream_entry(old: dict[str, Any] | None, new: dict[str, Any] | None) -> dict[str, Any]:
+    """Field-level merge for stream entries so sparse frames never wipe rich cached fields."""
+    base = _cp(old) if isinstance(old, dict) else {}
+    inc = _d(new)
+    has_inc_reqs = bool(_d(inc.get("reqs")))
+    has_inc_metrics = (_n(inc.get("fans")) and inc["fans"] > 0) or (_n(inc.get("pt")) and inc["pt"] > 0)
+    for k, v in inc.items():
+        if k in ("is_hot", "from_ocr"):
+            base[k] = bool(base.get(k) or v)
+        elif k == "unmet_count":
+            if has_inc_reqs and _n(v):
+                base[k] = max(0, int(v))
+            elif _n(v) and int(v) > 0:
+                base[k] = int(v)
+            elif k not in base:
+                base[k] = max(0, int(v)) if _n(v) else 0
+        elif k == "preview_count":
+            if _n(v) and int(v) > 0 and (has_inc_metrics or not base.get(k)):
+                base[k] = int(v)
+        elif isinstance(v, (list, tuple)):
+            if any(v):
+                base[k] = list(v)
+            elif k not in base:
+                base[k] = list(v)
+        elif isinstance(v, dict):
+            if v:
+                base[k] = _cp(v)
+            elif k not in base:
+                base[k] = {}
+        elif isinstance(v, str):
+            sv = _s(v)
+            if sv:
+                base[k] = sv
+            elif k not in base:
+                base[k] = ""
+        elif isinstance(v, bool):
+            base[k] = bool(base.get(k) or v)
+        elif _n(v):
+            if v > 0 or k not in base:
+                base[k] = v
+        elif v is not None and k not in base:
+            base[k] = _cp(v)
+    return base
 def _merge_card_copies(old: list[dict[str, Any]], inc: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ob, nb, out = {}, {}, []
     for tgt, src in ((ob, old), (nb, inc)):
@@ -247,7 +424,7 @@ def _merge_card_copies(old: list[dict[str, Any]], inc: list[dict[str, Any]]) -> 
     return out
 def _sync_proto_eq(db: dict[str, Any], eq_in: Any, uneq_in: Any, replace: bool = False) -> list[str]:
     old, rem = _sanitize_protos(db.get("equipped_protocol_skills"), db), set(_sanitize_protos(uneq_in, db))
-    base = eq_in if (replace and isinstance(eq_in, list)) else old + _l(eq_in)
+    base = eq_in if (replace and isinstance(eq_in, list) and eq_in) else old + _l(eq_in)
     cur = [p for p in _sanitize_protos(base, db) if p not in rem]
     if cur == old: return []
     db["equipped_protocol_skills"], gone = cur, [p for p in old if p in rem]
@@ -259,63 +436,80 @@ def _clean_db(db: dict[str, Any]) -> dict[str, Any]:
     return db
 def load_gamedata() -> dict[str, Any]:
     global _META_CACHE
-    fb = {"version": APP_VERSION, "equipped_protocol_skills": [], "protocols": {}, "cards": {}, "characters": {}}
-    res_path = resource_path("gamedata.json")
-    try:
-        factory_db = _jload(res_path, fb)
-    except (OSError, json.JSONDecodeError):
-        factory_db = fb
-    if not isinstance(factory_db, dict):
-        factory_db = fb
-    has_user = os.path.exists(GAMEDATA_PATH)
-    same_file = os.path.abspath(GAMEDATA_PATH) == os.path.abspath(res_path)
-    if has_user and not same_file:
+    with FILE_LOCK:
+        fb = {"version": APP_VERSION, "equipped_protocol_skills": [], "protocols": {}, "cards": {}, "characters": {}}
+        res_path = resource_path("gamedata.json")
         try:
-            user_db = _jload(GAMEDATA_PATH, None)
+            factory_db = _jload(res_path, fb)
         except (OSError, json.JSONDecodeError):
-            user_db = None
-        if isinstance(user_db, dict):
-            if ver_tuple(factory_db.get("version")) > ver_tuple(user_db.get("version")):
-                merged = merge_user_gamedata(factory_db, user_db)
-                _META_CACHE = None
-                try:
-                    _atomic_write_json(GAMEDATA_PATH, merged)
-                except (OSError, PermissionError):
-                    pass
-                return merged
-            return _clean_db(user_db)
-    return _clean_db(factory_db)
+            factory_db = fb
+        if not isinstance(factory_db, dict):
+            factory_db = fb
+        has_user = os.path.exists(GAMEDATA_PATH)
+        same_file = os.path.abspath(GAMEDATA_PATH) == os.path.abspath(res_path)
+        if has_user and not same_file:
+            try:
+                user_db = _jload(GAMEDATA_PATH, None)
+            except (OSError, json.JSONDecodeError):
+                user_db = None
+            if isinstance(user_db, dict):
+                if ver_tuple(factory_db.get("version")) > ver_tuple(user_db.get("version")):
+                    merged = merge_user_gamedata(factory_db, user_db)
+                    _META_CACHE = None
+                    try:
+                        _atomic_write_json(GAMEDATA_PATH, merged)
+                    except (OSError, PermissionError):
+                        _ = None
+                    return merged
+                return _clean_db(user_db)
+        return _clean_db(factory_db)
 def save_gamedata(data: dict[str, Any]) -> None:
-    _atomic_write_json(GAMEDATA_PATH, _clean_db(data) if isinstance(data, dict) else data)
+    with FILE_LOCK:
+        _atomic_write_json(GAMEDATA_PATH, _clean_db(data) if isinstance(data, dict) else data)
 def upsert_gamedata(patch: dict[str, Any]) -> list[str]:
-    if not isinstance(patch, dict): return []
-    db, labels, wl = load_gamedata(), [], _official()
-    for sec, lbl in (("characters", "角色"), ("protocols", "协议"), ("cards", "心得卡"), ("core_boxes", "芯盒")):
-        for rk, rv in _d(patch.get(sec)).items():
-            nm = resolve_char_alias(rk, db) if sec == "characters" else _s(rk)
-            ok = nm and isinstance(rv, dict) and (sec != "protocols" or not wl or nm in wl)
-            if ok and _d(db.get(sec)).get(nm) != rv:
-                db.setdefault(sec, {}).setdefault(nm, {}).update(_cp(rv))
-                labels.append(f"{lbl}:{nm}")
-    for k, v in _d(patch.get("card_icons")).items():
-        if isinstance(v, str) and len(v) >= 60 and re.fullmatch(r"[0-9a-fA-F]+", v) and _d(db.get("card_icons")).get(k) != v.lower():
-            db.setdefault("card_icons", {})[k] = v.lower()
-            labels.append(f"卡图:{k}")
-    if isinstance(patch.get("owned_cards"), list):
-        db["owned_cards"] = _merge_card_copies(db.get("owned_cards") or [], patch["owned_cards"])
-        labels.append("卡库同步")
-    labels += _sync_proto_eq(db, patch.get("equipped_protocol_skills"), patch.get("unequipped_protocol_skills"),
-                             bool(patch.get("equipped_protocol_replace")))
-    if labels: save_gamedata(db)
-    return labels
+    if not isinstance(patch, dict):
+        return []
+    with FILE_LOCK:
+        db, labels, wl = load_gamedata(), [], _official()
+        for sec, lbl in (("characters", "角色"), ("protocols", "协议"), ("cards", "心得卡"), ("core_boxes", "芯盒")):
+            for rk, rv in _d(patch.get(sec)).items():
+                nm = resolve_char_alias(rk, db) if sec == "characters" else _s(rk)
+                ok = nm and isinstance(rv, dict) and (sec != "protocols" or not wl or nm in wl)
+                if not ok:
+                    continue
+                old_ent = _d(_d(db.get(sec)).get(nm))
+                if any(old_ent.get(pk) != pv for pk, pv in rv.items()):
+                    db.setdefault(sec, {}).setdefault(nm, {}).update(_cp(rv))
+                    labels.append(f"{lbl}:{nm}")
+        for k, v in _d(patch.get("card_icons")).items():
+            if isinstance(v, str) and len(v) >= 60 and re.fullmatch(r"[0-9a-fA-F]+", v) and _d(db.get("card_icons")).get(k) != v.lower():
+                db.setdefault("card_icons", {})[k] = v.lower()
+                labels.append(f"卡图:{k}")
+        if isinstance(patch.get("owned_cards"), list):
+            old_owned = db.get("owned_cards") or []
+            merged_owned = _merge_card_copies(old_owned, patch["owned_cards"])
+            if merged_owned != old_owned:
+                db["owned_cards"] = merged_owned
+                labels.append("卡库同步")
+        labels += _sync_proto_eq(db, patch.get("equipped_protocol_skills"), patch.get("unequipped_protocol_skills"),
+                                 bool(patch.get("equipped_protocol_replace")))
+        if labels:
+            save_gamedata(db)
+        return labels
 def load_current_run(db: dict[str, Any] | None = None) -> dict[str, Any]:
-    try: return _normalize_run(_jload(CURRENT_RUN_PATH, {}), db)
-    except (OSError, json.JSONDecodeError): return _empty_run(db)
-def save_current_run(run: dict[str, Any]) -> None: _atomic_write_json(CURRENT_RUN_PATH, _normalize_run(run))
+    with FILE_LOCK:
+        try:
+            return _normalize_run(_jload(CURRENT_RUN_PATH, {}), db)
+        except (OSError, json.JSONDecodeError):
+            return _empty_run(db)
+def save_current_run(run: dict[str, Any]) -> None:
+    with FILE_LOCK:
+        _atomic_write_json(CURRENT_RUN_PATH, _normalize_run(run))
 def reset_current_run() -> dict[str, Any]:
-    fresh = _empty_run()
-    save_current_run(fresh)
-    return fresh
+    with FILE_LOCK:
+        fresh = _empty_run()
+        save_current_run(fresh)
+        return fresh
 
 def compute_team_talents(run: Any, db: dict[str, Any], member_talents: Any = None, direct_team_talents: Any = None) -> str:
     r = run if isinstance(run, dict) else {"members": _l(run)}
@@ -348,28 +542,58 @@ def get_display_pills(run: dict[str, Any], db: dict[str, Any]) -> dict[str, str]
 def _put_member_info(n: dict[str, Any], nm: str, src: dict[str, Any]) -> None:
     if st := {k: int(round(src[k])) for k in _STAT_KEYS if _n(src.get(k))}: n["member_stats"].setdefault(nm, {}).update(st)
     if tl := {k: int(v) for k, v in _d(src.get("talents")).items() if k in TALENT_KEYS and _n(v)}: n["member_talents"].setdefault(nm, {}).update(tl)
+def _apply_passive_board_fields(n: dict[str, Any], src: dict[str, Any]) -> None:
+    prs = src.get("passive_record_score")
+    if not n["record_score"] and _n(prs) and int(prs) > 0:
+        n["record_score"] = int(prs)
+    pcl = src.get("passive_challenge_level")
+    if not n["challenge_level"] and _n(pcl) and 1 <= int(pcl) <= 30:
+        n["challenge_level"] = int(pcl)
+
 def _apply_subtab(n: dict[str, Any], sb: dict[str, Any], db: dict[str, Any], wl: set[str]) -> None:
-    if (tab := _s(sb.get("tab")).lower()) in ONBOARDING_KEYS: n["onboarding"][tab] = True
+    if (tab := _s(sb.get("tab")).lower()) in ONBOARDING_KEYS:
+        n["onboarding"][tab] = True
+    _apply_passive_board_fields(n, sb)
     if tab == "protocol":
         pns = []
         for p in _l(sb.get("protocols")):
             if isinstance(p, dict) and (pn := _s(p.get("name"))) and (not wl or pn in wl):
                 pns.append(pn)
-                n["protocol_details"][pn] = {"level": int(p.get("level") or 0), "stars": int(p.get("stars") or 0),
-                                             "rarity": _s(p.get("rarity")), "effect": _s(p.get("effect"))}
-        if pns: n["run_protocols"] = _sanitize_protos(pns, db)
+                prev = _d(n["protocol_details"].get(pn))
+                n["protocol_details"][pn] = {
+                    "level": int(p.get("level") or 0) or int(prev.get("level") or 0),
+                    "stars": int(p.get("stars") or 0) or int(prev.get("stars") or 0),
+                    "rarity": _s(p.get("rarity")) or _s(prev.get("rarity")),
+                    "effect": _s(p.get("effect")) or _s(prev.get("effect")),
+                }
+        if pns:
+            base = pns if sb.get("replace_run_protocols") else n["run_protocols"] + pns
+            n["run_protocols"] = _sanitize_protos(base, db)
     elif tab == "relay":
-        if cs := [_cp(c) for c in _l(sb.get("cards")) if isinstance(c, dict) and _s(c.get("name"))]: n["relay_cards"] = cs
+        if cs := [_cp(c) for c in _l(sb.get("cards")) if isinstance(c, dict) and _s(c.get("name"))]:
+            n["relay_cards"] = cs
     elif tab == "record":
-        if _n(sb.get("record_score")) and sb["record_score"] > 0: n["record_score"] = int(sb["record_score"])
-        if isinstance(sb.get("record_modifiers"), dict): n["record_modifiers"] = _cp(sb["record_modifiers"])
-    elif tab == "level" and _n(sb.get("challenge_level")) and sb["challenge_level"] > 0: n["challenge_level"] = int(sb["challenge_level"])
+        if _n(sb.get("record_score")) and sb["record_score"] > 0:
+            n["record_score"] = int(sb["record_score"])
+        if isinstance(sb.get("record_modifiers"), dict):
+            n["record_modifiers"] = _cp(sb["record_modifiers"])
+    elif tab == "level" and _n(sb.get("challenge_level")) and sb["challenge_level"] > 0:
+        n["challenge_level"] = int(sb["challenge_level"])
 def apply_run_patch(run: dict[str, Any], run_patch: dict[str, Any] | None, state_patch: dict[str, Any] | None, db: dict[str, Any]) -> bool:
     before, n, rp, wl = _normalize_run(run, db), _normalize_run(run, db), _d(run_patch), _official(db)
     if tb := _d(rp.get("team_board")):
         n["onboarding"]["team"] = True
+        _apply_passive_board_fields(n, tb)
         if c := _valid_member(tb.get("captain"), db): n["captain"] = c
-        n["captain_buff"].update({k: _s(v) for k, v in _d(tb.get("captain_buff")).items() if k in ("name", "effect") and _s(v)})
+        cb_raw = _d(tb.get("captain_buff"))
+        cb_name = _s(cb_raw.get("name"))
+        cb_lv = cb_raw.get("level")
+        if cb_name and _n(cb_lv) and int(cb_lv) > 0 and not re.search(r"Lv\.?\s*\d+", cb_name, re.I):
+            cb_name = f"{cb_name}Lv.{int(cb_lv)}"
+        if cb_name:
+            n["captain_buff"]["name"] = cb_name
+        if cb_eff := _s(cb_raw.get("effect")):
+            n["captain_buff"]["effect"] = cb_eff
         n["team_talents"].update({k: int(v) for k, v in _d(tb.get("team_talents")).items() if k in TALENT_KEYS and _n(v)})
         ms = []
         for m in _l(tb.get("members")):
@@ -403,14 +627,23 @@ def apply_run_patch(run: dict[str, Any], run_patch: dict[str, Any] | None, state
     if oc := _l(rp.get("owned_cards")):
         n["owned_cards"] = _cp(oc) if rp.get("owned_cards_replace") else _merge_card_copies(n["owned_cards"], oc)
     if dpc := _d(rp.get("day_plan_cache")):
-        cur, dl = n["day_plan_cache"], int(dpc.get("days_left") or n["days_left"] or 0)
-        same = cur["days_left"] == dl
-        srcs = (cur["streams"] if same else []) + _l(dpc.get("streams"))
-        by_t = {_s(x.get("title")): _cp(x) for x in srcs if isinstance(x, dict) and _s(x.get("title"))}
+        cur = n["day_plan_cache"]
+        dl = int(dpc.get("days_left") or n["days_left"] or 0)
+        old_dt, new_dt = _s(cur.get("date")), _s(dpc.get("date"))
+        same_date = (not old_dt or not new_dt or old_dt == new_dt)
+        same = (cur["days_left"] in (0, dl)) and same_date
+        by_t: dict[str, dict[str, Any]] = {}
+        for src_list in ([cur["streams"]] if same else []) + [_l(dpc.get("streams"))]:
+            for x in src_list:
+                if isinstance(x, dict) and (tt := _s(x.get("title"))):
+                    by_t[tt] = merge_stream_entry(by_t.get(tt), x)
         sm = _dedupe_strs((cur["scanned_members"] if same else []) + _l(dpc.get("scanned_members")))
-        n["day_plan_cache"] = {"days_left": dl, "streams": list(by_t.values())[:3], "scanned_members": sm}
-    if rp.get("equipped_protocol_skills") or rp.get("unequipped_protocol_skills"):
-        _sync_proto_eq(db, rp.get("equipped_protocol_skills"), rp.get("unequipped_protocol_skills"), bool(rp.get("equipped_protocol_replace")))
+        n["day_plan_cache"] = {
+            "days_left": dl,
+            "date": (new_dt or old_dt) if same else new_dt,
+            "streams": list(by_t.values())[:3],
+            "scanned_members": sm,
+        }
     for k in ONBOARDING_KEYS: n["onboarding"][k] = n["onboarding"][k] or (_d(rp.get("onboarding")).get(k) is True)
     for k in RUN_STATE_KEYS:
         if _s(_d(state_patch).get(k)): n["run_state"][k] = _s(state_patch[k])
