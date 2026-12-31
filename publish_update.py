@@ -367,6 +367,19 @@ def generate_manifest(
     private_key_path: str = DEFAULT_PRIVATE_KEY_PATH,
 ) -> dict[str, Any]:
     _sanitize_factory_gamedata()
+    ssot_col_dir = Path(ROOT) / "data" / "collections"
+    ssot_compiler = Path(ROOT) / "data" / "compile_db.py"
+    if ssot_col_dir.is_dir() and ssot_compiler.is_file():
+        res = subprocess.run(
+            [sys.executable, str(ssot_compiler), "--verify"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if res.returncode != 0:
+            raise RuntimeError(f"SSOT validation/compile failed:\n{res.stdout}\n{res.stderr}")
     _verify_privacy_and_syntax()
     _check_hotpatch_compat()
     ver = _get_current_version()
@@ -550,6 +563,7 @@ def main() -> int:
     _check_exe_bump_needed(bump_exe=args.bump_exe)
 
     tracked = list(ALLOWED_HOTPATCH_FILES) + [
+        "data",
         "vcs_boot.py",
         "publish_update.py",
         "update_manifest.json",

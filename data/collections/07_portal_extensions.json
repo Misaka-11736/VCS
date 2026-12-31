@@ -1,0 +1,386 @@
+{
+  "epoch": {
+    "id": "manyuehui-cb2",
+    "name": "满月回 · 二测",
+    "date_range": "2026-12-24 ~ 2027-01-22 23:59",
+    "status": "active_cb2",
+    "vcs_version": "1.1.6",
+    "notes": "《虚环》二测（满月回）期间实机采集与规则校验基准快照；后续公测/新版本将按独立 epoch 目录归档。"
+  },
+  "epochs": [
+    {
+      "id": "manyuehui-cb2",
+      "name": "满月回 · 二测",
+      "date_range": "2026-12-24 ~ 2027-01-22 23:59",
+      "status": "active_cb2",
+      "vcs_version": "1.1.6",
+      "data_path": "data/manyuehui-cb2/portal_data.json",
+      "bundle_path": "data/manyuehui-cb2/portal_bundle.js",
+      "gamedata_path": "data/manyuehui-cb2/gamedata.json",
+      "is_latest": true
+    }
+  ],
+  "character_progression": {
+    "rank": "partial",
+    "provenance": "二测角色界面与已核验角色条目（数值断层仍待逐角色实机补齐）",
+    "star_breakthrough_schema": [
+      "1★ 初始",
+      "2★ 命运突破I",
+      "3★ 命运突破II",
+      "4★ 命运突破III",
+      "5★ 满破"
+    ],
+    "affection_tier_schema": [
+      "Lv.1",
+      "Lv.2",
+      "Lv.3",
+      "Lv.4",
+      "Lv.5",
+      "Lv.6",
+      "Lv.7",
+      "Lv.8",
+      "Lv.9",
+      "Lv.10"
+    ],
+    "verified_notes": {
+      "七海Nana7mi": {
+        "rank": "verified",
+        "provenance": "characters.七海Nana7mi 实机条目核验",
+        "breakthrough": "命运突破：舞 0→1，初始意志+20/逻辑+10/感知+8，状态升至Lv.2",
+        "will_thresholds": [
+          0,
+          30,
+          60,
+          90,
+          150,
+          210,
+          240,
+          270,
+          390,
+          450,
+          540,
+          630,
+          720,
+          900,
+          1100,
+          1300,
+          1550,
+          1800,
+          2400,
+          3000
+        ],
+        "note": "心之渊(盾/格挡向) vs 鲨之海(剑/破招向)；意志特性树共 20 档阈值。"
+      },
+      "星瞳": {
+        "rank": "partial",
+        "provenance": "characters.星瞳 实机条目核验（缺各星级突破增量与好感 Lv.1–Lv.10 节点）",
+        "passive": {
+          "专业团队": "初始自带50积分"
+        },
+        "story_synergy": {
+          "精诚合作": "星瞳处于1号位时永雏塔菲登场能量-200（离开1号位移除）"
+        },
+        "note": "已验证队长天赋大厂人脉 Lv.1–Lv.3 阶梯；星级突破与好感度全档位待补。"
+      }
+    }
+  },
+  "match_record_catalog": {
+    "rank": "partial",
+    "provenance": "二测团队看板·参赛记录实机截图核验",
+    "modifier_pool": [
+      {
+        "key": "init_pt",
+        "label": "初始积分",
+        "unit": "PT",
+        "type": "int"
+      },
+      {
+        "key": "init_fans",
+        "label": "初始粉丝",
+        "unit": "粉",
+        "type": "int"
+      },
+      {
+        "key": "init_will",
+        "label": "初始意志",
+        "unit": "点",
+        "type": "int"
+      },
+      {
+        "key": "init_logic",
+        "label": "初始逻辑",
+        "unit": "点",
+        "type": "int"
+      },
+      {
+        "key": "init_sense",
+        "label": "初始感知",
+        "unit": "点",
+        "type": "int"
+      },
+      {
+        "key": "will_growth_pct",
+        "label": "意志成长",
+        "unit": "%",
+        "type": "pct"
+      },
+      {
+        "key": "logic_growth_pct",
+        "label": "逻辑成长",
+        "unit": "%",
+        "type": "pct"
+      },
+      {
+        "key": "sense_growth_pct",
+        "label": "感知成长",
+        "unit": "%",
+        "type": "pct"
+      },
+      {
+        "key": "fans_growth_pct",
+        "label": "粉丝成长",
+        "unit": "%",
+        "type": "pct"
+      },
+      {
+        "key": "pt_growth_pct",
+        "label": "积分成长",
+        "unit": "%",
+        "type": "pct"
+      }
+    ],
+    "verified_samples": [
+      {
+        "total_score": 47280,
+        "challenge_level": 7,
+        "rank": "verified",
+        "provenance": "实机截图核验（团队看板·参赛记录）",
+        "cards": [
+          {
+            "label": "谜音",
+            "captain": "雫るる",
+            "score": 21820,
+            "rating": "B",
+            "impression": "110/150",
+            "track": "传奇的序幕-街区..."
+          },
+          {
+            "label": "来财",
+            "captain": "雪糕cheese",
+            "score": 25460,
+            "rating": "B",
+            "impression": "30/150",
+            "track": "传奇的序幕-街区..."
+          }
+        ],
+        "effects": {
+          "init_pt": 120,
+          "init_sense": -30,
+          "fans_growth_pct": 12,
+          "pt_growth_pct": -2,
+          "will_growth_pct": 22,
+          "logic_growth_pct": -4,
+          "sense_growth_pct": 12
+        },
+        "panel_modifiers": {
+          "init_fans": 12000,
+          "init_pt": 120,
+          "init_will": 0,
+          "init_logic": 0,
+          "init_sense": -30,
+          "fans_growth_pct": 12,
+          "pt_growth_pct": -2,
+          "will_growth_pct": 22,
+          "logic_growth_pct": -4,
+          "sense_growth_pct": 12
+        },
+        "note": "effects 收录 HUD 摘要校验的 7 项非零词条；右侧「团队信念加成」面板同时显示初始粉丝 +12000（初始意志/初始逻辑为 +0），已完整记录于 panel_modifiers。"
+      },
+      {
+        "total_score": 69270,
+        "challenge_level": 7,
+        "rank": "partial",
+        "provenance": "实机截图核验（团队看板·参赛记录总览，单卡详情弹窗待补）",
+        "cards": [
+          {
+            "label": "来财",
+            "captain": "星瞳",
+            "score": 34110,
+            "rating": "B+",
+            "impression": "70/150",
+            "track": "演绎的艺术-资格..."
+          },
+          {
+            "label": "来财",
+            "captain": "星瞳",
+            "score": 35160,
+            "rating": "B+",
+            "impression": "130/150",
+            "track": "演绎的艺术-资格..."
+          }
+        ],
+        "effects": null,
+        "panel_modifiers": {
+          "init_fans": 0,
+          "init_pt": 0,
+          "init_will": -20,
+          "init_logic": 0,
+          "init_sense": 50,
+          "fans_growth_pct": 9.5,
+          "pt_growth_pct": 12,
+          "will_growth_pct": 10,
+          "logic_growth_pct": 28,
+          "sense_growth_pct": 7.5
+        },
+        "note": "总览评分（34110+35160=69270）与右侧汇总加成已实机可见；两张记录各自详情弹窗及词条归属拆分待补录。"
+      }
+    ],
+    "rating_tiers": [
+      {
+        "tier": "C",
+        "min_score": null,
+        "max_score": null,
+        "rank": "unverified",
+        "observed_sample": null
+      },
+      {
+        "tier": "B",
+        "min_score": null,
+        "max_score": null,
+        "rank": "unverified",
+        "observed_sample": "已观测单卡评分 21820、25460 显示 B（精确上下界待补）"
+      },
+      {
+        "tier": "A",
+        "min_score": null,
+        "max_score": null,
+        "rank": "unverified",
+        "observed_sample": null
+      },
+      {
+        "tier": "S",
+        "min_score": null,
+        "max_score": null,
+        "rank": "unverified",
+        "observed_sample": null
+      },
+      {
+        "tier": "SS",
+        "min_score": null,
+        "max_score": null,
+        "rank": "unverified",
+        "observed_sample": null
+      }
+    ],
+    "rating_note": "实机 69270 样本中单卡 34110 与 35160 显示 B+，说明 C/B/A/S/SS 之间可能还存在 +/- 细分档位；精确分档阈值全部标记 unverified，不作推测。"
+  },
+  "combat_and_challenge": {
+    "rank": "partial",
+    "provenance": "solver.py 规则常数与团队看板·挑战等级实机截图",
+    "counter_ring": [
+      "破招",
+      "格挡",
+      "会心",
+      "闪避"
+    ],
+    "counter_beats": {
+      "破招": "格挡",
+      "格挡": "会心",
+      "会心": "闪避",
+      "闪避": "破招"
+    },
+    "counter_desc": "破招 > 格挡 > 会心 > 闪避 > 破招（用过的策略后续小局不可再用）",
+    "bo3_match_points": [
+      {
+        "result": "KO",
+        "label": "KO 胜利",
+        "points": 3,
+        "rank": "partial"
+      },
+      {
+        "result": "2:1",
+        "label": "2:1 胜利",
+        "points": 2,
+        "rank": "partial"
+      },
+      {
+        "result": "1:2",
+        "label": "1:2 落败",
+        "points": 1,
+        "rank": "partial"
+      },
+      {
+        "result": "KO_LOST",
+        "label": "被 KO 落败",
+        "points": 0,
+        "rank": "partial"
+      }
+    ],
+    "mercenary_rule": {
+      "rank": "partial",
+      "protocol_key": "has_mercenary",
+      "summary": "装配含「雇佣兵」词条的协议（如雇佣兵协议）后开启雇佣兵机制；候选角色池、招募费用与持续回合数待实机截图补充。"
+    },
+    "challenge_levels": {
+      "rank": "partial",
+      "provenance": "实机截图核验（团队看板·挑战等级）",
+      "range_note": "二测界面包含 LV.1~LV.7+ 多档挑战等级；目前实机完整可见 LV.5~LV.8 所需参赛记录评分。",
+      "tiers": [
+        {
+          "level": "LV.1",
+          "required_score": null,
+          "modifier": null,
+          "rank": "unverified"
+        },
+        {
+          "level": "LV.2",
+          "required_score": null,
+          "modifier": null,
+          "rank": "unverified"
+        },
+        {
+          "level": "LV.3",
+          "required_score": null,
+          "modifier": null,
+          "rank": "unverified"
+        },
+        {
+          "level": "LV.4",
+          "required_score": null,
+          "modifier": null,
+          "rank": "unverified"
+        },
+        {
+          "level": "LV.5",
+          "required_score": 27000,
+          "modifier": null,
+          "rank": "partial"
+        },
+        {
+          "level": "LV.6",
+          "required_score": 35000,
+          "modifier": null,
+          "rank": "partial"
+        },
+        {
+          "level": "LV.7",
+          "required_score": 45000,
+          "modifier": "参赛记录评分更高 · 更严苛的参赛条件",
+          "rank": "verified"
+        },
+        {
+          "level": "LV.8",
+          "required_score": 52000,
+          "modifier": null,
+          "rank": "partial"
+        },
+        {
+          "level": "LV.9+",
+          "required_score": null,
+          "modifier": "画面右侧边缘可见 61000 片段，完整数值待截全确认",
+          "rank": "unverified"
+        }
+      ]
+    }
+  }
+}

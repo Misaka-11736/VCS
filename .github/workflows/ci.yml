@@ -35,5 +35,8 @@ jobs:
       - name: Hotpatch compatibility check
         run: python tools/check_hotpatch_compat.py
 
+      - name: SSOT schema & round-trip check
+        run: python data/compile_db.py --verify
+
       - name: Unit tests
         run: python -m unittest discover -s tests -v
