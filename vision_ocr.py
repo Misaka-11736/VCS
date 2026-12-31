@@ -876,6 +876,14 @@ def _try_stage1_corebox(arr, ent, t0, ext_hud_rects=None):
                 "is_free": is_free,
             })
 
+    has_bn = bool(bn)
+    has_uk_hdr = ("可解锁" in uk_txt or "格子" in uk_txt)
+    named_shop_items = sum(1 for it in items if it.get("name"))
+    has_shop_signal = is_shop and (shop_lv > 0 or total_pt > 0 or named_shop_items >= 2)
+    has_board_entities = (len(mechas) > 0 or len(board_cards) >= 2 or len(bag_cards) >= 2)
+    if not (has_bn or has_uk_hdr or has_shop_signal or has_board_entities):
+        return None
+
     cb = {
         "core_box_name": bn,
         "stars": stars,
@@ -1792,6 +1800,14 @@ def _ext_corebox_stage2_fallback(boxes, ft, ent, is_shop):
                 rk = (ent["cards_db"].get(nm) or {}).get("rarity")
                 pr = _RARITY_PRICE.get(rk, 120)
             items.append({"name": nm, "attr": "", "price": pr, "owned": False, "est_price": est_price, "is_free": is_free})
+    has_bn = bool(bn)
+    has_uk_hdr = ("可解锁" in uk_txt or "格子" in uk_txt)
+    named_shop_items = sum(1 for it in items if it.get("name"))
+    has_shop_signal = is_shop and (shop_lv > 0 or total_pt > 0 or named_shop_items >= 2)
+    has_board_entities = (len(mechas) > 0 or len(board_cards) >= 2 or len(bag_cards) >= 2)
+    if not (has_bn or has_uk_hdr or has_shop_signal or has_board_entities):
+        return None
+
     cb = {
         "core_box_name": bn,
         "stars": int(ms.group(1)) if ms else 0,
@@ -1820,6 +1836,54 @@ def _ext_corebox_stage2_fallback(boxes, ft, ent, is_shop):
         "stars": cb["stars"],
     }
     return cb, sp
+
+
+def _ext_proto_warehouse(boxes, ft, ent):
+    is_detail = any(k in ft for k in ("主要技能", "协议详情", "提升等级", "提升星级"))
+    lv_boxes = []
+    for b in boxes:
+        for m in re.finditer(r"L[VWUY]\.?\s*(\d{1,2})", b["clean"], re.I):
+            lv = int(m.group(1))
+            if 1 <= lv <= 30:
+                lv_boxes.append((b, lv))
+    mc = re.search(r"技能容量占用\D{0,4}(\d{1,2})", ft)
+    det_cost = int(mc.group(1)) if (mc and 1 <= int(mc.group(1)) <= 16) else 0
+    protos, seen = [], set()
+    for b in boxes:
+        if len(protos) >= 8:
+            break
+        cl = b["clean"]
+        nm = next((n for n in ent["protocols"] if n in cl and n not in seen), "")
+        if not nm:
+            cand = _resolve(re.sub(r"L[VWUY]\.?\s*\d{1,2}", "", cl, flags=re.I), ent["protocols"], ratio=0.72)
+            if cand and cand not in seen:
+                nm = cand
+        if not nm:
+            continue
+        seen.add(nm)
+        lv = 0
+        m_same = re.search(r"L[VWUY]\.?\s*(\d{1,2})", cl, re.I)
+        if m_same and 1 <= int(m_same.group(1)) <= 30:
+            lv = int(m_same.group(1))
+        else:
+            near = [
+                (abs(lb["ry"] - b["ry"]) + abs(b["rx"] - lb["rx"]) * 0.25, lv_v)
+                for lb, lv_v in lv_boxes
+                if abs(lb["ry"] - b["ry"]) <= 0.055 and -0.18 <= b["rx"] - lb["rx"] <= 0.22
+            ]
+            if near:
+                lv = min(near, key=lambda x: x[0])[1]
+        protos.append({"name": nm, "level": lv})
+    if not protos:
+        for n in ent["protocols"]:
+            if n in ft and n not in seen:
+                seen.add(n)
+                protos.append({"name": n, "level": 0})
+                if len(protos) >= 8:
+                    break
+    if is_detail and len(protos) == 1 and det_cost > 0:
+        protos[0]["cost"] = det_cost
+    return {"is_detail": is_detail, "protocols": protos}
 
 
 def extract_screen_state(img, known_entities=None, hud_rects=None):
@@ -1930,7 +1994,7 @@ def extract_screen_state(img, known_entities=None, hud_rects=None):
     elif scene == "PRE_RUN_RELAY":
         st["pre_run_relay"] = {"cards": [{"name": n, "level": 1} for n in ent["cards"] if n in ft][:12]}
     elif scene == "PROTOCOL_WAREHOUSE":
-        st["protocol_warehouse"] = {"is_detail": "主要技能" in ft, "protocols": [{"name": n, "level": 1} for n in ent["protocols"] if n in ft][:8]}
+        st["protocol_warehouse"] = _ext_proto_warehouse(boxes, ft, ent)
     elif scene == "CARD_UPGRADE":
         st["card_upgrade"] = {
             "shop_level": tb["shop_level"],

@@ -41,8 +41,10 @@ class TestSSOTPortalPipeline(unittest.TestCase):
 
     def test_byte_identical_round_trip(self) -> None:
         compiled, sha, cov = compile_db.run_verify()
-        self.assertEqual(len(compiled), EXPECTED_BYTES)
-        self.assertEqual(sha, EXPECTED_SHA256)
+        disk_bytes = (ROOT / "gamedata.json").read_bytes()
+        self.assertEqual(compiled, disk_bytes)
+        self.assertEqual(sha, hashlib.sha256(disk_bytes).hexdigest())
+        self.assertGreaterEqual(len(compiled), 340000)
         self.assertFalse(compiled.endswith(b"\n"))
         self.assertNotIn(b"\r", compiled)
         self.assertEqual(len(cov["metrics"]), 10)

@@ -22,6 +22,17 @@ def _v3(r): return (_i(r[0]), _i(r[1]), _i(r[2])) if isinstance(r, (list, tuple)
 def _i(v: Any, d: int = 0) -> int:
     if isinstance(v, bool) or v is None: return d
     return round(v) if isinstance(v, (int, float)) else (int(m.group(0)) if (m := re.search(r"-?\d+", str(v).replace(",", ""))) else d)
+_REQ_KEY_ALIASES: dict[str, tuple[str, ...]] = {
+    "歌": ("歌", "sing"),
+    "舞": ("舞", "dance"),
+    "游": ("游", "game"),
+    "杂": ("杂", "talk"),
+}
+def _lookup_req(raw_reqs: dict[str, Any], tk: str) -> Any:
+    for alias in _REQ_KEY_ALIASES.get(tk, (tk,)):
+        if alias in raw_reqs and raw_reqs[alias] is not None:
+            return raw_reqs[alias]
+    return None
 def _req_need(val: Any) -> int:
     if isinstance(val, (list, tuple)) and val:
         return max(0, _i(val[-1]))
@@ -77,7 +88,7 @@ def _norm_sts(c_sts, db):
         st = _d(raw)
         tt = _s(st.get("title")) or "未知直播"
         raw_reqs = _d(st.get("reqs"))
-        rv = [_req_need(raw_reqs.get(k)) for k in TALENT_KEYS]
+        rv = [_req_need(_lookup_req(raw_reqs, k)) for k in TALENT_KEYS]
         cd = cat.get(tt, [])
         mt = next((c for c in cd if any(rv) and len(_l(c.get("req"))) == 4 and [_i(x) for x in c["req"]] == rv), cd[0] if cd else {})
         fb_fields = []
@@ -295,7 +306,7 @@ def solve_schedule_plan(screen_state, gamedata, current_run, mode="auto"):
         (
             _s(x.get("title")), _i(x.get("fans")), _i(x.get("pt") if x.get("pt") is not None else x.get("pts")),
             bool(x.get("is_hot")), _s(x.get("card")),
-            tuple((k, _req_need(_d(x.get("reqs")).get(k))) for k in TALENT_KEYS),
+            tuple((k, _req_need(_lookup_req(_d(x.get("reqs")), k))) for k in TALENT_KEYS),
             _v3(x.get("common_bonus")), _v3(x.get("host_bonus")),
             max(0, _i(x.get("unmet_count"))), bool(x.get("reward_warning")), max(0, _i(x.get("preview_count"))),
         )
@@ -480,6 +491,8 @@ def solve_schedule_plan(screen_state, gamedata, current_run, mode="auto"):
     op += [f"开格{c0}→{_cells_at(ps, slots)}(+{sg}格)"] if sg > 0 else ([f"余{dl}天难达{nxt[0]}格{nxt[1]}" if unr else f"距{nxt[0]}格{nxt[1]}差{nxt[1] - s0}"] if nxt else [])
     op += [x for ok, x in ((ft, f"粉丝目标{ft}"), (go, f"{('意', '逻', '感')[go[0][0]]}≥{go[0][1]}" if go else ""), (stt, f"星数目标{stt}★"), (trt, f"特性目标{trt}"), (not fr, f"明日可播{nc}人")) if ok]
     lines = [l1, l2, f"【晚间/目标】{eve} | " + (" · ".join(op) if op else f"峰值{max(dp)}≤{cap}")]
+    if 0 < n < max_p and not _d(run.get("onboarding")).get("team"):
+        lines.append(f"【建档提示】当前仅识{n}名队员（画面同播上限{max_p}人），点左上【☰→团队看板】1秒扫齐4人阵容！")
     if unsc:
         lines.append(f"【同步提示】待点左下头像确认压力: {'/'.join(_sh(x) for x in unsc)}")
     if unsc_stats:

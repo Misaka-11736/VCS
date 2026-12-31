@@ -285,9 +285,12 @@ def auto_harvest_gamedata(ss: dict[str, Any], gd: dict[str, Any]) -> dict[str, A
             mlv = re.search(r"Lv\.?\s*(\d+)", _s(cb.get("name")), re.I)
             lv_str = mlv.group(1) if mlv else (str(_i(cb.get("level"))) if _i(cb.get("level")) > 0 else "")
             if lv_str and _s(cb.get("effect")):
-                mods = extract_modifiers_from_text(_s(cb["effect"]), gd)
-                obj = {"effect": _s(cb["effect"]), **({"modifiers": mods} if mods else {})}
-                patch.setdefault("characters", {}).setdefault(cap, {}).setdefault("captain_buff_levels", {})[lv_str] = obj
+                existing_lv = _d(_d(_d(_d(gd.get("characters")).get(cap)).get("captain_buff_levels")).get(lv_str))
+                if not (_s(existing_lv.get("effect")) and _d(existing_lv.get("modifiers"))):
+                    mods = extract_modifiers_from_text(_s(cb["effect"]), gd)
+                    merged_mods = {**_d(existing_lv.get("modifiers")), **(mods or {})}
+                    obj = {"effect": _s(cb["effect"]), **({"modifiers": merged_mods} if merged_mods else {})}
+                    patch.setdefault("characters", {}).setdefault(cap, {}).setdefault("captain_buff_levels", {})[lv_str] = obj
     elif scene == "PROTOCOL_EQUIP":
         pe = _d(ss.get("protocol_equip"))
         cards = [c for c in _l(pe.get("cards")) if isinstance(c, dict) and _s(c.get("name")) in pdb]
@@ -318,12 +321,22 @@ def auto_harvest_gamedata(ss: dict[str, Any], gd: dict[str, Any]) -> dict[str, A
         if uneq:
             patch["unequipped_protocol_skills"] = _dedupe_strs(uneq)
     elif scene == "PROTOCOL_WAREHOUSE":
-        for p in _l(_d(ss.get("protocol_warehouse")).get("protocols")):
+        pw = _d(ss.get("protocol_warehouse"))
+        is_det = bool(pw.get("is_detail"))
+        for p in _l(pw.get("protocols")):
             pd = _d(p)
             if (pn := _s(pd.get("name"))) in pdb:
                 ent = {"owned": True}
-                if _i(pd.get("level")) > 0: ent["user_level"] = ent["level"] = _i(pd["level"])
-                if 1 <= _i(pd.get("stars")) <= 5: ent["user_stars"] = ent["stars"] = _i(pd["stars"])
+                lv = _i(pd.get("level"))
+                old_ent = _d(pdb.get(pn))
+                old_lv = max(_i(old_ent.get("user_level")), _i(old_ent.get("level")))
+                if lv > old_lv:
+                    ent["user_level"] = ent["level"] = lv
+                if 1 <= _i(pd.get("stars")) <= 5:
+                    old_st = max(_i(old_ent.get("user_stars")), _i(old_ent.get("stars")))
+                    ent["user_stars"] = ent["stars"] = max(old_st, _i(pd["stars"]))
+                if _i(pd.get("cost")) > 0 and is_det:
+                    ent["cost"] = _i(pd["cost"])
                 patch.setdefault("protocols", {})[pn] = ent
     if (tt := _d(ss.get("hovered_tooltip"))).get("lines") and _s(tt.get("name")):
         txt = "；".join(str(x).strip() for x in _l(tt["lines"]) if str(x).strip())
@@ -762,11 +775,24 @@ def solve_tactics(screen_state: dict[str, Any], gamedata: dict[str, Any], curren
             lines.append(f"【推荐组合 {sum(x[1] for x in best_p)}/{mc}P】" + " + ".join(f"【{x[0]}】({x[1]}P)" for x in best_p) + scope_note)
         return _out("PROTOCOL_EQUIP", f"协议装配 · 容量{mc_s}P推荐", lines, t0)
     if scene == "PROTOCOL_WAREHOUSE":
+        pdb = _d(db.get("protocols"))
         ps = [_d(p) for p in _l(_d(ss.get("protocol_warehouse")).get("protocols")) if _s(_d(p).get("name"))]
-        items_s = [
-            f"【{p['name']}】LV.{_i(p.get('level'))}" + (f"·★{_i(p.get('stars'))}" if 1 <= _i(p.get("stars")) <= 5 else "")
-            for p in ps[:5]
-        ]
+        items_s = []
+        for p in ps[:5]:
+            pn = _s(p.get("name"))
+            ent_p = _d(pdb.get(pn))
+            lv = _i(p.get("level")) or _i(ent_p.get("user_level")) or _i(ent_p.get("level"))
+            raw_st = _i(p.get("stars"))
+            st_v = raw_st if 1 <= raw_st <= 5 else (_i(ent_p.get("user_stars")) or _i(ent_p.get("stars")))
+            lv_txt = f"LV.{lv}" if lv > 0 else "等级待扫"
+            st_txt = f"·★{st_v}" if (1 <= raw_st <= 5 or (len(ps) == 1 and 1 <= st_v <= 5)) else ""
+            row = f"【{pn}】{lv_txt}{st_txt}"
+            if len(ps) == 1 and lv > 0 and pn in pdb:
+                ev = evaluate_protocol_at(pn, level=lv, stars=st_v, db=db)
+                mt = _fmt_mods(ev.get("active_modifiers"))
+                if mt:
+                    row += f" | {mt}"
+            items_s.append(row)
         return _out("PROTOCOL_WAREHOUSE", f"协议仓库 · 已同步{len(ps)}张", items_s or ["未检出协议"], t0)
     if scene == "QUEUE_STRATEGY":
         qs = _d(ss.get("queue_strategy"))
@@ -807,9 +833,18 @@ def solve_tactics(screen_state: dict[str, Any], gamedata: dict[str, Any], curren
             scored_picks.append((sc, a, rel, sv_a))
         scored_picks.sort(key=lambda x: (x[0], -all_st.index(x[1])), reverse=True)
         _, rec_a, rec_rel, rec_sv = scored_picks[0]
+        our_r = _i(qs.get("our_rating"))
+        ene_r = _i(qs.get("enemy_rating"))
         head_tag = f"[{round_lbl}] " if round_lbl else ""
         if ef:
-            rec_note = f"({rec_rel}" + (f"·我方{rec_sv}" if rec_sv else "") + (f"·契合爆点" if (burst_attr == rec_a) else "") + ")"
+            parts_n = [rec_rel]
+            if rec_sv:
+                parts_n.append(f"1号位{rec_a}{rec_sv}")
+            if our_r > 0 and ene_r > 0:
+                parts_n.append(f"当前评定{our_r}vs{ene_r}")
+            if burst_attr == rec_a:
+                parts_n.append("契合爆点")
+            rec_note = f"({'·'.join(parts_n)})"
             l1 = f"【策略推荐】{head_tag}敌【{ef}】→ 我选【{rec_a}】{rec_note}"
         else:
             l1 = f"【策略推荐】{head_tag}敌首发待识，暂推【{rec_a}】" + (f"({rec_sv})" if rec_sv else "")
@@ -925,5 +960,7 @@ def solve_tactics(screen_state: dict[str, Any], gamedata: dict[str, Any], curren
     if scene in _STATIC: return _out(scene, _STATIC[scene][0], list(_STATIC[scene][1]), t0)
     if scene == "PRE_RUN_OVERVIEW": return _out("PRE_RUN_OVERVIEW", "赛前总览", _dossier(run, db), t0)
     if scene == "SETTLEMENT":
-        return _out("SETTLEMENT", "对局结算", [f"【结算】星数 {_i(_d(ss.get('top_bar')).get('stars') or run.get('stars'))} | 赛后点顶栏【↺】清空底牌"], t0)
+        st_val = _i(_d(ss.get("top_bar")).get("stars") or run.get("stars"))
+        star_s = f"星数 {st_val} | " if st_val > 0 else ""
+        return _out("SETTLEMENT", "对局结算", [f"【结算】{star_s}单场结束请继续赛程；仅当整局赛事彻底打完、新开下一局前再点顶栏【↺】清空底牌"], t0)
     return _out(scene, "非策略画面", ["切入【团队看板/日程/商店/芯盒/队列策略】后自动推演"], t0, run_patch=dp, skip=True)

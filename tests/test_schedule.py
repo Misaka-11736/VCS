@@ -753,6 +753,118 @@ class ScheduleAndStoreTest(unittest.TestCase):
             store.apply_run_patch(run, r["run_patch"], r["state_patch"], cleaned)
         self.assertEqual(len(run["day_plan_cache"]["streams"]), 3)
 
+    def test_v118_replay_regression_guards(self) -> None:
+        # 1. Partial TEAM_BOARD captain_buff OCR must NOT wipe verified modifiers
+        gd = copy.deepcopy(self.gd_orig)
+        gd["characters"].setdefault("星瞳", {}).setdefault("captain_buff_levels", {})["2"] = {
+            "effect": "商店内每次刷新额外出现2张免费的高品质心得卡，但队伍直播时粉丝收益降低5%",
+            "modifiers": {"free_high_cards": 2, "stream_fans_pct": -0.05},
+        }
+        ss_tb = {
+            "scene": "TEAM_BOARD",
+            "team_board": {
+                "captain": "星瞳",
+                "captain_buff": {
+                    "name": "大厂人脉Lv.2",
+                    "level": 2,
+                    "effect": "2张免费的品质心得卡，但队伍直播时粉丝收益降低5%",
+                },
+            },
+        }
+        hp_tb = solver.auto_harvest_gamedata(ss_tb, gd)
+        self.assertNotIn("characters", hp_tb)
+        run = store._empty_run(gd)
+        run["captain"] = "星瞳"
+        run["captain_buff"] = {
+            "name": "大厂人脉Lv.2",
+            "effect": "2张免费的品质心得卡，但队伍直播时粉丝收益降低5%",
+        }
+        mods = store.compute_active_modifiers(run, gd)
+        self.assertEqual(mods.get("free_high_cards"), 2)
+        self.assertAlmostEqual(float(mods.get("stream_fans_pct") or 0.0), -0.05, places=4)
+
+        # 2. English OCR req keys (sing/dance/game/talk) resolve cleanly without [要求待识别]
+        c_sts = [
+            {
+                "title": "弹唱歌会",
+                "fans": 8064,
+                "pt": 182,
+                "reqs": {"sing": [1, 1], "dance": [1, 1], "talk": [1, 1]},
+                "common_bonus": [0, 27, 0],
+                "host_bonus": [0, 40, 0],
+                "from_ocr": True,
+            }
+        ]
+        norm = schedule_solver._norm_sts(c_sts, gd)[0]
+        self.assertEqual(norm["req"], [1, 1, 0, 1])
+        self.assertTrue(norm["req_known"])
+        run2 = store._empty_run(gd)
+        run2["members"] = ["星瞳", "七海Nana7mi", "宣小纸不怕火", "雪糕cheese"]
+        run2["days_left"] = 2
+        res_sch = schedule_solver.solve_schedule_plan(
+            {
+                "scene": "CHAR_SCHEDULE",
+                "top_bar": {"days_left": 2},
+                "schedule": {"character": "星瞳", "stress_cur": 0, "stream_cap_ui": 3, "streams": c_sts},
+            },
+            gd,
+            run2,
+        )
+        self.assertNotIn("要求待识别", res_sch["lines"][0])
+
+        # 3. PROTOCOL_WAREHOUSE never downgrades user_level and shows active modifiers on detail view
+        gd["protocols"]["天师Master"]["user_level"] = 24
+        gd["protocols"]["天师Master"]["level"] = 24
+        ss_pw_low = {
+            "scene": "PROTOCOL_WAREHOUSE",
+            "protocol_warehouse": {"is_detail": False, "protocols": [{"name": "天师Master", "level": 1}]},
+        }
+        hp_pw_low = solver.auto_harvest_gamedata(ss_pw_low, gd)
+        self.assertNotIn("user_level", hp_pw_low.get("protocols", {}).get("天师Master", {}))
+        ss_pw_det = {
+            "scene": "PROTOCOL_WAREHOUSE",
+            "protocol_warehouse": {"is_detail": True, "protocols": [{"name": "天师Master", "level": 24, "stars": 1}]},
+        }
+        res_pw = solver.solve_tactics(ss_pw_det, gd, run)
+        self.assertIn("LV.24", res_pw["lines"][0])
+        self.assertNotIn("LV.1", res_pw["lines"][0])
+
+        # 4. Unsynced roster hint on CHAR_SCHEDULE when n < max_p
+        run3 = store._empty_run(gd)
+        run3["members"] = ["星瞳"]
+        res_unsync = schedule_solver.solve_schedule_plan(
+            {
+                "scene": "CHAR_SCHEDULE",
+                "top_bar": {"days_left": 2},
+                "schedule": {"character": "星瞳", "stress_cur": 0, "stream_cap_ui": 3, "streams": c_sts},
+            },
+            gd,
+            run3,
+        )
+        self.assertTrue(any("建档提示" in ln for ln in res_unsync["lines"]))
+
+        # 5. QUEUE_STRATEGY includes 当前评定1708vs912; SETTLEMENT omits 星数 0 and warns against mid-run reset
+        res_qs = solver.solve_tactics(
+            {
+                "scene": "QUEUE_STRATEGY",
+                "queue_strategy": {
+                    "round_label": "ROUND.1",
+                    "enemy_first_strategy": "格挡",
+                    "our_strategy": "破招",
+                    "our_rating": 1708,
+                    "enemy_rating": 912,
+                    "slots": [{"side": "our", "slot": 1, "counter": 854, "block": 860, "crit": 1426, "dodge": 160}],
+                },
+            },
+            gd,
+            run,
+        )
+        self.assertIn("当前评定1708vs912", res_qs["lines"][0])
+        res_st = solver.solve_tactics({"scene": "SETTLEMENT", "top_bar": {"stars": 0}}, gd, run)
+        self.assertNotIn("星数 0", res_st["lines"][0])
+        self.assertIn("单场结束请继续赛程", res_st["lines"][0])
+        self.assertIn("仅当整局赛事彻底打完", res_st["lines"][0])
+
 
 if __name__ == "__main__":
     unittest.main()

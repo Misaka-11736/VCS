@@ -314,18 +314,21 @@ def compute_active_modifiers(run: dict[str, Any], db: dict[str, Any] | None = No
     cb = _d(r.get("captain_buff"))
     cb_name, cb_eff = _s(cb.get("name")), _s(cb.get("effect"))
     ch = _d(_d(d.get("characters")).get(resolve_char_alias(r.get("captain"), d)))
+    db_mods: dict[str, Any] = {}
+    lv_ent: dict[str, Any] = {}
+    if mlv := re.search(r"Lv\.?\s*(\d+)", cb_name, re.I):
+        lv_ent = _d(_d(ch.get("captain_buff_levels")).get(mlv.group(1)))
+        if isinstance(lv_ent.get("modifiers"), dict) and lv_ent["modifiers"]:
+            db_mods = dict(lv_ent["modifiers"])
+        elif _s(lv_ent.get("effect")):
+            db_mods = extract_modifiers_from_text(_s(lv_ent["effect"]), d)
+    if not db_mods:
+        db_mods = dict(_d(_d(ch.get("captain_buff")).get("modifiers")))
     if cb_eff:
-        cb_mods = extract_modifiers_from_text(cb_eff, d)
+        eff_mods = extract_modifiers_from_text(cb_eff, d)
+        cb_mods = {**db_mods, **eff_mods}
     else:
-        cb_mods = None
-        if mlv := re.search(r"Lv\.?\s*(\d+)", cb_name, re.I):
-            lv_ent = _d(_d(ch.get("captain_buff_levels")).get(mlv.group(1)))
-            if lv_ent.get("modifiers"):
-                cb_mods = lv_ent["modifiers"]
-            elif _s(lv_ent.get("effect")):
-                cb_mods = extract_modifiers_from_text(_s(lv_ent["effect"]), d)
-        if cb_mods is None:
-            cb_mods = _d(ch.get("captain_buff")).get("modifiers")
+        cb_mods = db_mods
     _merge_mods(acc, cb_mods, d)
     return acc
 def parse_card_tooltip_to_dsl(name: str, text: str, attr: str = "") -> dict[str, Any]:
