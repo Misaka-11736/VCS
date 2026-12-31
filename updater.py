@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.7 multi-source China-friendly OTA updater (pure stdlib, RSA-2048 verified)."""
+"""VCS v1.1.8 multi-source China-friendly OTA updater (pure stdlib, RSA-2048 verified)."""
 from __future__ import annotations
 
 import base64

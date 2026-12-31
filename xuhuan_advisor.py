@@ -1,4 +1,4 @@
-"""VCS v1.1.7 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环) with OTA hot-update."""
+"""VCS v1.1.8 — Pure Local Offline Cyber-HUD for Virtual Circle (虚环) with OTA hot-update."""
 from __future__ import annotations
 import copy, ctypes, html, json, math, os, re, sys, threading, time
 from ctypes import wintypes as W
@@ -1323,7 +1323,7 @@ def main() -> None:
     sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
     sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.117")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("vring.vcs.advisor.118")
     except (OSError, AttributeError):
         pass
     app = QApplication(sys.argv)

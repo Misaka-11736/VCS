@@ -1,46 +1,46 @@
 {
-  "version": "1.1.7",
+  "version": "1.1.8",
   "min_exe_version": "1.1.5",
-  "released_at": "2027-01-01T00:37:21+08:00",
-  "notes": "满月回二测实机数据大补完：补齐 58/58 卡图视觉指纹、46 张特质卡战斗词条、12 名实装选手队长技/1★–5★初始三维/战斗面板、LV.1–10 挑战等级与参赛记录样本；核验《合锋破阵》特性；修复芯盒 2×2 邻格位运算 Bug。",
+  "released_at": "2027-01-01T01:06:31+08:00",
+  "notes": "实机录像全量回放校准：修复日程界面偶发误判芯盒商店、直播才艺要求键名映射、协议仓库等级识别与队长技词条保护",
   "release_url": "https://github.com/Misaka-11736/VCS/releases/latest",
   "files": {
     "store.py": {
-      "sha256": "bda3f4f3c09bf7fc46145b413c9943f3c2f066a17723be3ab26ddc3959591691",
-      "size": 34880
+      "sha256": "09b6de91331d236a080d2b63de8b4a2eb69d1479f0f0612195bd23604d326c1f",
+      "size": 35013
     },
     "ocr_engine.py": {
       "sha256": "9c9ef6f6f479c990eff0b3bafb8f6021729386efcf10686f25f31d9ceec72114",
       "size": 8005
     },
     "vision_ocr.py": {
-      "sha256": "aa9e63311c6aaeba2722b6f256aa2c9ed63ddbffa9207982303d314e33c7d197",
-      "size": 90688
+      "sha256": "5c8fe0a019a852fac893af8a8abab3480b5df3d85662c56bf6a2c5686c9b9370",
+      "size": 93377
     },
     "corebox_solver.py": {
       "sha256": "47789df29533102d323f5d147b6a5d04aec23066d3ba3a37eccd8d498a856c47",
       "size": 47434
     },
     "schedule_solver.py": {
-      "sha256": "5cdf7c01ad8323f485e93e4aedcc7ab5f0dc9c196e8aa33908ed82e7fa847889",
-      "size": 32080
+      "sha256": "8b0050b409d9807eb098759b76c941c287767458538694352d9ded8cc8551c5d",
+      "size": 32713
     },
     "solver.py": {
-      "sha256": "df9f10026ec1314bbcf6cba9d3b5ee497547254d3c930e15a372181abadb42bf",
-      "size": 48443
+      "sha256": "4cdcb3af0287f16fd289e3c044f6f7e7d5eeea931e7a140f26685a8da67f1660",
+      "size": 50361
     },
     "xuhuan_advisor.py": {
-      "sha256": "cc573c92093f6459f943d86615c28364d46513caff5b672609b1135c47fee81f",
+      "sha256": "33859910cf589e41f7ff2e3a48320813930e98a0884c0238a23dcf8d9e7f565e",
       "size": 87631
     },
     "updater.py": {
-      "sha256": "378ce228023d76503454a871f54407e3c66a041ae2bc28070e02c6eeb97ab1b3",
+      "sha256": "396cda0c5448257a6521a0f402f2c4e4850d59da31a52f09bcf3aee9c7dd0674",
       "size": 30684
     },
     "gamedata.json": {
-      "sha256": "94e86ace3d2d36ec519245dd6b62fb70900932cbed06ae6b59fd277d497320fb",
+      "sha256": "f6ea263c556044b46f7dacddc79f8dc0c8bf12db91d577e5a91d334062a50710",
       "size": 340840
     }
   },
-  "signature": "Nz+BLtF/ySYeDQzVD9DMe9WCcs7bHvz+jVitobPumG2VYu2TkVsYtcF2KzP/GtVZwTC9NcjbdSWgfS7vOgGnjNGMBljUeUMTJN4d/T+R7qLFDyvUud4cfEF9Gg73mNaabCLtTHkOvgeBmwJPuHffIgu39vKfizjX+kXByMFcwJjvcQmmoq0QXDoPs0BT7uJtybZhpWK4lpSt2yIi6HckaBFolRuas7zvZWnHienq0SDLm/IopZAa2i0s36FHZmG5x1l80Riuj8wE4q69KyYsxyjZebkTUftCRI0dj6PIqgRdj66jB+zdYMGhlgx6yjfjGs6S+9WkAsmrzG0GbuFtew=="
+  "signature": "ZFZ9hU+rGGDnp9rFKF4/SOyBVy44sVeD/dmvHNnn1Th8J6G9AnDyF04sk4f4RL9JdQ7vdtclXOinZr7LPhpI0UKOVlyc0CPNXTnHBSc11P/Tsg9z2MIZ7+9GblNSKQzO8eCXpC7yo8nes4d/yYKab13V/cbwy+akpnd9RkSqGcP9q+7qZDVUo5Yp/Pz6UiJdHCnPEuv6Emdl/c+Gs8hXrqXctjNDCMIlcM+fF7uja7pH/Xm0Z5LOPOdxYQ0jCwGqik6/sasQufiumFFxFPNQgJ82166tG31Ps2ZhzI4Dt6++X6lHPqUDdzoEM1rCdlYkhoW0HD5tneusTHqJNmdxaQ=="
 }
