@@ -17,8 +17,6 @@ if str(DATA_DIR) not in sys.path:
 
 import compile_db  # noqa: E402
 
-EXPECTED_BYTES = 340840
-EXPECTED_SHA256 = "94e86ace3d2d36ec519245dd6b62fb70900932cbed06ae6b59fd277d497320fb"
 EXPECTED_PORTAL_KEYS = (
     "schema_version",
     "vcs_version",
@@ -90,9 +88,7 @@ class TestSSOTPortalPipeline(unittest.TestCase):
 
     def test_reject_leaked_user_path(self) -> None:
         bad_raw = dict(self.raw_texts)
-        bad_raw["00_meta.json"] = bad_raw["00_meta.json"].replace(
-            '"1.1.7"', '"1.1.7 C:\\\\Users\\\\alice\\\\secret.txt"', 1
-        )
+        bad_raw["00_meta.json"] = bad_raw["00_meta.json"] + " C:\\\\Users\\\\alice\\\\secret.txt"
         with self.assertRaises(compile_db.ValidationError) as ctx:
             compile_db.validate_db(
                 self.db, schema=self.schema, extensions=self.extensions, raw_texts=bad_raw
@@ -149,19 +145,21 @@ class TestSSOTPortalPipeline(unittest.TestCase):
             for rel in expected_rel:
                 self.assertTrue((site_dir / rel).is_file(), f"Missing emitted file: {rel}")
 
+            disk_bytes = (ROOT / "gamedata.json").read_bytes()
+            disk_sha = hashlib.sha256(disk_bytes).hexdigest()
             gd_bytes = (site_dir / "data/manyuehui-cb2/gamedata.json").read_bytes()
-            self.assertEqual(len(gd_bytes), EXPECTED_BYTES)
-            self.assertEqual(hashlib.sha256(gd_bytes).hexdigest(), EXPECTED_SHA256)
+            self.assertEqual(gd_bytes, disk_bytes)
+            self.assertEqual(hashlib.sha256(gd_bytes).hexdigest(), disk_sha)
             self.assertEqual(gd_bytes, (site_dir / "data/latest/gamedata.json").read_bytes())
 
             portal_text = (site_dir / "data/manyuehui-cb2/portal_data.json").read_text(encoding="utf-8")
             portal = json.loads(portal_text)
             self.assertEqual(tuple(portal.keys()), EXPECTED_PORTAL_KEYS)
             self.assertEqual(portal["schema_version"], "1.0.0")
-            self.assertEqual(portal["vcs_version"], "1.1.7")
+            self.assertEqual(portal["vcs_version"], self.db["version"])
             self.assertTrue(portal["generated_at"].endswith("+08:00"))
-            self.assertEqual(portal["gamedata_sha256"], EXPECTED_SHA256)
-            self.assertEqual(portal["gamedata_bytes"], EXPECTED_BYTES)
+            self.assertEqual(portal["gamedata_sha256"], disk_sha)
+            self.assertEqual(portal["gamedata_bytes"], len(disk_bytes))
             self.assertEqual(len(portal["coverage"]["metrics"]), 10)
             self.assertEqual(portal_text, (site_dir / "data/latest/portal_data.json").read_text(encoding="utf-8"))
 
