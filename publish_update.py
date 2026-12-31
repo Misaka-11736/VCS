@@ -248,6 +248,68 @@ def _sync_versions(new_ver: str, bump_exe: bool = False) -> None:
         b_txt = re.sub(r"VCS v\d+\.\d+\.\d+", f"VCS v{new_ver}", b_txt, count=1)
         _write_text(boot_p, b_txt)
 
+        vinfo_p = os.path.join(ROOT, "version_info.txt")
+        if os.path.isfile(vinfo_p):
+            major, minor, patch = (int(x) for x in new_ver.split("."))
+            v_txt = _read_text(vinfo_p)
+            v_txt = re.sub(
+                r"filevers=\(\d+,\s*\d+,\s*\d+,\s*\d+\)",
+                f"filevers=({major}, {minor}, {patch}, 0)",
+                v_txt,
+                count=1,
+            )
+            v_txt = re.sub(
+                r"prodvers=\(\d+,\s*\d+,\s*\d+,\s*\d+\)",
+                f"prodvers=({major}, {minor}, {patch}, 0)",
+                v_txt,
+                count=1,
+            )
+            v_txt = re.sub(
+                r"(StringStruct\(u'FileVersion',\s*u')\d+\.\d+\.\d+\.\d+('\))",
+                rf"\g<1>{new_ver}.0\g<2>",
+                v_txt,
+                count=1,
+            )
+            v_txt = re.sub(
+                r"(StringStruct\(u'ProductVersion',\s*u')\d+\.\d+\.\d+('\))",
+                rf"\g<1>{new_ver}\g<2>",
+                v_txt,
+                count=1,
+            )
+            _write_text(vinfo_p, v_txt)
+
+    meta_p = os.path.join(ROOT, "data", "collections", "00_meta.json")
+    ssot_compiler = os.path.join(ROOT, "data", "compile_db.py")
+    if os.path.isfile(meta_p):
+        with open(meta_p, "r", encoding="utf-8") as fp:
+            meta = json.load(fp)
+        meta["version"] = new_ver
+        ui = meta.setdefault("ui_config", {})
+        if isinstance(ui.get("startup_banner"), list) and len(ui["startup_banner"]) == 2:
+            ui["startup_banner"][0] = re.sub(
+                r"VCS v\d+\.\d+\.\d+",
+                f"VCS v{new_ver}",
+                str(ui["startup_banner"][0]),
+            )
+        if isinstance(ui.get("tutorial_html"), str):
+            ui["tutorial_html"] = re.sub(
+                r"VCS v\d+\.\d+\.\d+",
+                f"VCS v{new_ver}",
+                ui["tutorial_html"],
+            )
+        _write_text(meta_p, json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
+    if os.path.isfile(ssot_compiler):
+        res = subprocess.run(
+            [sys.executable, ssot_compiler, "--build"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if res.returncode != 0:
+            raise RuntimeError(f"SSOT build failed during version sync:\n{res.stdout}\n{res.stderr}")
+
     _sanitize_factory_gamedata(new_ver=new_ver)
 
 

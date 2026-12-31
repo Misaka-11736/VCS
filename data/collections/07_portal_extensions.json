@@ -22,7 +22,7 @@
   ],
   "character_progression": {
     "rank": "partial",
-    "provenance": "二测角色界面与已核验角色条目（数值断层仍待逐角色实机补齐）",
+    "provenance": "二测 1080p 视频帧 + MIT UtsumiEr1c3/VCircle_optimizer units.json/PASSIVES.md 核验",
     "star_breakthrough_schema": [
       "1★ 初始",
       "2★ 命运突破I",
@@ -80,13 +80,109 @@
         "story_synergy": {
           "精诚合作": "星瞳处于1号位时永雏塔菲登场能量-200（离开1号位移除）"
         },
-        "note": "已验证队长天赋大厂人脉 Lv.1–Lv.3 阶梯；星级突破与好感度全档位待补。"
+        "note": "已验证队长天赋大厂人脉 Lv.1–Lv.3 阶梯；星级突破与好感度全档位待补。",
+        "breakthrough": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。"
+      },
+      "雫るる": {
+        "rank": "partial",
+        "provenance": "units.json + HD CB2 video frames",
+        "breakthrough": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+        "note": "已核验 1★–5★ 初始三维阶梯、基础战斗面板、1★/5★ 专长勋章与队长技 Lv.1；各星级邀请函消耗与队长技 Lv.2–3 待补。"
+      },
+      "永雏塔菲": {
+        "rank": "partial",
+        "provenance": "units.json + HD CB2 video frames",
+        "breakthrough": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+        "note": "已核验 1★–5★ 初始三维阶梯、基础战斗面板、1★/5★ 专长勋章与队长技 Lv.1；各星级邀请函消耗与队长技 Lv.2–3 待补。"
+      },
+      "雪糕cheese": {
+        "rank": "partial",
+        "provenance": "units.json + HD CB2 video frames",
+        "breakthrough": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+        "note": "已核验 1★–5★ 初始三维阶梯、基础战斗面板、1★/5★ 专长勋章与队长技 Lv.1；各星级邀请函消耗与队长技 Lv.2–3 待补。"
+      },
+      "宣小纸不怕火": {
+        "rank": "partial",
+        "provenance": "units.json + HD CB2 video frames",
+        "breakthrough": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+        "note": "已核验 1★–5★ 初始三维阶梯、基础战斗面板、1★/5★ 专长勋章与队长技 Lv.1；各星级邀请函消耗与队长技 Lv.2–3 待补。"
+      },
+      "早稻叽": {
+        "rank": "partial",
+        "provenance": "units.json + HD CB2 video frames",
+        "breakthrough": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+        "note": "已核验 1★–5★ 初始三维阶梯、基础战斗面板、1★/5★ 专长勋章与队长技 Lv.1；各星级邀请函消耗与队长技 Lv.2–3 待补。"
+      },
+      "东爱璃Lovely": {
+        "rank": "partial",
+        "provenance": "units.json + HD CB2 video frames",
+        "breakthrough": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+        "note": "已核验 1★–5★ 初始三维阶梯、基础战斗面板、1★/5★ 专长勋章与队长技 Lv.1；各星级邀请函消耗与队长技 Lv.2–3 待补。"
+      },
+      "白神遥Haruka": {
+        "rank": "partial",
+        "provenance": "units.json + HD CB2 video frames",
+        "breakthrough": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+        "note": "已核验 1★–5★ 初始三维阶梯、基础战斗面板、1★/5★ 专长勋章与队长技 Lv.1；各星级邀请函消耗与队长技 Lv.2–3 待补。"
+      },
+      "恬豆发芽了": {
+        "rank": "partial",
+        "provenance": "units.json + HD CB2 video frames",
+        "breakthrough": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+        "note": "已核验 1★–5★ 初始三维阶梯、基础战斗面板、1★/5★ 专长勋章与队长技 Lv.1；各星级邀请函消耗与队长技 Lv.2–3 待补。"
+      },
+      "扇宝": {
+        "rank": "partial",
+        "provenance": "units.json + HD CB2 video frames",
+        "breakthrough": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+        "note": "已核验 1★–5★ 初始三维阶梯、基础战斗面板、1★/5★ 专长勋章与队长技 Lv.1；各星级邀请函消耗与队长技 Lv.2–3 待补。"
+      },
+      "折原露露": {
+        "rank": "partial",
+        "provenance": "units.json + HD CB2 video frames",
+        "breakthrough": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+        "note": "已核验 1★–5★ 初始三维阶梯、基础战斗面板、1★/5★ 专长勋章与队长技 Lv.1；各星级邀请函消耗与队长技 Lv.2–3 待补。"
       }
+    },
+    "star_breakthrough_progression": {
+      "name": "命运突破",
+      "star_range": "1★–5★",
+      "verified_mechanics": [
+        "每名常规选手 1★ 初始专长勋章总和恒为 2，5★ 完全体专长勋章总和恒为 6（每突破 1★ 增加 +1 枚专长勋章，已在全部 12 名角色 HD 画面核验）。",
+        "星瞳 1★(0/2/0/0=2) → 2★(0/2/0/1=3) → 5★(1/3/0/2=6) 证实逐星 +1 勋章。",
+        "初始三围(意志/逻辑/感知)按 1★→5★ 曲线提升，已与 units.json 12/12 逐位核对一致。",
+        "旧 03_characters.json 中的 歌/舞/游/杂 为玩家不同突破星级的混杂快照（如 星瞳/七海/塔菲/雫るる 为 4★ sum=5，宣小纸 为 3★ sum=4，雪糕 为 2★ sum=3，早稻叽/东爱璃 为 1★ sum=2）。",
+        "完全体预览显示队长技能与专属状态图标等级提升（Lv.1 → Lv.3），但 11 名角色 Lv.2/Lv.3 具体数值文本尚未在视频中逐一悬停展示。"
+      ],
+      "unverified_fields": [
+        "per_star_invitation_cost",
+        "exact_2star_3star_4star_medal_order_except_xingtong_2star",
+        "lv2_lv3_captain_buff_text_except_xingtong"
+      ],
+      "provenance": [
+        "BV1cBStzREpH",
+        "BV1dWS4zLER7",
+        "units.json (MIT)"
+      ]
+    },
+    "dorm_affection_notes": {
+      "in_game_terms": [
+        "好感度",
+        "羁绊度"
+      ],
+      "location": "宿舍 / 个人剧情",
+      "verified_mechanics": [
+        "宿舍互动中可触发角色专属【羁绊度剧情】（例如雫るる BV1fCSEzbEWr），与好感度剧情相关。"
+      ],
+      "tiers": "unverified",
+      "provenance": [
+        "BV1fCSEzbEWr @ 00:00–00:55"
+      ]
     }
   },
   "match_record_catalog": {
     "rank": "partial",
-    "provenance": "二测团队看板·参赛记录实机截图核验",
+    "provenance": "二测 1080p 视频帧实机核验（20 个单卡样本，5 个含 10 项全量团队信念加成面板）",
     "modifier_pool": [
       {
         "key": "init_pt",
@@ -150,6 +246,571 @@
       }
     ],
     "verified_samples": [
+      {
+        "score": 4560,
+        "rating": "D",
+        "label": "四叶草",
+        "captain": "星瞳",
+        "impression": "80/100",
+        "belief_count": 1,
+        "track": "演绎的艺术-资格赛第二轮胜利",
+        "captured_at": "2026-12-25 14:13",
+        "panel_modifiers": {
+          "init_fans": 0,
+          "init_pt": 0,
+          "init_will": 30,
+          "init_logic": 0,
+          "init_sense": 0,
+          "fans_growth_pct": 0,
+          "pt_growth_pct": 0,
+          "will_growth_pct": 0,
+          "logic_growth_pct": 0,
+          "sense_growth_pct": 0
+        },
+        "rank": "verified",
+        "provenance": "gdrive:13aSR0HjkrcsXjHSYKAbvgkFm0tOaRq4T @ 09:43"
+      },
+      {
+        "score": 14470,
+        "rating": "C+",
+        "label": "四叶草",
+        "captain": "星瞳",
+        "impression": "130/150",
+        "belief_count": 3,
+        "track": "演绎的艺术-资格...",
+        "panel_modifiers": null,
+        "rank": "partial",
+        "provenance": "gdrive:13aSR0HjkrcsXjHSYKAbvgkFm0tOaRq4T @ 09:37"
+      },
+      {
+        "score": 16140,
+        "rating": "C+",
+        "label": null,
+        "captain": null,
+        "impression": null,
+        "belief_count": null,
+        "track": null,
+        "panel_modifiers": null,
+        "relay_slots_allowed": 2,
+        "rank": "partial",
+        "provenance": "BV1eFSgzoEFu @ 11:03"
+      },
+      {
+        "score": 18830,
+        "rating": "B-",
+        "label": "四叶草",
+        "captain": "星瞳",
+        "impression": "130/150",
+        "belief_count": 3,
+        "track": "传奇的序幕-街区...",
+        "panel_modifiers": null,
+        "rank": "partial",
+        "provenance": "gdrive:13aSR0HjkrcsXjHSYKAbvgkFm0tOaRq4T @ 09:23"
+      },
+      {
+        "score": 19110,
+        "rating": "B-",
+        "label": "来财",
+        "captain": "星瞳",
+        "impression": "150/150",
+        "belief_count": 2,
+        "track": "演绎的艺术-资格...",
+        "panel_modifiers": null,
+        "rank": "partial",
+        "provenance": "gdrive:13aSR0HjkrcsXjHSYKAbvgkFm0tOaRq4T @ 09:37"
+      },
+      {
+        "score": 21820,
+        "rating": "B",
+        "label": "谜音",
+        "captain": "雫るる",
+        "impression": "130/150",
+        "belief_count": 3,
+        "track": "传奇的序幕-街区...",
+        "panel_modifiers": null,
+        "note": "Cross-check: VCS 07_portal_extensions.json recorded impression 110/150 earlier; on 2026-12-27 recording it shows 130/150 (repairable/variable via 修复印象).",
+        "rank": "partial",
+        "provenance": "gdrive:13aSR0HjkrcsXjHSYKAbvgkFm0tOaRq4T @ 09:23"
+      },
+      {
+        "score": 23420,
+        "rating": "B",
+        "label": "来财",
+        "captain": "宣小纸不怕火",
+        "impression": "30/150",
+        "belief_count": 3,
+        "track": "传奇的序幕-街区...",
+        "panel_modifiers": null,
+        "rank": "partial",
+        "provenance": "BV1n72MzdEZx @ 00:45"
+      },
+      {
+        "score": 25460,
+        "rating": "B",
+        "label": "来财",
+        "captain": "雪糕cheese",
+        "impression": "110/150",
+        "belief_count": 3,
+        "track": "传奇的序幕-街区...",
+        "panel_modifiers": null,
+        "rank": "partial",
+        "provenance": "gdrive:13aSR0HjkrcsXjHSYKAbvgkFm0tOaRq4T @ 09:23"
+      },
+      {
+        "score": 30370,
+        "rating": "B+",
+        "label": "谜音",
+        "captain": "雪糕cheese",
+        "impression": "50/150",
+        "belief_count": 3,
+        "track": "传奇的序幕-街区...",
+        "panel_modifiers": null,
+        "rank": "partial",
+        "provenance": "BV1n72MzdEZx @ 00:45"
+      },
+      {
+        "score": 31070,
+        "rating": "B+",
+        "label": "四叶草",
+        "captain": "星瞳",
+        "impression": "30/150",
+        "belief_count": 4,
+        "track": "传奇的序幕-街区...",
+        "panel_modifiers": null,
+        "rank": "partial",
+        "provenance": "BV1PV1fzBEJ3 @ 03:04"
+      },
+      {
+        "score": 40100,
+        "rating": "A-",
+        "label": "谜音",
+        "captain": "雪糕cheese",
+        "impression": "90/150",
+        "belief_count": 4,
+        "track": "传奇的序幕-街区...",
+        "panel_modifiers": null,
+        "rank": "partial",
+        "provenance": "BV1n72MzdEZx @ 00:45"
+      },
+      {
+        "score": 48600,
+        "rating": "A",
+        "label": "四叶草",
+        "captain": "星瞳",
+        "impression": "0/200",
+        "belief_count": 4,
+        "track": "传奇的序幕-街区赛总冠军",
+        "captured_at": "2026-12-27 01:56",
+        "panel_modifiers": {
+          "init_fans": 16000,
+          "init_pt": 0,
+          "init_will": -20,
+          "init_logic": 50,
+          "init_sense": -20,
+          "fans_growth_pct": 0,
+          "pt_growth_pct": 0,
+          "will_growth_pct": 16,
+          "logic_growth_pct": 13.5,
+          "sense_growth_pct": -2.5
+        },
+        "rank": "verified",
+        "provenance": "BV1PV1fzBEJ3 @ 03:04"
+      },
+      {
+        "score": 52030,
+        "rating": "A",
+        "label": "谜音",
+        "captain": "雪糕cheese",
+        "impression": "160/200",
+        "belief_count": 4,
+        "track": "传奇的序幕-街区...",
+        "panel_modifiers": null,
+        "rank": "partial",
+        "provenance": "BV1n72MzdEZx @ 00:45"
+      },
+      {
+        "score": 58400,
+        "rating": "A+",
+        "label": "来财",
+        "captain": "星瞳",
+        "impression": "200/200",
+        "belief_count": 5,
+        "track": "传奇的序幕-街区...",
+        "panel_modifiers": null,
+        "rank": "partial",
+        "provenance": "BV1PV1fzBEJ3 @ 03:04"
+      },
+      {
+        "score": 59590,
+        "rating": "A+",
+        "label": "纯真",
+        "captain": "星瞳",
+        "impression": "160/200",
+        "belief_count": 4,
+        "track": "传奇的序幕-街区...",
+        "panel_modifiers": null,
+        "rank": "partial",
+        "provenance": "BV1PV1fzBEJ3 @ 03:04"
+      },
+      {
+        "score": 60480,
+        "rating": "A+",
+        "label": "谜音",
+        "captain": "雪糕cheese",
+        "impression": "160/200",
+        "belief_count": 5,
+        "track": "传奇的序幕-街区...",
+        "panel_modifiers": null,
+        "rank": "partial",
+        "provenance": "BV1n72MzdEZx @ 00:45"
+      },
+      {
+        "score": 63210,
+        "rating": "A+",
+        "label": null,
+        "captain": "雪糕cheese",
+        "impression": null,
+        "belief_count": null,
+        "track": "荣耀征途（结算画面，粉丝 214,060）",
+        "panel_modifiers": null,
+        "rank": "partial",
+        "provenance": "BV1n72MzdEZx @ 32:22"
+      },
+      {
+        "total_score": 49230,
+        "challenge_level": 6,
+        "cards": [
+          {
+            "score": 29830,
+            "rating": "B",
+            "label": "来财",
+            "captain": "星瞳",
+            "impression": "90/150",
+            "belief_count": 3,
+            "track": "演绎的艺术-资格..."
+          },
+          {
+            "score": 19400,
+            "rating": "B-",
+            "label": "来财",
+            "captain": "星瞳",
+            "impression": "130/150",
+            "belief_count": 3,
+            "track": "演绎的艺术-资格..."
+          }
+        ],
+        "panel_modifiers": {
+          "init_fans": 0,
+          "init_pt": 120,
+          "init_will": 0,
+          "init_logic": -15,
+          "init_sense": 0,
+          "fans_growth_pct": 12,
+          "pt_growth_pct": 24,
+          "will_growth_pct": -4,
+          "logic_growth_pct": -6,
+          "sense_growth_pct": 24
+        },
+        "rank": "verified",
+        "provenance": "gdrive:1i9WcFPs-MiJzyj26GDIyOos7nbcQMRAK (屏幕录制 2026-12-28 170836.mp4) @ 03:50"
+      },
+      {
+        "total_score": 123390,
+        "challenge_level": null,
+        "cards": [
+          {
+            "score": 56640,
+            "rating": "A+",
+            "label": "来财",
+            "captain": "星瞳",
+            "impression": "120/200",
+            "belief_count": 5,
+            "track": "演绎的艺术-资格..."
+          },
+          {
+            "score": 66750,
+            "rating": "A+",
+            "label": "来财",
+            "captain": "星瞳",
+            "impression": "120/200",
+            "belief_count": 4,
+            "track": "演绎的艺术-资格..."
+          }
+        ],
+        "panel_modifiers": {
+          "init_fans": 20000,
+          "init_pt": 200,
+          "init_will": -50,
+          "init_logic": 5,
+          "init_sense": 160,
+          "fans_growth_pct": 0,
+          "pt_growth_pct": -5,
+          "will_growth_pct": 25,
+          "logic_growth_pct": 15,
+          "sense_growth_pct": 45
+        },
+        "rank": "partial",
+        "note": "Combined panel shown beside the 2 cards on BV18o2zz8EkY @ 02:32; individual per-card split not shown.",
+        "provenance": "BV18o2zz8EkY @ 02:32"
+      },
+      {
+        "total_score": 142590,
+        "challenge_level": 3,
+        "mode": "荣耀征途",
+        "cards": [
+          {
+            "score": 37070,
+            "rating": "A-",
+            "label": "纯真",
+            "captain": "东爱璃Lovely",
+            "impression": "30/150",
+            "belief_count": 4,
+            "track": "传奇的序幕-街区..."
+          },
+          {
+            "score": 46000,
+            "rating": "A",
+            "label": "来财",
+            "captain": "东爱璃Lovely",
+            "impression": "80/200",
+            "belief_count": 4,
+            "track": "演绎的艺术-资格..."
+          },
+          {
+            "score": 59520,
+            "rating": "A+",
+            "label": "来财",
+            "captain": "东爱璃Lovely",
+            "impression": "40/200",
+            "belief_count": 5,
+            "track": "传奇的序幕-街区..."
+          }
+        ],
+        "empty_slot": "天海赛区·邀请赛",
+        "panel_modifiers": {
+          "init_fans": 16000,
+          "init_pt": 0,
+          "init_will": 0,
+          "init_logic": 80,
+          "init_sense": -40,
+          "fans_growth_pct": 13.5,
+          "pt_growth_pct": 27,
+          "will_growth_pct": -7.5,
+          "logic_growth_pct": 59,
+          "sense_growth_pct": 45.5
+        },
+        "rank": "verified",
+        "provenance": "BV1bA2kzPE3K @ 02:00"
+      }
+    ],
+    "rating_tiers": [
+      {
+        "tier": "D",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": 4560,
+        "observed_max": 4560,
+        "impression_cap": 100,
+        "belief_slots_observed": 1,
+        "relay_slots": null,
+        "rank": "partial",
+        "provenance": "gdrive:13aSR0HjkrcsXjHSYKAbvgkFm0tOaRq4T (屏幕录制 2026-12-27 162359.mp4) @ 09:37, 09:43"
+      },
+      {
+        "tier": "C-",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": null,
+        "observed_max": null,
+        "impression_cap": null,
+        "belief_slots_observed": null,
+        "relay_slots": null,
+        "rank": "unverified",
+        "provenance": null
+      },
+      {
+        "tier": "C",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": null,
+        "observed_max": null,
+        "impression_cap": null,
+        "belief_slots_observed": null,
+        "relay_slots": null,
+        "rank": "unverified",
+        "provenance": null
+      },
+      {
+        "tier": "C+",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": 14470,
+        "observed_max": 16140,
+        "impression_cap": 150,
+        "belief_slots_observed": 3,
+        "relay_slots": 2,
+        "rank": "partial",
+        "note": "Exact UI label '本次评级C+级，可记录心得卡数: 0/2' verified on BV1eFSgzoEFu @ 11:03; impression cap 150 verified on gdrive_162359 @ 09:37 (14470 C+).",
+        "provenance": [
+          "gdrive:13aSR0HjkrcsXjHSYKAbvgkFm0tOaRq4T @ 09:37 (14470 C+, 印象130/150)",
+          "BV1eFSgzoEFu @ 11:03 (16140 C+, 可记录心得卡数 2, 评分点数限制 16140)"
+        ]
+      },
+      {
+        "tier": "B-",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": 18830,
+        "observed_max": 19400,
+        "impression_cap": 150,
+        "belief_slots_observed": "2-3",
+        "relay_slots": null,
+        "rank": "partial",
+        "note": "Boundary C+ -> B- lies in (16140, 18830].",
+        "provenance": [
+          "gdrive:13aSR0HjkrcsXjHSYKAbvgkFm0tOaRq4T @ 09:23 (18830 B-, 印象130/150)",
+          "gdrive:13aSR0HjkrcsXjHSYKAbvgkFm0tOaRq4T @ 09:37 (19110 B-, 印象150/150)",
+          "gdrive:1i9WcFPs-MiJzyj26GDIyOos7nbcQMRAK @ 03:50 (19400 B-, 印象130/150)"
+        ]
+      },
+      {
+        "tier": "B",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": 21820,
+        "observed_max": 29830,
+        "impression_cap": 150,
+        "belief_slots_observed": 3,
+        "relay_slots": null,
+        "rank": "partial",
+        "note": "Boundary B- -> B lies in (19400, 21820].",
+        "provenance": [
+          "gdrive:13aSR0HjkrcsXjHSYKAbvgkFm0tOaRq4T @ 09:23 (21820 B, 25460 B)",
+          "BV1n72MzdEZx @ 00:45 (23420 B, 印象30/150)",
+          "gdrive:1i9WcFPs-MiJzyj26GDIyOos7nbcQMRAK @ 03:50 (29830 B, 印象90/150)"
+        ]
+      },
+      {
+        "tier": "B+",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": 30370,
+        "observed_max": 35160,
+        "impression_cap": 150,
+        "belief_slots_observed": "3-4",
+        "relay_slots": null,
+        "rank": "partial",
+        "note": "Boundary B -> B+ lies tightly in (29830, 30370]. Exact breakpoint NOT shown in UI; kept unverified.",
+        "provenance": [
+          "BV1n72MzdEZx @ 00:45 (30370 B+, 印象50/150)",
+          "BV1PV1fzBEJ3 @ 03:04 (31070 B+, 印象30/150)",
+          "VCS 07_portal_extensions.json (34110 B+, 35160 B+)"
+        ]
+      },
+      {
+        "tier": "A-",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": 37070,
+        "observed_max": 40100,
+        "impression_cap": 150,
+        "belief_slots_observed": 4,
+        "relay_slots": null,
+        "rank": "partial",
+        "note": "Boundary B+ -> A- lies in (35160, 37070].",
+        "provenance": [
+          "BV1bA2kzPE3K @ 02:00 (37070 A-, 印象30/150)",
+          "BV1n72MzdEZx @ 00:45 (40100 A-, 印象90/150)"
+        ]
+      },
+      {
+        "tier": "A",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": 46000,
+        "observed_max": 52030,
+        "impression_cap": 200,
+        "belief_slots_observed": 4,
+        "relay_slots": null,
+        "rank": "partial",
+        "note": "Boundary A- -> A lies in (40100, 46000]. Impression cap steps up from 150 -> 200 at tier A.",
+        "provenance": [
+          "BV1bA2kzPE3K @ 02:00 (46000 A, 印象80/200)",
+          "BV1PV1fzBEJ3 @ 03:04 (48600 A, 印象0/200)",
+          "BV1n72MzdEZx @ 00:45 (52030 A, 印象160/200)"
+        ]
+      },
+      {
+        "tier": "A+",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": 56640,
+        "observed_max": 66750,
+        "impression_cap": 200,
+        "belief_slots_observed": "4-5",
+        "relay_slots": null,
+        "rank": "partial",
+        "note": "Boundary A -> A+ lies in (52030, 56640].",
+        "provenance": [
+          "BV18o2zz8EkY @ 02:32 (56640 A+, 66750 A+, 印象120/200)",
+          "BV1PV1fzBEJ3 @ 03:04 (58400 A+, 59590 A+)",
+          "BV1bA2kzPE3K @ 02:00 (59520 A+, 印象40/200)",
+          "BV1n72MzdEZx @ 00:45 (60480 A+, 印象160/200)",
+          "BV1n72MzdEZx @ 32:22 (63210 A+ settlement screen)"
+        ]
+      },
+      {
+        "tier": "S-",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": null,
+        "observed_max": null,
+        "impression_cap": null,
+        "belief_slots_observed": null,
+        "relay_slots": null,
+        "rank": "unverified",
+        "provenance": null
+      },
+      {
+        "tier": "S",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": null,
+        "observed_max": null,
+        "impression_cap": null,
+        "belief_slots_observed": null,
+        "relay_slots": null,
+        "rank": "unverified",
+        "provenance": null
+      },
+      {
+        "tier": "S+",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": null,
+        "observed_max": null,
+        "impression_cap": null,
+        "belief_slots_observed": null,
+        "relay_slots": null,
+        "rank": "unverified",
+        "provenance": null
+      },
+      {
+        "tier": "SS",
+        "min_score": null,
+        "max_score": null,
+        "observed_min": 97760,
+        "observed_max": 97760,
+        "impression_cap": null,
+        "belief_slots_observed": null,
+        "relay_slots": null,
+        "rank": "partial",
+        "note": "Observed on Honor Journey (荣耀征途) Lv.3 final settlement screen; exact lower bound not shown.",
+        "provenance": "BV1bA2kzPE3K @ 46:11 (97760 SS settlement screen)"
+      }
+    ],
+    "rating_note": "已实机观测 9/14 个细分档位（D / C+ / B- / B / B+ / A- / A / A+ / SS），例如 B→B+ 边界位于 (29830, 30370]；印象上限为 D=/100、C+..A-=/150、A..A+=/200；C-/C/S-/S/S+ 及精确切分点仍标记 unverified。",
+    "loadout_pair_samples": [
       {
         "total_score": 47280,
         "challenge_level": 7,
@@ -235,44 +896,21 @@
         "note": "总览评分（34110+35160=69270）与右侧汇总加成已实机可见；两张记录各自详情弹窗及词条归属拆分待补录。"
       }
     ],
-    "rating_tiers": [
-      {
-        "tier": "C",
-        "min_score": null,
-        "max_score": null,
-        "rank": "unverified",
-        "observed_sample": null
-      },
-      {
-        "tier": "B",
-        "min_score": null,
-        "max_score": null,
-        "rank": "unverified",
-        "observed_sample": "已观测单卡评分 21820、25460 显示 B（精确上下界待补）"
-      },
-      {
-        "tier": "A",
-        "min_score": null,
-        "max_score": null,
-        "rank": "unverified",
-        "observed_sample": null
-      },
-      {
-        "tier": "S",
-        "min_score": null,
-        "max_score": null,
-        "rank": "unverified",
-        "observed_sample": null
-      },
-      {
-        "tier": "SS",
-        "min_score": null,
-        "max_score": null,
-        "rank": "unverified",
-        "observed_sample": null
-      }
-    ],
-    "rating_note": "实机 69270 样本中单卡 34110 与 35160 显示 B+，说明 C/B/A/S/SS 之间可能还存在 +/- 细分档位；精确分档阈值全部标记 unverified，不作推测。"
+    "modifier_rules": {
+      "rank": "partial",
+      "observation": "Match record cards show 1-5 belief (团队信念) icons (D=1, B-=2-3, B=3, B+=3-4, A-=4, A=4, A+=4-5), impression durability cap (D=/100, C+..A-=/150, A..A+=/200), and actions '收藏' (favorite), '回收' (recycle), and '修复印象' (repair impression). Exact modifier roll tables remain unverified.",
+      "categories_observed": [
+        "街区赛",
+        "资格赛",
+        "邀请赛",
+        "职业赛"
+      ],
+      "provenance": [
+        "gdrive:13aSR0HjkrcsXjHSYKAbvgkFm0tOaRq4T @ 09:23, 09:37, 09:43",
+        "BV1PV1fzBEJ3 @ 03:04",
+        "BV1bA2kzPE3K @ 00:10, 02:00"
+      ]
+    }
   },
   "combat_and_challenge": {
     "rank": "partial",
@@ -317,70 +955,708 @@
       }
     ],
     "mercenary_rule": {
-      "rank": "partial",
+      "rank": "verified",
       "protocol_key": "has_mercenary",
-      "summary": "装配含「雇佣兵」词条的协议（如雇佣兵协议）后开启雇佣兵机制；候选角色池、招募费用与持续回合数待实机截图补充。"
+      "summary": "SSR 协议【雇佣兵】(6P)：晚间触发【与雇佣兵接头】临时招募伊万酱哒油（街斗士），战后离队。",
+      "details": {
+        "protocol_required": "雇佣兵 (SSR, 6P)",
+        "mercenary_character": "伊万酱哒油",
+        "hire_action": "晚间日程【与雇佣兵接头】",
+        "usage_rule": "可选择雇佣兵选手出战（最多2次/局，限资格赛/半决赛等非最终战），通过【更换机体】放入芯盒，比赛结束后无论是否上场都会离开。",
+        "provenance": [
+          "BV14TSMz5EmT @ 00:25–00:50, 02:25, 03:05, 03:15"
+        ]
+      }
     },
     "challenge_levels": {
-      "rank": "partial",
-      "provenance": "实机截图核验（团队看板·挑战等级）",
-      "range_note": "二测界面包含 LV.1~LV.7+ 多档挑战等级；目前实机完整可见 LV.5~LV.8 所需参赛记录评分。",
+      "rank": "verified",
+      "provenance": "BV1VgSjz5Eyj @ 11:28; local 121820 @ 00:12; BV1742yzxE6L @ 04:00 (三源交叉核验)",
+      "range_note": "二测实机完整核验 LV.1=0 ~ LV.10=64500（已修正旧版 LV.5..LV.9 过期估算值）。",
       "tiers": [
         {
           "level": "LV.1",
-          "required_score": null,
+          "required_score": 0,
           "modifier": null,
-          "rank": "unverified"
+          "rank": "verified",
+          "provenance": "BV1VgSjz5Eyj @ 11:28"
         },
         {
           "level": "LV.2",
-          "required_score": null,
+          "required_score": 4000,
           "modifier": null,
-          "rank": "unverified"
+          "rank": "verified",
+          "provenance": "BV1VgSjz5Eyj @ 11:28"
         },
         {
           "level": "LV.3",
-          "required_score": null,
-          "modifier": null,
-          "rank": "unverified"
+          "required_score": 6500,
+          "modifier": "决赛开放 · 较强的对手",
+          "rank": "verified",
+          "provenance": "BV1VgSjz5Eyj @ 11:28"
         },
         {
           "level": "LV.4",
-          "required_score": null,
+          "required_score": 12500,
           "modifier": null,
-          "rank": "unverified"
+          "rank": "verified",
+          "provenance": "BV1VgSjz5Eyj @ 11:28"
         },
         {
           "level": "LV.5",
-          "required_score": 27000,
+          "required_score": 21000,
           "modifier": null,
-          "rank": "partial"
+          "rank": "verified",
+          "provenance": "BV1VgSjz5Eyj @ 11:28; local 121820 @ 00:12"
         },
         {
           "level": "LV.6",
-          "required_score": 35000,
+          "required_score": 32000,
           "modifier": null,
-          "rank": "partial"
+          "rank": "verified",
+          "provenance": "local 121820 @ 00:12; BV1742yzxE6L @ 04:00"
         },
         {
           "level": "LV.7",
-          "required_score": 45000,
+          "required_score": 39100,
           "modifier": "参赛记录评分更高 · 更严苛的参赛条件",
-          "rank": "verified"
+          "rank": "verified",
+          "provenance": "local 121820 @ 00:12; BV1742yzxE6L @ 04:00"
         },
         {
           "level": "LV.8",
-          "required_score": 52000,
-          "modifier": null,
-          "rank": "partial"
+          "required_score": 46200,
+          "modifier": "参赛记录评分更高 · 敌方获得攻击强化",
+          "rank": "verified",
+          "provenance": "local 121820 @ 00:12; BV1742yzxE6L @ 04:00"
         },
         {
-          "level": "LV.9+",
-          "required_score": null,
-          "modifier": "画面右侧边缘可见 61000 片段，完整数值待截全确认",
-          "rank": "unverified"
+          "level": "LV.9",
+          "required_score": 54700,
+          "modifier": null,
+          "rank": "verified",
+          "provenance": "local 121820 @ 00:12; BV1742yzxE6L @ 04:00"
+        },
+        {
+          "level": "LV.10",
+          "required_score": 64500,
+          "modifier": null,
+          "rank": "verified",
+          "provenance": "BV1742yzxE6L @ 04:00"
         }
       ]
+    }
+  },
+  "relay_space_rules": {
+    "rank": "verified_partial",
+    "slots_per_loadout": 5,
+    "loadout_tabs_observed": "5–6 套配置页（实机界面可见「中继空间 1/6」与 5 页指示点）",
+    "point_budget_formula": "所选参赛记录评分之和（已实机验证 39,000/47,280 与 125,000/148,120）",
+    "card_slots_cap_by_rating": {
+      "C+": 2,
+      "note": "实机界面显示「本次评级C+级，可记录心得卡数: 0/2」；更高评级槽位上限待实机补充。"
+    },
+    "quality_legend_ui": {
+      "绿": 2000,
+      "蓝": 6000,
+      "紫": 12000,
+      "金": 25000
+    },
+    "observed_card_costs": [
+      {
+        "card": "意志轰炸",
+        "quality": "绿",
+        "level": 2,
+        "cost": 4000,
+        "vcs_01_cost": 4000,
+        "provenance": "local 121820 @ 00:06; 132518 @ 00:54"
+      },
+      {
+        "card": "无法选中",
+        "quality": "蓝",
+        "level": 1,
+        "cost": 10000,
+        "vcs_01_cost": 10000,
+        "provenance": "local 121820 @ 00:06; 132518 @ 00:54"
+      },
+      {
+        "card": "奖池叠加",
+        "quality": "蓝",
+        "level": null,
+        "cost": 10000,
+        "vcs_01_cost": 6000,
+        "conflict": true,
+        "provenance": "BV1n72MzdEZx @ 01:30 (right preview card '04')"
+      },
+      {
+        "card": "绝对专注",
+        "quality": "紫",
+        "level": 2,
+        "cost": 25000,
+        "vcs_01_cost": 25000,
+        "provenance": "local 121820 @ 00:06; 132518 @ 00:54"
+      },
+      {
+        "card": "高能时刻",
+        "quality": "紫",
+        "level": 1,
+        "cost": 25000,
+        "vcs_01_cost": 25000,
+        "provenance": "BV1n72MzdEZx @ 01:30"
+      },
+      {
+        "card": "鲸落",
+        "quality": "紫",
+        "level": 1,
+        "cost": 25000,
+        "vcs_01_cost": 12000,
+        "conflict": true,
+        "provenance": "BV1n72MzdEZx @ 01:30 (left preview card '02')"
+      },
+      {
+        "card": "掌控节奏",
+        "quality": "紫",
+        "level": 2,
+        "cost": 25000,
+        "vcs_01_cost": 12000,
+        "conflict": true,
+        "provenance": "BV1n72MzdEZx @ 01:30"
+      },
+      {
+        "card": "正面压制",
+        "quality": "紫",
+        "level": 6,
+        "cost": 25000,
+        "vcs_01_cost": 12000,
+        "conflict": true,
+        "provenance": "BV1n72MzdEZx @ 01:30 & BV18o2zz8EkY @ 02:56 (Lv.3=25000)"
+      },
+      {
+        "card": "联动",
+        "quality": "紫",
+        "level": 7,
+        "cost": 25000,
+        "vcs_01_cost": 12000,
+        "conflict": true,
+        "provenance": "BV1n72MzdEZx @ 01:30 & BV18o2zz8EkY @ 02:56 (Lv.3=25000)"
+      },
+      {
+        "card": "先手必胜",
+        "quality": "紫",
+        "level": 7,
+        "cost": 25000,
+        "vcs_01_cost": 12000,
+        "conflict": true,
+        "provenance": "BV1n72MzdEZx @ 01:30"
+      },
+      {
+        "card": "年功序列",
+        "quality": "紫",
+        "level": 9,
+        "cost": 25000,
+        "vcs_01_cost": 12000,
+        "conflict": true,
+        "provenance": "BV18o2zz8EkY @ 02:56"
+      }
+    ],
+    "cost_conflict_note": "CRITICAL: 7 cards observed in CB2 live UI cost more than VCS 01_cards.json (奖池叠加 10000 vs 6000; 鲸落/掌控节奏/正面压制/联动/先手必胜/年功序列 25000 vs 12000 — including 鲸落 at Lv.1!). VCS's flat inherit_cost_by_quality needs a per-card CB2 override table or verification of whether high-level/meta cards escalate to the next cost tier (2000->4000, 6000->10000, 12000->25000).",
+    "star_up_rule": {
+      "rule": "局内获得重复心得卡可合并提升等级/星级（与 VCS same_name_star_up=1 一致）。",
+      "provenance": "BV1n72MzdEZx @ 02:30"
+    },
+    "provenance": [
+      "local: 屏幕录制 2026-12-29 121820.mp4 @ 00:06",
+      "local: 屏幕录制 2026-12-29 132518.mp4 @ 00:54",
+      "BV1eFSgzoEFu @ 11:03, 11:08",
+      "BV1n72MzdEZx @ 01:30, 02:30",
+      "BV18o2zz8EkY @ 02:56"
+    ]
+  },
+  "glory_proofs": {
+    "rank": "partial",
+    "trophy_menu_sections": [
+      "参赛记录",
+      "中继空间",
+      "荣耀之证"
+    ],
+    "honor_journey_entry": {
+      "energy_cost": 40,
+      "requires_regional_records": [
+        "长岭赛区·街区赛",
+        "经港赛区·资格赛",
+        "天海赛区·邀请赛",
+        "任意赛区参赛记录"
+      ],
+      "note": "In BV1bA2kzPE3K @ 00:10, the 4-slot Glory Journey enrollment screen shows regional match record slots (street/qualification/invitation + wildcard).",
+      "provenance": [
+        "BV1y722zgESS @ 01:24, 02:02 (出发消耗 40 电量)",
+        "BV1bA2kzPE3K @ 00:10, 02:00"
+      ]
+    },
+    "observed_achievements": [
+      "挑战: 荣耀征途·等级1",
+      "挑战: 荣耀征途·等级2",
+      "挑战: 荣耀征途·等级3",
+      "荣耀属于V圈"
+    ],
+    "observed_settlements": [
+      {
+        "mode": "荣耀征途 Lv.3",
+        "rating": "SS",
+        "score": 97760,
+        "unlocks_stage": "个人舞台-禁忌朱丽叶 / 东爱璃单曲",
+        "provenance": "BV1bA2kzPE3K @ 46:11 & BV1PV1fzBEJ3 @ 07:28"
+      },
+      {
+        "mode": "荣耀征途",
+        "rating": "A+",
+        "score": 63210,
+        "fans": 214060,
+        "provenance": "BV1n72MzdEZx @ 32:22"
+      }
+    ],
+    "coach_qualification_observed": {
+      "tier": "低级资格证明 LV.5",
+      "team_rating_req": "C+",
+      "privilege_points": "5/5 (max active 2/2)",
+      "visible_perks": [
+        {
+          "cost": 0,
+          "effect": "开启联盟补给派送2次 今日已领取(2/2)",
+          "note": "免费特权(不占特权数量)"
+        },
+        {
+          "cost": 2,
+          "effect": "天平赛挑战次数+1"
+        },
+        {
+          "cost": 3,
+          "effect": "账号等级经验+15%"
+        },
+        {
+          "cost": 1,
+          "effect": "派送补给品质升级 (Lv.5)"
+        },
+        {
+          "cost": 4,
+          "effect": "电量上限+10 (Lv.6)"
+        },
+        {
+          "cost": 5,
+          "effect": "8分钟恢复1点电量 (Lv.7)"
+        }
+      ],
+      "provenance": "BV1rwSuziEFm @ 10:08"
+    }
+  },
+  "coach_cert_perks": {
+    "tier": "低级资格证明 LV.5",
+    "team_rating_req": "C+",
+    "privilege_points": "5/5 (max active 2/2)",
+    "visible_perks": [
+      {
+        "cost": 0,
+        "effect": "开启联盟补给派送2次 今日已领取(2/2)",
+        "note": "免费特权(不占特权数量)"
+      },
+      {
+        "cost": 2,
+        "effect": "天平赛挑战次数+1"
+      },
+      {
+        "cost": 3,
+        "effect": "账号等级经验+15%"
+      },
+      {
+        "cost": 1,
+        "effect": "派送补给品质升级 (Lv.5)"
+      },
+      {
+        "cost": 4,
+        "effect": "电量上限+10 (Lv.6)"
+      },
+      {
+        "cost": 5,
+        "effect": "8分钟恢复1点电量 (Lv.7)"
+      }
+    ],
+    "provenance": "BV1rwSuziEFm @ 10:08"
+  },
+  "stage_objectives": [
+    {
+      "scenario": "街区赛",
+      "challenge_level": "LV.1",
+      "round": 1,
+      "win_points_cap": 3,
+      "days": 2,
+      "objectives": [
+        "安排直播：团队粉丝数达到1500",
+        "芯盒摆放：芯盒总星数达到8星",
+        "训练意志：1名队员意志达到E"
+      ],
+      "rule": "至少满足1条才能进入比赛；满足3条并胜利全员-10心情(压力)消耗",
+      "rank": "verified",
+      "provenance": "BV18o2zz8EkY @ 00:32; BV1VgSjz5Eyj @ 05:14"
+    },
+    {
+      "scenario": "街区赛",
+      "challenge_level": "LV.1",
+      "round": 2,
+      "objectives": [
+        "安排直播：团队粉丝数达到13.4k",
+        "芯盒摆放：芯盒总星数达到13星",
+        "训练意志：一名队员解锁4个技能"
+      ],
+      "rank": "verified",
+      "provenance": "BV1VgSjz5Eyj @ 06:22"
+    },
+    {
+      "scenario": "街区赛",
+      "challenge_level": "LV.3",
+      "round": 1,
+      "objectives": [
+        "安排直播：团队粉丝数达到3.8k",
+        "芯盒摆放：芯盒总星数达到13星",
+        "训练意志：2名队员意志达到E"
+      ],
+      "rank": "verified",
+      "provenance": "BV1VgSjz5Eyj @ 12:02"
+    },
+    {
+      "scenario": "街区赛",
+      "challenge_level": "LV.3",
+      "round": 2,
+      "objectives": [
+        "安排直播：团队粉丝数达到70.0k",
+        "训练意志：一名队员解锁2个技能",
+        "芯盒摆放：芯盒总星数达到60星"
+      ],
+      "rank": "verified",
+      "provenance": "BV1VgSjz5Eyj @ 13:44"
+    },
+    {
+      "scenario": "街区赛 (四叶草差分线)",
+      "challenge_level": null,
+      "round": 1,
+      "win_points_cap": 3,
+      "days": 2,
+      "objectives": [
+        "安排直播：团队粉丝数达到8.4k",
+        "芯盒摆放：芯盒总星数达到11星",
+        "芯盒摆放：激活1条心得卡特性"
+      ],
+      "rank": "verified",
+      "provenance": "BV1rwSuziEFm @ 00:08"
+    },
+    {
+      "scenario": "街区赛 (四叶草差分线)",
+      "challenge_level": null,
+      "round": 2,
+      "win_points_cap": 3,
+      "days": 2,
+      "objectives": [
+        "安排直播：团队粉丝数达到26.8k",
+        "芯盒摆放：芯盒总星数达到28星",
+        "训练感知：累计解锁9个芯盒格子"
+      ],
+      "rank": "verified",
+      "provenance": "BV1rwSuziEFm @ 01:28"
+    },
+    {
+      "scenario": "街区赛",
+      "challenge_level": "LV.7",
+      "round": 1,
+      "win_points_cap": 5,
+      "days": 2,
+      "objectives": [
+        "安排直播：团队粉丝数达到14.5k",
+        "芯盒摆放：芯盒总星数达到23星",
+        "训练逻辑：2名队员逻辑达到E-"
+      ],
+      "rank": "verified",
+      "provenance": "local 121820 @ 01:24"
+    },
+    {
+      "scenario": "荣耀征途",
+      "challenge_level": "LV.1 (non-spotlight)",
+      "round": 1,
+      "win_points_cap": 5,
+      "days": 3,
+      "objectives": [
+        "芯盒摆放：芯盒总星数达到79星",
+        "训练意志：1名队员意志达到D+",
+        "安排直播：团队粉丝数达到17.8k"
+      ],
+      "rank": "verified",
+      "provenance": "BV1n72MzdEZx @ 05:00, 07:30"
+    },
+    {
+      "scenario": "荣耀征途",
+      "challenge_level": "LV.1 (non-spotlight)",
+      "round": 2,
+      "win_points_cap": 5,
+      "days": 3,
+      "objectives": [
+        "芯盒摆放：芯盒总星数达到158星",
+        "训练感知：3名队员感知达到E+",
+        "安排直播：团队粉丝数达到49.5k"
+      ],
+      "rank": "verified",
+      "provenance": "BV1n72MzdEZx @ 15:00"
+    },
+    {
+      "scenario": "荣耀征途",
+      "challenge_level": "LV.1 (non-spotlight)",
+      "round": 3,
+      "days": 3,
+      "objectives": [
+        "芯盒摆放：芯盒总星数达到217星",
+        "训练感知：3名队员感知达到D",
+        "商店购买：拥有8张心得卡"
+      ],
+      "rank": "verified",
+      "provenance": "BV1n72MzdEZx @ 25:00"
+    },
+    {
+      "scenario": "荣耀征途",
+      "challenge_level": "LV.3",
+      "round": 1,
+      "win_points_cap": 7,
+      "objectives": [
+        "芯盒摆放：芯盒总星数达到87星",
+        "训练感知：累计解锁10个芯盒格子",
+        "安排直播：团队粉丝数达到31k"
+      ],
+      "rank": "verified",
+      "provenance": "BV1bA2kzPE3K @ 07:00"
+    },
+    {
+      "scenario": "荣耀征途",
+      "challenge_level": "LV.3",
+      "round": 2,
+      "win_points_cap": 7,
+      "objectives": [
+        "芯盒摆放：芯盒总星数达到181星",
+        "训练意志：2名队员各解锁3个技能",
+        "商店购买：累计购买心得卡2次"
+      ],
+      "rank": "verified",
+      "provenance": "BV1bA2kzPE3K @ 15:00"
+    },
+    {
+      "scenario": "xuhuan-planner MIT benchmarks",
+      "round": "1/2/3",
+      "benchmarks": {
+        "exampleGoal_r1": {
+          "fans": 13000,
+          "chips": 21,
+          "type": "person",
+          "grade": "E+"
+        },
+        "roundTwo": {
+          "fans": 37600,
+          "chips": 66,
+          "type": "cards",
+          "cards": 3
+        },
+        "roundThree": {
+          "fans": 68300,
+          "chips": 93,
+          "type": "owned",
+          "cards": 8
+        }
+      },
+      "rank": "partial",
+      "provenance": "MIT https://raw.githubusercontent.com/Tomiko111/xuhuan-planner/main/web/growth.js lines 48-50"
+    }
+  ],
+  "stream_day_scaled_variants": [
+    {
+      "title": "弹唱歌会",
+      "req": [
+        1,
+        1,
+        0,
+        1
+      ],
+      "fans": 6916,
+      "pts": 219,
+      "common": [
+        0,
+        25,
+        0
+      ],
+      "extra": [
+        0,
+        38,
+        0
+      ],
+      "drop_card": null,
+      "provenance": "MIT xuhuan-planner/web/catalog.js"
+    },
+    {
+      "title": "弹唱歌会",
+      "req": [
+        1,
+        1,
+        0,
+        1
+      ],
+      "fans": 5236,
+      "pts": 178,
+      "common": [
+        0,
+        22,
+        0
+      ],
+      "extra": [
+        0,
+        33,
+        0
+      ],
+      "drop_card": null,
+      "provenance": "MIT xuhuan-planner/web/catalog.js"
+    },
+    {
+      "title": "练琴回",
+      "req": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "fans": 2618,
+      "pts": 79,
+      "common": [
+        12,
+        0,
+        10
+      ],
+      "extra": [
+        0,
+        0,
+        0
+      ],
+      "drop_card": null,
+      "provenance": "MIT xuhuan-planner/web/catalog.js"
+    },
+    {
+      "title": "练琴回",
+      "req": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "fans": 2618,
+      "pts": 79,
+      "common": [
+        0,
+        11,
+        10
+      ],
+      "extra": [
+        0,
+        0,
+        0
+      ],
+      "drop_card": null,
+      "provenance": "MIT xuhuan-planner/web/catalog.js"
+    },
+    {
+      "title": "主题歌会",
+      "req": [
+        0,
+        1,
+        1,
+        1
+      ],
+      "fans": 5236,
+      "pts": 178,
+      "common": [
+        0,
+        22,
+        0
+      ],
+      "extra": [
+        0,
+        33,
+        0
+      ],
+      "drop_card": null,
+      "provenance": "MIT xuhuan-planner/web/catalog.js"
+    }
+  ],
+  "other_verified_rules": {
+    "corebox_slot_thresholds_ui": {
+      "14": 480,
+      "15": 560,
+      "16": 680,
+      "note": "Matches VCS sense_slot_thresholds and xuhuan-planner growth.js",
+      "provenance": "BV1eFSgzoEFu @ 07:08"
+    },
+    "will_skill_unlock_thresholds": {
+      "ultimate": 150,
+      "skill_2": 240,
+      "skill_upgrades": [
+        390,
+        540,
+        630
+      ],
+      "skill_4": 720,
+      "provenance": "BV18o2zz8EkY @ 01:20 (matches VCS grade_tiers E+, D-, C-, C+, B-)"
+    },
+    "season_structure": {
+      "phases": [
+        "积分赛1 (D1/D2 大会)",
+        "积分赛2 (D1/D2 大会)",
+        "积分赛3 (D1/D2 大会)",
+        "半决赛 (D1/D2 杯赛)",
+        "决赛 (D1/D2 杯赛)"
+      ],
+      "provenance": "BV18o2zz8EkY @ 06:08"
+    }
+  },
+  "core_box_notes": {
+    "reserve_box": {
+      "name": "芯盒储备B",
+      "kind": 6,
+      "max_slots": 3,
+      "status": "reference_only (not in active 5-box invariant)",
+      "provenance": "ToRuTyan/vcircle-corebox arena/data.json boards[5] (MIT)",
+      "traits": [
+        {
+          "name": "离群洞察",
+          "icon": "10007",
+          "desc": "队伍感知每提升 300 点，\n不与角色相邻的心得卡+2★，\n每张心得卡最多提升5★。\n队伍与角色属性增加：\n攻击：+1/★\n抗压：+15/★\n同接：+30/★（第1至50★）\n同接：+60/★（第51★及以后）",
+          "short": "不与角色相邻的\n心得卡★+2",
+          "condition": "队伍感知每提升300点",
+          "id": 2000019
+        },
+        {
+          "name": "芯盒成长",
+          "icon": "10007",
+          "desc": "队伍属性增加：\n同接：+10/★",
+          "short": "队伍从★中获得\n额外的同接",
+          "condition": "",
+          "id": 2000039
+        },
+        {
+          "name": "以守制胜",
+          "icon": "10007",
+          "desc": "使用格挡策略对抗克制时，\n对抗结束后1号位格挡值 +50%",
+          "short": "格挡策略克制时\n首次对抗后提升格挡值",
+          "condition": "芯盒中至少有 3 名角色",
+          "id": 2000021
+        }
+      ]
+    },
+    "other_box_diffs_detected": {
+      "universal_trait1_stat_scaling": "All 6 boards in ToRuTyan/vcircle-corebox (arena/data.json & src/data.json) list universal Trait 1 scaling: 攻击+1/★、抗压+15/★、同接+30/★（第1至50★）、同接+60/★（第51★及以后）. Local 05_core_boxes.json lists outdated '同接+10/★'.",
+      "村好剑": {
+        "trait_2_百炼成钢": "ToRuTyan: '2号位角色首次登场后，全队驻场增伤提升15%' (req: 芯盒中至少有2名角色) vs local: '同接减伤+10%'",
+        "trait_3_游刃有余": "ToRuTyan: req='芯盒总星数达到50星', '1号位对抗属性克制对手时，对抗结束后该属性值+25%' vs local: req='芯盒中至少有3名角色'"
+      },
+      "聚光灯_pve_open_diff": "Preset 13009 '聚光灯++' in ToRuTyan & vch_data.js has 8 open cells (adds (2,0),(2,1),(3,0),(3,1) to the 4 center cells) vs local 13009-style 4 center cells. Kept local 4-cell note for Wave 2 decision (may be CBT2++ variant)."
     }
   }
 }

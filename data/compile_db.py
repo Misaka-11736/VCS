@@ -328,26 +328,42 @@ def compute_coverage(db: dict[str, Any], extensions: dict[str, Any]) -> dict[str
     core_boxes = db["core_boxes"]
     streams = db["streams"]
 
-    # Dynamic gaps
-    missing_cb = [k for k, v in characters.items() if not v.get("captain_buff")]
+    # Dynamic gaps (CB2 character coverage scoped to playable roster, not unplayable PV/NPC chars)
+    playable_chars = [k for k, v in characters.items() if v.get("cb2_status") == "playable"]
+    roster_chars = [k for k, v in characters.items() if v.get("cb2_status") in ("playable", "mercenary")]
+    if not playable_chars:
+        playable_chars = list(characters.keys())
+    if not roster_chars:
+        roster_chars = list(characters.keys())
+
+    missing_cb = [k for k in playable_chars if not characters[k].get("captain_buff")]
     missing_phash = [k for k in cards if k not in card_icons]
-    missing_bs = [k for k in characters if k not in bs_chars]
-    missing_base = [k for k, v in characters.items() if not v.get("base_stats")]
+    missing_bs = [k for k in roster_chars if k not in bs_chars]
+    missing_panel = [
+        k for k in playable_chars
+        if not (characters[k].get("star_initial_stats") and characters[k].get("combat_panel") and any((characters[k].get("talents") or {}).values()))
+    ]
     unverified_boxes = [
         k for k, v in core_boxes.items()
         if "待实机确认" in str(v.get("rule_status") or "")
     ]
     rating_tiers = extensions["match_record_catalog"].get("rating_tiers") or []
     unverified_ratings = [r["tier"] for r in rating_tiers if r.get("rank") != "verified"]
+    unobserved_ratings = [r["tier"] for r in rating_tiers if r.get("rank") == "unverified"]
+    observed_ratings = [r["tier"] for r in rating_tiers if r.get("rank") in ("verified", "partial")]
     verified_char_prog = extensions["character_progression"].get("verified_notes") or {}
     missing_char_prog = [
-        k for k in characters
+        k for k in playable_chars
         if verified_char_prog.get(k, {}).get("rank") != "verified"
     ]
     challenge_tiers = extensions["combat_and_challenge"]["challenge_levels"].get("tiers") or []
     verified_chal = sum(1 for t in challenge_tiers if t.get("rank") == "verified")
     samples = extensions["match_record_catalog"].get("verified_samples") or []
-    verified_samples = sum(1 for s in samples if s.get("rank") == "verified")
+    observed_samples = sum(1 for s in samples if s.get("rank") in ("verified", "partial"))
+    missing_cb_lv23 = [
+        k for k in playable_chars
+        if "unverified" in str(characters[k].get("captain_buff_levels_status") or "")
+    ]
 
     metrics = [
         {
@@ -387,24 +403,24 @@ def compute_coverage(db: dict[str, Any], extensions: dict[str, Any]) -> dict[str
         },
         {
             "id": "captain_buffs",
-            "label": "选手队长天赋 (Lv.1–Lv.3)",
-            "done": len(characters) - len(missing_cb),
-            "total": len(characters),
+            "label": "二测实装队长天赋 (Lv.1)",
+            "done": len(playable_chars) - len(missing_cb),
+            "total": len(playable_chars),
             "rank": "verified" if not missing_cb else "partial",
         },
         {
             "id": "battle_styles",
-            "label": "选手双战斗流派元数据",
-            "done": len(characters) - len(missing_bs),
-            "total": len(characters),
+            "label": "二测实装战斗流派元数据",
+            "done": len(roster_chars) - len(missing_bs),
+            "total": len(roster_chars),
             "rank": "verified" if not missing_bs else "partial",
         },
         {
-            "id": "base_stats",
-            "label": "选手初始洁净面板 (base_stats)",
-            "done": len(characters) - len(missing_base),
-            "total": len(characters),
-            "rank": "verified" if not missing_base else "unverified",
+            "id": "star_initial_stats",
+            "label": "二测实装 1★–5★ 三维/战斗面板/专长",
+            "done": len(playable_chars) - len(missing_panel),
+            "total": len(playable_chars),
+            "rank": "verified" if not missing_panel else "partial",
         },
         {
             "id": "streams",
@@ -415,10 +431,10 @@ def compute_coverage(db: dict[str, Any], extensions: dict[str, Any]) -> dict[str
         },
         {
             "id": "match_records_and_rating",
-            "label": "参赛记录样本与评级阈值",
-            "done": verified_samples + (len(rating_tiers) - len(unverified_ratings)),
+            "label": "参赛记录样本与评级观测",
+            "done": observed_samples + len(observed_ratings),
             "total": len(samples) + len(rating_tiers),
-            "rank": "partial" if (verified_samples > 0 or verified_chal > 0) else "unverified",
+            "rank": "verified" if (len(unverified_ratings) == 0 and verified_chal == len(challenge_tiers)) else "partial",
         },
     ]
 
@@ -449,7 +465,7 @@ def compute_coverage(db: dict[str, Any], extensions: dict[str, Any]) -> dict[str
             "id": "missing-captain-buffs",
             "category": "队长天赋",
             "priority": "P0",
-            "title": f"补充 {len(missing_cb)} 名选手的队长天赋（Lv.1–Lv.3）",
+            "title": f"补充 {len(missing_cb)} 名实装选手的队长天赋（Lv.1）",
             "missing_count": len(missing_cb),
             "missing_items": missing_cb,
             "how_to_capture": "在建队/选队长界面截取对应选手的队长天赋卡面（包含名称、触发时机、完整效果文字及 Lv.1–Lv.3 成长值）。",
@@ -482,11 +498,11 @@ def compute_coverage(db: dict[str, Any], extensions: dict[str, Any]) -> dict[str
             "title": f"采集 {len(missing_phash)} 张心得卡的图标 pHash 指纹",
             "missing_count": len(missing_phash),
             "missing_items": missing_phash,
-            "how_to_capture": "在商店或中继空间遇到缺指纹心得卡时运行 VCS 抓帧，自动提取 38B/76hex 图标感知哈希并回填至 02_vision_fingerprints.json。",
+            "how_to_capture": "在商店或中继空间遇到缺指纹心得卡时运行 VCS 抓帧，自动提取 39B/78hex 图标感知哈希并回填至 02_vision_fingerprints.json。",
             "patch_template": {
                 "target_collection": "02_vision_fingerprints.json",
                 "card_icons": {
-                    missing_phash[0]: "<76位十六进制pHash字符串>"
+                    missing_phash[0]: "<78位十六进制pHash字符串>"
                 },
             },
         })
@@ -496,7 +512,7 @@ def compute_coverage(db: dict[str, Any], extensions: dict[str, Any]) -> dict[str
             "id": "missing-battle-styles",
             "category": "战斗流派",
             "priority": "P1",
-            "title": f"补齐 {len(missing_bs)} 名选手的双战斗流派元数据",
+            "title": f"补齐 {len(missing_bs)} 名实装选手的双战斗流派元数据",
             "missing_count": len(missing_bs),
             "missing_items": missing_bs,
             "how_to_capture": "在选手详情页截取两位流派的名称、定位（role）、推荐站位（slot）、主对抗属性（attr）及推荐特性列表。",
@@ -518,35 +534,58 @@ def compute_coverage(db: dict[str, Any], extensions: dict[str, Any]) -> dict[str
             },
         })
 
-    if missing_base:
+    if missing_panel:
         bounties.append({
             "id": "missing-base-stats",
-            "category": "洁净面板",
+            "category": "初始面板",
             "priority": "P1",
-            "title": f"采集 {len(missing_base)} 名选手无加成初始面板 (base_stats)",
-            "missing_count": len(missing_base),
-            "missing_items": missing_base,
-            "how_to_capture": "卸下所有协议技能与参赛记录加成（或新建白板存档）后，截取选手 Lv.1 原始意志/逻辑/感知与四维属性。",
+            "title": f"补齐 {len(missing_panel)} 名实装选手的 1★–5★ 初始三维与战斗面板",
+            "missing_count": len(missing_panel),
+            "missing_items": missing_panel,
+            "how_to_capture": "截取选手详情页 1★–5★ 初始意志/逻辑/感知与战斗面板属性，回填至 03_characters.json。",
             "patch_template": {
                 "target_collection": "03_characters.json",
                 "characters": {
-                    missing_base[0]: {
-                        "base_stats": {"will": 0, "logic": 0, "sense": 0},
-                        "base_stats_source": "二测白板实机截图",
+                    missing_panel[0]: {
+                        "star_initial_stats": {"1": {"will": 0, "logic": 0, "sense": 0}},
+                        "combat_panel": {"mech": "", "attack": 0, "pressure": 0, "break": 0, "block": 0, "crit": 0, "dodge": 0},
+                    }
+                },
+            },
+        })
+
+    if missing_cb_lv23:
+        bounties.append({
+            "id": "missing-captain-buffs-lv23",
+            "category": "队长技进阶",
+            "priority": "P1",
+            "title": f"补齐 {len(missing_cb_lv23)} 名实装选手的队长技 Lv.2–Lv.3 文本与数值",
+            "missing_count": len(missing_cb_lv23),
+            "missing_items": missing_cb_lv23,
+            "how_to_capture": "将对应选手提升至 3★/5★ 解锁队长技 Lv.2/Lv.3 后，截取完整效果说明面板并回填至 03_characters.json 的 captain_buff_levels。",
+            "patch_template": {
+                "target_collection": "03_characters.json",
+                "characters": {
+                    missing_cb_lv23[0]: {
+                        "captain_buff_levels": {
+                            "2": {"effect": "<Lv.2 效果>", "modifiers": {}},
+                            "3": {"effect": "<Lv.3 效果>", "modifiers": {}},
+                        }
                     }
                 },
             },
         })
 
     if unverified_ratings:
+        unobs_hint = f"（其中 {'/'.join(unobserved_ratings)} 尚未观测）" if unobserved_ratings else ""
         bounties.append({
             "id": "match-record-rating-breakpoints",
             "category": "参赛评级",
             "priority": "P2",
-            "title": f"标定参赛记录评级分档阈值 ({'/'.join(unverified_ratings)})",
+            "title": f"标定参赛记录评级精确分档阈值 ({len(unverified_ratings)} 档){unobs_hint}",
             "missing_count": len(unverified_ratings),
             "missing_items": unverified_ratings,
-            "how_to_capture": "收集不同分数段（特别是 C/B/B+/A/S/SS 临界点前后）的参赛记录结算截图，以缩小每档 min_score / max_score 区间。",
+            "how_to_capture": "收集临界点前后的参赛记录结算截图（特别是 C-/C、S-/S/S+ 及 B+/A-/A+/SS 交界），以精确标定 min_score / max_score。",
             "patch_template": {
                 "target_collection": "07_portal_extensions.json",
                 "match_record_catalog": {
@@ -563,10 +602,10 @@ def compute_coverage(db: dict[str, Any], extensions: dict[str, Any]) -> dict[str
             "id": "character-star-affection-breakpoints",
             "category": "突破与好感",
             "priority": "P2",
-            "title": f"完善 {len(missing_char_prog)} 名选手的星级命运突破与好感节点",
+            "title": f"完善 {len(missing_char_prog)} 名实装选手的星级邀请函消耗与好感数值节点",
             "missing_count": len(missing_char_prog),
             "missing_items": missing_char_prog,
-            "how_to_capture": "截取选手 1★–5★ 命运突破数值预览及好感度 Lv.1–Lv.10 解锁奖励，补充至 07_portal_extensions.json 的 verified_notes。",
+            "how_to_capture": "截取选手 1★–5★ 命运突破所需邀请函数量及宿舍羁绊 Lv.1–Lv.10 解锁奖励，补充至 07_portal_extensions.json 的 verified_notes。",
             "patch_template": {
                 "target_collection": "07_portal_extensions.json",
                 "character_progression": {

@@ -94,9 +94,13 @@ class TestGamedataSchemaAndInvariants(unittest.TestCase):
 
         for rk in ("pve_rows", "pvp_rows"):
             tokens = cb["合锋破阵"][rk][0].split()
-            self.assertNotIn("*", tokens[2], f"合锋破阵.{rk} (1,3) should not be special")
-            self.assertIn("*", tokens[3], f"合锋破阵.{rk} (1,4) should be special")
-        self.assertIn("待实机确认", cb["合锋破阵"].get("rule_status", ""))
+            self.assertIn("*", tokens[2], f"合锋破阵.{rk} (0,2) should be special")
+            self.assertIn("*", tokens[3], f"合锋破阵.{rk} (0,3) should be special")
+            sp_count = sum(tok.count("*") for row in cb["合锋破阵"][rk] for tok in row.split())
+            self.assertEqual(sp_count, 12, f"合锋破阵.{rk} should have 12 special cells")
+        self.assertIn("已核验", cb["合锋破阵"].get("rule_status", ""))
+        self.assertEqual(cb["合锋破阵"]["preferred_attrs"], ["破招", "会心"])
+        self.assertEqual(rules["合锋破阵"]["corner_bonus"], {"min_fighters": 3, "stars": 5})
 
         self.assertEqual(cb["区域骑士"]["traits"][2]["req"], "芯盒中恰好有2名角色")
         self.assertEqual(

@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""VCS v1.1.6 data-driven local store backed by gamedata.json (pure stdlib)."""
+"""VCS v1.1.7 data-driven local store backed by gamedata.json (pure stdlib)."""
 from __future__ import annotations
 import copy, json, os, re, sys, tempfile, threading, time
 from typing import Any
 
-APP_VERSION = "1.1.6"
+APP_VERSION = "1.1.7"
 FILE_LOCK = threading.RLock()
 _FILE_LOCK = FILE_LOCK
 RUN_STATE_KEYS = ("leader_skills", "roster_talent", "core_gap", "intel_note")

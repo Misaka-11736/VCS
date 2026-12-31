@@ -2,8 +2,8 @@
 # Windows PE version resource for VCS.exe (U-17)
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 1, 6, 0),
-    prodvers=(1, 1, 6, 0),
+    filevers=(1, 1, 7, 0),
+    prodvers=(1, 1, 7, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -19,12 +19,12 @@ VSVersionInfo(
           [
             StringStruct(u'CompanyName', u'Misaka-11736'),
             StringStruct(u'FileDescription', u'VCS - Virtual Cue System Overlay Advisor'),
-            StringStruct(u'FileVersion', u'1.1.6.0'),
+            StringStruct(u'FileVersion', u'1.1.7.0'),
             StringStruct(u'InternalName', u'VCS'),
             StringStruct(u'LegalCopyright', u'Copyright (c) 2026 Misaka-11736 (MIT License)'),
             StringStruct(u'OriginalFilename', u'VCS.exe'),
             StringStruct(u'ProductName', u'VCS'),
-            StringStruct(u'ProductVersion', u'1.1.6'),
+            StringStruct(u'ProductVersion', u'1.1.7'),
           ]
         )
       ]

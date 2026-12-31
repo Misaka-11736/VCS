@@ -17,8 +17,8 @@ if str(DATA_DIR) not in sys.path:
 
 import compile_db  # noqa: E402
 
-EXPECTED_BYTES = 262892
-EXPECTED_SHA256 = "fb7207cad4dca929ac06f018bf0bb7e4fe65edc9426c47b2d4bc5fd758c078c3"
+EXPECTED_BYTES = 340840
+EXPECTED_SHA256 = "94e86ace3d2d36ec519245dd6b62fb70900932cbed06ae6b59fd277d497320fb"
 EXPECTED_PORTAL_KEYS = (
     "schema_version",
     "vcs_version",
@@ -89,7 +89,7 @@ class TestSSOTPortalPipeline(unittest.TestCase):
     def test_reject_leaked_user_path(self) -> None:
         bad_raw = dict(self.raw_texts)
         bad_raw["00_meta.json"] = bad_raw["00_meta.json"].replace(
-            '"1.1.6"', '"1.1.6 C:\\\\Users\\\\alice\\\\secret.txt"', 1
+            '"1.1.7"', '"1.1.7 C:\\\\Users\\\\alice\\\\secret.txt"', 1
         )
         with self.assertRaises(compile_db.ValidationError) as ctx:
             compile_db.validate_db(
@@ -115,21 +115,20 @@ class TestSSOTPortalPipeline(unittest.TestCase):
     def test_dynamic_bounty_counts(self) -> None:
         cov = compile_db.compute_coverage(self.db, self.extensions)
         by_id = {b["id"]: b for b in cov["bounties"]}
-        self.assertEqual(by_id["missing-captain-buffs"]["missing_count"], 22)
-        self.assertEqual(by_id["missing-card-phash"]["missing_count"], 31)
-        self.assertEqual(by_id["missing-battle-styles"]["missing_count"], 11)
-        self.assertEqual(by_id["missing-base-stats"]["missing_count"], 24)
-        self.assertIn("corebox-verify-合锋破阵", by_id)
-        self.assertEqual(by_id["match-record-rating-breakpoints"]["missing_count"], 5)
-        self.assertEqual(by_id["character-star-affection-breakpoints"]["missing_count"], 23)
+        # Completed CB2 categories must have 0 missing items and omit their bounties
+        for closed in ("missing-captain-buffs", "missing-card-phash", "missing-battle-styles", "missing-base-stats", "corebox-verify-合锋破阵"):
+            self.assertNotIn(closed, by_id, f"Completed bounty should be omitted: {closed}")
+        self.assertEqual(by_id["missing-captain-buffs-lv23"]["missing_count"], 11)
+        self.assertEqual(by_id["match-record-rating-breakpoints"]["missing_count"], 14)
+        self.assertEqual(by_id["character-star-affection-breakpoints"]["missing_count"], 11)
 
-        # Filling one missing captain_buff dynamically lowers the bounty count
+        # Removing one playable captain_buff dynamically resurrects the bounty with count 1
         patched = copy.deepcopy(self.db)
-        sample_missing = by_id["missing-captain-buffs"]["missing_items"][0]
-        patched["characters"][sample_missing]["captain_buff"] = {"name": "测试", "effect": "测试"}
+        patched["characters"]["雫るる"]["captain_buff"] = None
         cov2 = compile_db.compute_coverage(patched, self.extensions)
         by_id2 = {b["id"]: b for b in cov2["bounties"]}
-        self.assertEqual(by_id2["missing-captain-buffs"]["missing_count"], 21)
+        self.assertEqual(by_id2["missing-captain-buffs"]["missing_count"], 1)
+        self.assertEqual(by_id2["missing-captain-buffs"]["missing_items"], ["雫るる"])
 
     def test_sync_site_emits_expected_bundle_and_files(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -157,7 +156,7 @@ class TestSSOTPortalPipeline(unittest.TestCase):
             portal = json.loads(portal_text)
             self.assertEqual(tuple(portal.keys()), EXPECTED_PORTAL_KEYS)
             self.assertEqual(portal["schema_version"], "1.0.0")
-            self.assertEqual(portal["vcs_version"], "1.1.6")
+            self.assertEqual(portal["vcs_version"], "1.1.7")
             self.assertTrue(portal["generated_at"].endswith("+08:00"))
             self.assertEqual(portal["gamedata_sha256"], EXPECTED_SHA256)
             self.assertEqual(portal["gamedata_bytes"], EXPECTED_BYTES)

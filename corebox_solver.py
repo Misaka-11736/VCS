@@ -51,7 +51,7 @@ _BLOCKS = [
         r,
         c,
         sum(1 << x for x in cs),
-        sum(_ADJ[x] for x in cs) & ~sum(1 << x for x in cs),
+        reduce(int.__or__, (_ADJ[x] for x in cs), 0) & ~sum(1 << x for x in cs),
         cs,
     )
     for r in range(5)
@@ -94,7 +94,11 @@ def _apply_gamedata_unlocked(gd: dict[str, Any]) -> None:
     _BS = _GD.get("battle_styles") if isinstance(_GD.get("battle_styles"), dict) else {}
     _PRESETS = _CBP.get("presets") if isinstance(_CBP.get("presets"), dict) else {}
     _RULES = _CBP.get("box_rules") if isinstance(_CBP.get("box_rules"), dict) else {}
-    _CORNERS = set(_CBP.get("corner_top_left_cells") or ())
+    _CORNERS = {
+        (int(c) // 6) * 5 + (int(c) % 6)
+        for c in (_CBP.get("corner_top_left_cells") or ())
+        if 0 <= int(c) // 6 < 5 and 0 <= int(c) % 6 < 5
+    }
     _TAG = dict(_CBP.get("tag_by_attr") or {})
     _SW3 = tuple(_CBP.get("slot_weights_3") or (1.0, 0.95, 0.85))
     _SW1 = tuple(_CBP.get("slot_weights_1") or (1.0,))
@@ -520,7 +524,7 @@ def evaluate_board(
             raw_s[i] += m_will // wb["step"]
         if spb and nf == spb["exact_fighters"] and (special_mask & bit):
             raw_s[i] += spb["stars"]
-        if cb and nf == cb["exact_fighters"] and fmask:
+        if cb and (("min_fighters" in cb and nf >= cb["min_fighters"]) or ("exact_fighters" in cb and nf == cb["exact_fighters"])) and fmask:
             for fi in range(nf):
                 if (fmask & (1 << fi)) and fighter_blocks[fi][1] in _CORNERS:
                     raw_s[i] += cb["stars"]

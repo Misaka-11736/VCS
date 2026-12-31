@@ -62,7 +62,124 @@
         "精诚合作": "星瞳处于1号位时永雏塔菲登场能量-200（离开1号位移除）"
       },
       "base_stats": {},
-      "base_stats_source": "待扫面板"
+      "base_stats_source": "已核验 1★–5★ 阶梯",
+      "cb2_status": "playable",
+      "fate_ring": 1,
+      "v_type_id": 90003001,
+      "star_initial_stats": {
+        "1": {
+          "will": 21,
+          "logic": 11,
+          "sense": 51
+        },
+        "2": {
+          "will": 31,
+          "logic": 19,
+          "sense": 71
+        },
+        "3": {
+          "will": 41,
+          "logic": 27,
+          "sense": 91
+        },
+        "4": {
+          "will": 51,
+          "logic": 35,
+          "sense": 111
+        },
+        "5": {
+          "will": 61,
+          "logic": 43,
+          "sense": 131
+        }
+      },
+      "combat_panel": {
+        "mech": "杀戮天使",
+        "attack": 28,
+        "pressure": 285,
+        "break": 37,
+        "block": 21,
+        "crit": 27,
+        "dodge": 25
+      },
+      "signature_statuses": [
+        {
+          "name": "小福星",
+          "kind": "buff",
+          "tag": "选手专属状态",
+          "effect": "【日程】提升自己和同行队友训练效果斐然的概率；【战斗】攻击增加10%，自身会心增加10%",
+          "source": "BV1cBStzREpH @ 02:36"
+        },
+        {
+          "name": "我申气了",
+          "kind": "debuff",
+          "tag": "选手专属状态",
+          "effect": "【日程】下次情绪管理恢复的压力降低10；【战斗】每次出手结束后，从自身抗压中扣除10%抗压上限，至少保留1点抗压",
+          "source": "BV1cBStzREpH @ 02:40"
+        }
+      ],
+      "talents_by_star": {
+        "1": {
+          "歌": 0,
+          "舞": 2,
+          "游": 0,
+          "杂": 0
+        },
+        "5": {
+          "歌": 1,
+          "舞": 3,
+          "游": 0,
+          "杂": 2
+        },
+        "2": {
+          "歌": 0,
+          "舞": 2,
+          "游": 0,
+          "杂": 1
+        }
+      },
+      "talents_snapshot_note": "old 03_characters.json {歌:1,舞:3,游:0,杂:1} (sum=5) matches a 4★ breakthrough state",
+      "captain_buff_levels_status": "lv1_video_verified_lv2_lv3_existing_vcs",
+      "style_details": {
+        "七杀": {
+          "styleId": 1,
+          "duty": "生存担当",
+          "recommend": "会心/闪避",
+          "positions": [
+            1,
+            3
+          ],
+          "passiveId": 990003001,
+          "passive": "小星星｜开局 4 层，每层格挡、闪避各 +20，消耗后会降低。",
+          "opening": [
+            {
+              "will": 0,
+              "格挡": 80,
+              "闪避": 80
+            }
+          ]
+        },
+        "破军": {
+          "styleId": 2,
+          "duty": "进攻担当",
+          "recommend": "破招",
+          "positions": [
+            2,
+            3
+          ],
+          "passiveId": 990003021,
+          "passive": "小黑星｜队伍每消耗 1 行动值获得 2 层黑星，每层攻击 +1%。"
+        }
+      },
+      "breakthrough_notes": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+      "affection_notes": "宿舍系统内以【羁绊度/好感度】剧情呈现（如 BV1fCSEzbEWr 雫るる），具体数值档位未在已检视频中展示。",
+      "cb2_provenance": [
+        "UtsumiEr1c3/VCircle_optimizer units.json & PASSIVES.md (MIT)",
+        "Combat panel HD verified: BV1dWS4zLER7 @ 09:00, 11:40",
+        "Talents HD verified: 1★ BV1dWS4zLER7 @ 11:49; 2★ BV1cBStzREpH @ 02:28; 5★ BV1dWS4zLER7 @ 08:40",
+        "Captain buff Lv.1 & signature statuses HD verified: BV1cBStzREpH @ 02:29",
+        "Official 13-roster check: BV1t1S7zuEXz @ 00:00–01:30"
+      ]
     },
     "雫るる": {
       "talents": {
@@ -89,8 +206,126 @@
         }
       ],
       "base_stats": {},
-      "base_stats_source": "待扫面板",
-      "captain_buff": null
+      "base_stats_source": "已核验 1★–5★ 阶梯",
+      "captain_buff": {
+        "name": "雫露活多Lv.1",
+        "trigger": "日程·全员状态持续时间",
+        "effect": "【日程】延长全员增益和减益状态的持续时间（+1天/+1天）",
+        "arbitrage": "",
+        "modifiers": {}
+      },
+      "cb2_status": "playable",
+      "fate_ring": 1,
+      "v_type_id": 90007001,
+      "star_initial_stats": {
+        "1": {
+          "will": 35,
+          "logic": 40,
+          "sense": 8
+        },
+        "2": {
+          "will": 49,
+          "logic": 55,
+          "sense": 17
+        },
+        "3": {
+          "will": 63,
+          "logic": 69,
+          "sense": 27
+        },
+        "4": {
+          "will": 77,
+          "logic": 83,
+          "sense": 37
+        },
+        "5": {
+          "will": 91,
+          "logic": 97,
+          "sense": 47
+        }
+      },
+      "combat_panel": {
+        "mech": "流浪剑士",
+        "attack": 28,
+        "pressure": 297,
+        "break": 21,
+        "block": 30,
+        "crit": 35,
+        "dodge": 42
+      },
+      "signature_statuses": [
+        {
+          "name": "好胜心",
+          "kind": "buff",
+          "tag": "选手专属状态",
+          "effect": "【日程】提升自己和同行队友训练效果斐然的概率；【战斗】若己方在首回合的开场对抗中落败，则自身积极增加30点",
+          "source": "BV1cBStzREpH @ 01:08"
+        },
+        {
+          "name": "脚滑瘸子",
+          "kind": "debuff",
+          "tag": "选手专属状态",
+          "effect": "【日程】无法参加体能训练；【战斗】积极降低30点",
+          "source": "BV1cBStzREpH @ 01:11"
+        }
+      ],
+      "talents_by_star": {
+        "1": {
+          "歌": 1,
+          "舞": 0,
+          "游": 1,
+          "杂": 0
+        },
+        "5": {
+          "歌": 2,
+          "舞": 1,
+          "游": 2,
+          "杂": 1
+        }
+      },
+      "talents_snapshot_note": "old 03_characters.json {歌:1,舞:1,游:2,杂:1} (sum=5) matches a 4★ breakthrough state",
+      "captain_buff_levels": {
+        "1": {
+          "effect": "【日程】延长全员增益和减益状态的持续时间（+1天/+1天）",
+          "modifiers": {},
+          "extra_effects": {
+            "team_buff_days_delta": 1,
+            "team_debuff_days_delta": 1
+          }
+        }
+      },
+      "captain_buff_levels_status": "lv1_verified_lv2_lv3_unverified",
+      "style_details": {
+        "砥牙": {
+          "styleId": 1,
+          "duty": "辅助担当",
+          "recommend": "任意",
+          "positions": [
+            3
+          ],
+          "passiveId": 990007001,
+          "passive": "牙仙｜抗压大于 0 时为 1 号位分担伤害。意志 3000 后，后台可在对抗时支援对应拼点。"
+        },
+        "武牙": {
+          "styleId": 2,
+          "duty": "生存担当",
+          "recommend": "闪避/会心",
+          "positions": [
+            1
+          ],
+          "passiveId": 990007021,
+          "passive": "鸣鞘｜进入 1 号位获得 2 层刃魂，每层增伤 1%。"
+        }
+      },
+      "breakthrough_notes": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+      "affection_notes": "宿舍系统内以【羁绊度/好感度】剧情呈现（如 BV1fCSEzbEWr 雫るる），具体数值档位未在已检视频中展示。",
+      "cb2_provenance": [
+        "UtsumiEr1c3/VCircle_optimizer units.json & PASSIVES.md (MIT)",
+        "Combat panel HD verified: BV1cBStzREpH @ 00:49",
+        "Talents HD verified: 1★ BV1cBStzREpH @ 01:00; 5★ BV1dWS4zLER7 @ 03:15",
+        "Captain buff Lv.1 & signature statuses HD verified: BV1cBStzREpH @ 01:04",
+        "Official 13-roster check: BV1t1S7zuEXz @ 00:00–01:30"
+      ]
     },
     "七海Nana7mi": {
       "talents": {
@@ -143,8 +378,126 @@
       ],
       "breakthrough_note": "命运突破：舞 0→1，初始意志+20/逻辑+10/感知+8，状态升至Lv.2",
       "base_stats": {},
-      "base_stats_source": "待扫面板",
-      "captain_buff": null
+      "base_stats_source": "已核验 1★–5★ 阶梯",
+      "captain_buff": {
+        "name": "鲨鱼辣椒Lv.1",
+        "trigger": "日程·训练/每日清晨",
+        "effect": "【日程】全员训练的属性收益提升4，但七海每天早上产生10压力",
+        "arbitrage": "",
+        "modifiers": {}
+      },
+      "cb2_status": "playable",
+      "fate_ring": 1,
+      "v_type_id": 90004001,
+      "star_initial_stats": {
+        "1": {
+          "will": 53,
+          "logic": 20,
+          "sense": 10
+        },
+        "2": {
+          "will": 73,
+          "logic": 30,
+          "sense": 18
+        },
+        "3": {
+          "will": 92,
+          "logic": 41,
+          "sense": 26
+        },
+        "4": {
+          "will": 112,
+          "logic": 51,
+          "sense": 34
+        },
+        "5": {
+          "will": 132,
+          "logic": 61,
+          "sense": 42
+        }
+      },
+      "combat_panel": {
+        "mech": "鲨鱼武士",
+        "attack": 27,
+        "pressure": 279,
+        "break": 48,
+        "block": 54,
+        "crit": 14,
+        "dodge": 10
+      },
+      "signature_statuses": [
+        {
+          "name": "十点来",
+          "kind": "buff",
+          "tag": "选手专属状态",
+          "effect": "【日程】直播和训练产生的压力降低10；【战斗】攻击增加10%；自身受到的治疗效果提升20个百分点，适用于所有抗压恢复来源（含百分比回复与被动回复）",
+          "source": "BV1cBStzREpH @ 03:27"
+        },
+        {
+          "name": "生闷气",
+          "kind": "debuff",
+          "tag": "选手专属状态",
+          "effect": "【日程】直播和训练产生的压力增加10；【战斗】自身受到的治疗效果降低50个百分点，适用于所有抗压恢复来源（含百分比回复与被动回复）",
+          "source": "BV1cBStzREpH @ 03:32"
+        }
+      ],
+      "talents_by_star": {
+        "1": {
+          "歌": 0,
+          "舞": 0,
+          "游": 1,
+          "杂": 1
+        },
+        "5": {
+          "歌": 1,
+          "舞": 1,
+          "游": 3,
+          "杂": 1
+        }
+      },
+      "talents_snapshot_note": "old 03_characters.json {歌:1,舞:1,游:2,杂:1} (sum=5) matches a 4★ breakthrough state",
+      "captain_buff_levels": {
+        "1": {
+          "effect": "【日程】全员训练的属性收益提升4，但七海每天早上产生10压力",
+          "modifiers": {},
+          "extra_effects": {
+            "train_all_flat_gain": 4,
+            "self_morning_stress": 10
+          }
+        }
+      },
+      "captain_buff_levels_status": "lv1_verified_lv2_lv3_unverified",
+      "style_details": {
+        "心之渊": {
+          "styleId": 1,
+          "duty": "生存担当",
+          "recommend": "格挡",
+          "positions": [
+            1
+          ],
+          "passiveId": 990004001,
+          "passive": "压力｜每损失 20% 抗压获得 1 层脆鲨，每层提升格挡。私人领域检查自身格挡是否最高，可并列。"
+        },
+        "鲨之海": {
+          "styleId": 2,
+          "duty": "进攻担当",
+          "recommend": "破招",
+          "positions": [
+            2
+          ],
+          "passiveId": 990004021,
+          "passive": "鲨意｜破招和直伤可叠撕咬，攻击收益看站位。鲨影奇袭检查自身破招是否最高，可并列。"
+        }
+      },
+      "breakthrough_notes": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+      "affection_notes": "宿舍系统内以【羁绊度/好感度】剧情呈现（如 BV1fCSEzbEWr 雫るる），具体数值档位未在已检视频中展示。",
+      "cb2_provenance": [
+        "UtsumiEr1c3/VCircle_optimizer units.json & PASSIVES.md (MIT)",
+        "Combat panel HD verified: BV1dWS4zLER7 @ 12:40",
+        "Talents HD verified: 1★ BV1cBStzREpH @ 03:20; 5★ BV1cBStzREpH @ 02:56",
+        "Captain buff Lv.1 & signature statuses HD verified: BV1cBStzREpH @ 03:24",
+        "Official 13-roster check: BV1t1S7zuEXz @ 00:00–01:30"
+      ]
     },
     "永雏塔菲": {
       "talents": {
@@ -169,8 +522,126 @@
         }
       ],
       "base_stats": {},
-      "base_stats_source": "待扫面板",
-      "captain_buff": null
+      "base_stats_source": "已核验 1★–5★ 阶梯",
+      "captain_buff": {
+        "name": "塔爱发明Lv.1",
+        "trigger": "日程·直播门槛/训练斐然",
+        "effect": "【日程】塔菲参与直播时，所需游戏力要求-1，但降低全员训练效果斐然的概率",
+        "arbitrage": "",
+        "modifiers": {}
+      },
+      "cb2_status": "playable",
+      "fate_ring": 1,
+      "v_type_id": 90009001,
+      "star_initial_stats": {
+        "1": {
+          "will": 39,
+          "logic": 35,
+          "sense": 9
+        },
+        "2": {
+          "will": 54,
+          "logic": 49,
+          "sense": 18
+        },
+        "3": {
+          "will": 68,
+          "logic": 63,
+          "sense": 28
+        },
+        "4": {
+          "will": 82,
+          "logic": 77,
+          "sense": 38
+        },
+        "5": {
+          "will": 96,
+          "logic": 91,
+          "sense": 48
+        }
+      },
+      "combat_panel": {
+        "mech": "人偶之王",
+        "attack": 28,
+        "pressure": 300,
+        "break": 23,
+        "block": 42,
+        "crit": 49,
+        "dodge": 10
+      },
+      "signature_statuses": [
+        {
+          "name": "还得是我",
+          "kind": "buff",
+          "tag": "选手专属状态",
+          "effect": "【日程】训练属性收益提升10；【战斗】抗压上限增加10%，协同增加10点",
+          "source": "BV1cBStzREpH @ 00:28"
+        },
+        {
+          "name": "资本做局喵",
+          "kind": "debuff",
+          "tag": "选手专属状态",
+          "effect": "【日程】降低史诗心得卡在商店出现的概率；【战斗】协同降低20点",
+          "source": "BV1cBStzREpH @ 00:30"
+        }
+      ],
+      "talents_by_star": {
+        "1": {
+          "歌": 0,
+          "舞": 0,
+          "游": 2,
+          "杂": 0
+        },
+        "5": {
+          "歌": 1,
+          "舞": 0,
+          "游": 3,
+          "杂": 2
+        }
+      },
+      "talents_snapshot_note": "old 03_characters.json {歌:1,舞:0,游:3,杂:1} (sum=5) matches a 4★ breakthrough state",
+      "captain_buff_levels": {
+        "1": {
+          "effect": "【日程】塔菲参与直播时，所需游戏力要求-1，但降低全员训练效果斐然的概率",
+          "modifiers": {},
+          "extra_effects": {
+            "self_stream_game_req_delta": -1,
+            "team_train_great_prob_neg": true
+          }
+        }
+      },
+      "captain_buff_levels_status": "lv1_verified_lv2_lv3_unverified",
+      "style_details": {
+        "不灭之塔": {
+          "styleId": 1,
+          "duty": "生存担当",
+          "recommend": "格挡",
+          "positions": [
+            1
+          ],
+          "passiveId": 990009031,
+          "passive": "抗压喵｜闪避恒为 0。抗压比例高于对手时基础格挡 +15%，否则 −5%。意志 3000 时闪避策略可借用格挡。"
+        },
+        "至高之塔": {
+          "styleId": 2,
+          "duty": "进攻担当",
+          "recommend": "任意",
+          "positions": [
+            2
+          ],
+          "passiveId": 990009011,
+          "passive": "加油喵｜闪避恒为 0。连携上限提高，招式初始被封印。"
+        }
+      },
+      "breakthrough_notes": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+      "affection_notes": "宿舍系统内以【羁绊度/好感度】剧情呈现（如 BV1fCSEzbEWr 雫るる），具体数值档位未在已检视频中展示。",
+      "cb2_provenance": [
+        "UtsumiEr1c3/VCircle_optimizer units.json & PASSIVES.md (MIT)",
+        "Combat panel HD verified: BV1cBStzREpH @ 00:13",
+        "Talents HD verified: 1★ BV1cBStzREpH @ 00:24; 5★ BV1dWS4zLER7 @ 00:20",
+        "Captain buff Lv.1 & signature statuses HD verified: BV1cBStzREpH @ 00:24",
+        "Official 13-roster check: BV1t1S7zuEXz @ 00:00–01:30"
+      ]
     },
     "雪糕cheese": {
       "talents": {
@@ -202,11 +673,114 @@
         }
       },
       "base_stats": {},
-      "base_stats_source": "待扫面板",
+      "base_stats_source": "已核验 1★–5★ 阶梯",
       "styles": {
         "运筹帷幄": "破招/会心",
         "以身入局": "闪避/格挡"
-      }
+      },
+      "cb2_status": "playable",
+      "fate_ring": 2,
+      "v_type_id": 90011001,
+      "star_initial_stats": {
+        "1": {
+          "will": 31,
+          "logic": 14,
+          "sense": 38
+        },
+        "2": {
+          "will": 44,
+          "logic": 24,
+          "sense": 53
+        },
+        "3": {
+          "will": 58,
+          "logic": 34,
+          "sense": 67
+        },
+        "4": {
+          "will": 72,
+          "logic": 44,
+          "sense": 81
+        },
+        "5": {
+          "will": 86,
+          "logic": 54,
+          "sense": 95
+        }
+      },
+      "combat_panel": {
+        "mech": "奇思妙手",
+        "attack": 28,
+        "pressure": 297,
+        "break": 23,
+        "block": 65,
+        "crit": 13,
+        "dodge": 25
+      },
+      "signature_statuses": [
+        {
+          "name": "本质高手",
+          "kind": "buff",
+          "tag": "选手专属状态",
+          "effect": "【日程】游戏回表现过于亮眼，直播获得的积分提升10%；【战斗】抗压上限增加10%，协同增加10点",
+          "source": "BV1cBStzREpH @ 08:24"
+        },
+        {
+          "name": "贪玩",
+          "kind": "debuff",
+          "tag": "选手专属状态",
+          "effect": "【日程】好想直播打游戏，降低训练效果斐然概率；【战斗】抗压上限降低10%，协同降低10点",
+          "source": "BV1cBStzREpH @ 08:26"
+        }
+      ],
+      "talents_by_star": {
+        "1": {
+          "歌": 0,
+          "舞": 0,
+          "游": 1,
+          "杂": 1
+        },
+        "5": {
+          "歌": 0,
+          "舞": 1,
+          "游": 3,
+          "杂": 2
+        }
+      },
+      "talents_snapshot_note": "old 03_characters.json {歌:0,舞:0,游:2,杂:1} (sum=3) matches a 2★ breakthrough state",
+      "captain_buff_levels_status": "lv1_verified_lv2_lv3_unverified",
+      "style_details": {
+        "运筹帷幄": {
+          "styleId": 1,
+          "duty": "进攻担当",
+          "recommend": "破招/会心",
+          "positions": [
+            2,
+            3
+          ],
+          "passiveId": 990011021,
+          "passive": "长生劫｜处于 2、3 号位时自身破招、会心减半，1 号位获得原值的 25%。未指定战斗站位，不折算。"
+        },
+        "以身入局": {
+          "styleId": 2,
+          "duty": "生存担当",
+          "recommend": "闪避/格挡",
+          "positions": [
+            1
+          ],
+          "passiveId": 990011001,
+          "passive": "人生如棋｜在 1 号位时，双方消耗行动值有概率落子，影响后台增伤和前排减伤。"
+        }
+      },
+      "breakthrough_notes": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+      "affection_notes": "宿舍系统内以【羁绊度/好感度】剧情呈现（如 BV1fCSEzbEWr 雫るる），具体数值档位未在已检视频中展示。",
+      "cb2_provenance": [
+        "UtsumiEr1c3/VCircle_optimizer units.json & PASSIVES.md (MIT)",
+        "Combat panel HD verified: BV1dWS4zLER7 @ 32:20",
+        "Talents HD verified: 1★ BV1cBStzREpH @ 08:16; 5★ BV1dWS4zLER7 @ 31:40",
+        "Captain buff Lv.1 & signature statuses HD verified: BV1cBStzREpH @ 08:16",
+        "Official 13-roster check: BV1t1S7zuEXz @ 00:00–01:30"
+      ]
     },
     "宣小纸不怕火": {
       "talents": {
@@ -217,12 +791,131 @@
       },
       "mechas": [],
       "base_stats": {},
-      "base_stats_source": "待扫面板",
-      "captain_buff": null,
+      "base_stats_source": "已核验 1★–5★ 阶梯",
+      "captain_buff": {
+        "name": "团结主义Lv.1",
+        "trigger": "日程·同行协作",
+        "effect": "【日程】队员与宣小纸同行时，直播与训练收益提升8%；但宣小纸与队友同行时，自身直播产生的压力+3，自身训练效果斐然概率略微下降",
+        "arbitrage": "",
+        "modifiers": {}
+      },
       "styles": {
         "不灭之纸": "格挡",
         "冲锋之骑": "会心"
-      }
+      },
+      "cb2_status": "playable",
+      "fate_ring": 2,
+      "v_type_id": 90018001,
+      "star_initial_stats": {
+        "1": {
+          "will": 37,
+          "logic": 33,
+          "sense": 13
+        },
+        "2": {
+          "will": 52,
+          "logic": 46,
+          "sense": 23
+        },
+        "3": {
+          "will": 66,
+          "logic": 60,
+          "sense": 33
+        },
+        "4": {
+          "will": 80,
+          "logic": 74,
+          "sense": 43
+        },
+        "5": {
+          "will": 94,
+          "logic": 88,
+          "sense": 53
+        }
+      },
+      "combat_panel": {
+        "mech": "挽歌骑士",
+        "attack": 28,
+        "pressure": 297,
+        "break": 23,
+        "block": 65,
+        "crit": 13,
+        "dodge": 25
+      },
+      "signature_statuses": [
+        {
+          "name": "吃冰淇淋",
+          "kind": "buff",
+          "tag": "选手专属状态",
+          "effect": "【日程】直播和训练产生的压力-5；【战斗】抗压上限增加10%，积极增加10点",
+          "source": "BV1cBStzREpH @ 09:16"
+        },
+        {
+          "name": "隔夜鸡柳",
+          "kind": "debuff",
+          "tag": "选手专属状态",
+          "effect": "【日程】吃坏肚子了，必须休息；【战斗】抗压上限降低10%，积极降低10点",
+          "source": "BV1cBStzREpH @ 09:18"
+        }
+      ],
+      "talents_by_star": {
+        "1": {
+          "歌": 0,
+          "舞": 1,
+          "游": 0,
+          "杂": 1
+        },
+        "5": {
+          "歌": 1,
+          "舞": 2,
+          "游": 1,
+          "杂": 2
+        }
+      },
+      "talents_snapshot_note": "old 03_characters.json {歌:1,舞:1,游:0,杂:2} (sum=4) matches a 3★ breakthrough state",
+      "captain_buff_levels": {
+        "1": {
+          "effect": "【日程】队员与宣小纸同行时，直播与训练收益提升8%；但宣小纸与队友同行时，自身直播产生的压力+3，自身训练效果斐然概率略微下降",
+          "modifiers": {},
+          "extra_effects": {
+            "ally_coop_stream_train_pct": 0.08,
+            "self_coop_stream_stress_delta": 3,
+            "self_coop_train_great_prob_neg": true
+          }
+        }
+      },
+      "captain_buff_levels_status": "lv1_verified_lv2_lv3_unverified",
+      "style_details": {
+        "不灭之纸": {
+          "styleId": 1,
+          "duty": "生存担当",
+          "recommend": "格挡",
+          "positions": [
+            1
+          ],
+          "passiveId": 990018001,
+          "passive": "纸历｜首次登场获得 12 层真纸棒，初始每层格挡 +40，受伤会掉层。"
+        },
+        "冲锋之骑": {
+          "styleId": 2,
+          "duty": "进攻担当",
+          "recommend": "会心",
+          "positions": [
+            2
+          ],
+          "passiveId": 990018021,
+          "passive": "骑士精神｜己方首次破防时获得 6 层信条，初始每层会心 +40。"
+        }
+      },
+      "breakthrough_notes": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+      "affection_notes": "宿舍系统内以【羁绊度/好感度】剧情呈现（如 BV1fCSEzbEWr 雫るる），具体数值档位未在已检视频中展示。",
+      "cb2_provenance": [
+        "UtsumiEr1c3/VCircle_optimizer units.json & PASSIVES.md (MIT)",
+        "Combat panel HD verified: BV1dWS4zLER7 @ 35:20",
+        "Talents HD verified: 1★ BV1cBStzREpH @ 09:04; 5★ BV1cBStzREpH @ 08:44",
+        "Captain buff Lv.1 & signature statuses HD verified: BV1cBStzREpH @ 09:06",
+        "Official 13-roster check: BV1t1S7zuEXz @ 00:00–01:30"
+      ]
     },
     "早稻叽": {
       "talents": {
@@ -233,12 +926,142 @@
       },
       "mechas": [],
       "base_stats": {},
-      "base_stats_source": "待扫面板",
-      "captain_buff": null,
+      "base_stats_source": "已核验 1★–5★ 阶梯",
+      "captain_buff": {
+        "name": "小恶魔的诅咒Lv.1",
+        "trigger": "日程·获得减益/休息后",
+        "effect": "【日程】全队获得早稻叽的“诅咒”：获得减益状态时有概率降低5点压力，但在休息后有概率降低第二天的训练效果",
+        "arbitrage": "",
+        "modifiers": {}
+      },
       "styles": {
         "怠惰之罪": "无",
         "贪婪之罪": "会心/破招"
-      }
+      },
+      "cb2_status": "playable",
+      "fate_ring": 2,
+      "v_type_id": 90012001,
+      "star_initial_stats": {
+        "1": {
+          "will": 36,
+          "logic": 14,
+          "sense": 33
+        },
+        "2": {
+          "will": 50,
+          "logic": 23,
+          "sense": 48
+        },
+        "3": {
+          "will": 62,
+          "logic": 33,
+          "sense": 64
+        },
+        "4": {
+          "will": 79,
+          "logic": 44,
+          "sense": 74
+        },
+        "5": {
+          "will": 94,
+          "logic": 55,
+          "sense": 86
+        }
+      },
+      "combat_panel": {
+        "mech": "光之恶魔",
+        "attack": 27,
+        "pressure": 282,
+        "break": 15,
+        "block": 20,
+        "crit": 15,
+        "dodge": 20
+      },
+      "signature_statuses": [
+        {
+          "name": "初入人间",
+          "kind": "initial",
+          "tag": "选手初始状态",
+          "effect": "【日程】既然要迫害人类，那就得大胆一点：下一次直播不产生压力",
+          "source": "BV1dWS4zLER7 @ 28:00"
+        },
+        {
+          "name": "好好睡眠",
+          "kind": "buff",
+          "tag": "选手专属状态",
+          "effect": "【日程】休息恢复的压力提升10，且会获得随机养成属性；【战斗】抗压上限增加15%",
+          "source": "BV1cBStzREpH @ 07:32"
+        },
+        {
+          "name": "嗜睡",
+          "kind": "debuff",
+          "tag": "选手专属状态",
+          "effect": "【日程】比赛后缺乏休息，降低训练效果斐然概率；【战斗】抗压上限降低15%",
+          "source": "BV1cBStzREpH @ 07:38"
+        }
+      ],
+      "talents_by_star": {
+        "1": {
+          "歌": 2,
+          "舞": 0,
+          "游": 0,
+          "杂": 0
+        },
+        "5": {
+          "歌": 3,
+          "舞": 1,
+          "游": 1,
+          "杂": 1
+        }
+      },
+      "captain_buff_levels": {
+        "1": {
+          "effect": "【日程】全队获得早稻叽的“诅咒”：获得减益状态时有概率降低5点压力，但在休息后有概率降低第二天的训练效果",
+          "modifiers": {},
+          "extra_effects": {
+            "on_debuff_stress_heal_prob": 5,
+            "after_rest_next_train_neg_prob": true
+          }
+        }
+      },
+      "captain_buff_levels_status": "lv1_verified_lv2_lv3_unverified",
+      "style_details": {
+        "怠惰之罪": {
+          "styleId": 1,
+          "duty": "进攻担当",
+          "recommend": "无",
+          "positions": [
+            2,
+            3
+          ],
+          "passiveId": 990012021,
+          "passive": "慵懒｜连携或噩梦连击命中时施加睡意，降低目标伤害。"
+        },
+        "贪婪之罪": {
+          "styleId": 2,
+          "duty": "生存担当",
+          "recommend": "会心/破招",
+          "positions": [
+            1
+          ],
+          "passiveId": 990012001,
+          "passive": "小恶魔｜开局消耗抗压，命中后恢复。贪心要求会心全队最高，可并列。",
+          "teamCheck": {
+            "skill": "贪心",
+            "will": 210,
+            "attr": "会心"
+          }
+        }
+      },
+      "breakthrough_notes": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+      "affection_notes": "宿舍系统内以【羁绊度/好感度】剧情呈现（如 BV1fCSEzbEWr 雫るる），具体数值档位未在已检视频中展示。",
+      "cb2_provenance": [
+        "UtsumiEr1c3/VCircle_optimizer units.json & PASSIVES.md (MIT)",
+        "Combat panel HD verified: BV1dWS4zLER7 @ 28:20",
+        "Talents HD verified: 1★ BV1cBStzREpH @ 07:28; 5★ BV1dWS4zLER7 @ 28:00",
+        "Captain buff Lv.1 & signature statuses HD verified: BV1cBStzREpH @ 07:28",
+        "Official 13-roster check: BV1t1S7zuEXz @ 00:00–01:30"
+      ]
     },
     "东爱璃Lovely": {
       "talents": {
@@ -249,57 +1072,687 @@
       },
       "mechas": [],
       "base_stats": {},
-      "base_stats_source": "待扫面板",
-      "captain_buff": null,
+      "base_stats_source": "已核验 1★–5★ 阶梯",
+      "captain_buff": {
+        "name": "米首富Lv.1",
+        "trigger": "日程·商店/比赛日出发",
+        "effect": "【日程】商店所有心得卡的售价-20PT，但比赛日出发前往比赛时剩余积分减半",
+        "arbitrage": "",
+        "modifiers": {}
+      },
       "styles": {
         "圣恩": "格挡",
         "王道": "任意"
-      }
+      },
+      "cb2_status": "playable",
+      "fate_ring": 1,
+      "v_type_id": 90008001,
+      "star_initial_stats": {
+        "1": {
+          "will": 17,
+          "logic": 57,
+          "sense": 9
+        },
+        "2": {
+          "will": 27,
+          "logic": 77,
+          "sense": 17
+        },
+        "3": {
+          "will": 37,
+          "logic": 97,
+          "sense": 25
+        },
+        "4": {
+          "will": 47,
+          "logic": 117,
+          "sense": 33
+        },
+        "5": {
+          "will": 57,
+          "logic": 137,
+          "sense": 41
+        }
+      },
+      "combat_panel": {
+        "mech": "月亮圣徒",
+        "attack": 28,
+        "pressure": 297,
+        "break": 23,
+        "block": 65,
+        "crit": 13,
+        "dodge": 25
+      },
+      "signature_statuses": [
+        {
+          "name": "抛光仙人",
+          "kind": "buff",
+          "tag": "选手专属状态",
+          "effect": "【日程】联动日程时提升同行队友随机属性；【战斗】攻击增加15%",
+          "source": "BV1cBStzREpH @ 05:52"
+        },
+        {
+          "name": "月光族",
+          "kind": "debuff",
+          "tag": "选手专属状态",
+          "effect": "【日程】直播和训练产生的压力增加10；【战斗】抗压上限降低20%，攻击增加5%",
+          "source": "BV1cBStzREpH @ 05:56"
+        }
+      ],
+      "talents_by_star": {
+        "1": {
+          "歌": 0,
+          "舞": 1,
+          "游": 0,
+          "杂": 1
+        },
+        "5": {
+          "歌": 1,
+          "舞": 2,
+          "游": 0,
+          "杂": 3
+        }
+      },
+      "captain_buff_levels": {
+        "1": {
+          "effect": "【日程】商店所有心得卡的售价-20PT，但比赛日出发前往比赛时剩余积分减半",
+          "modifiers": {},
+          "extra_effects": {
+            "shop_card_price_delta": -20,
+            "pre_match_pt_halved": true
+          }
+        }
+      },
+      "captain_buff_levels_status": "lv1_verified_lv2_lv3_unverified",
+      "style_details": {
+        "圣恩": {
+          "styleId": 1,
+          "duty": "生存担当",
+          "recommend": "格挡",
+          "positions": [
+            1
+          ],
+          "passiveId": 990008001,
+          "passive": "圣衣｜首次登场获得 10 层圣衣，受伤消耗层数并减伤。"
+        },
+        "王道": {
+          "styleId": 2,
+          "duty": "辅助担当",
+          "recommend": "任意",
+          "positions": [
+            2,
+            3
+          ],
+          "passiveId": 990008021,
+          "passive": "前偶像｜1 号位受伤时有 30% 概率获得闪耀，给 1 号位减伤。"
+        }
+      },
+      "breakthrough_notes": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+      "affection_notes": "宿舍系统内以【羁绊度/好感度】剧情呈现（如 BV1fCSEzbEWr 雫るる），具体数值档位未在已检视频中展示。",
+      "cb2_provenance": [
+        "UtsumiEr1c3/VCircle_optimizer units.json & PASSIVES.md (MIT)",
+        "Combat panel HD verified: BV1dWS4zLER7 @ 22:28",
+        "Talents HD verified: 1★ BV1cBStzREpH @ 05:44; 5★ BV1cBStzREpH @ 05:24",
+        "Captain buff Lv.1 & signature statuses HD verified: BV1cBStzREpH @ 05:48",
+        "Official 13-roster check: BV1t1S7zuEXz @ 00:00–01:30"
+      ]
     },
     "白神遥Haruka": {
-      "talents": {},
+      "talents": {
+        "歌": 0,
+        "舞": 0,
+        "游": 1,
+        "杂": 1
+      },
       "mechas": [],
       "base_stats": {},
-      "base_stats_source": "待扫面板",
-      "captain_buff": null,
+      "base_stats_source": "已核验 1★–5★ 阶梯",
+      "captain_buff": {
+        "name": "童话光环Lv.1",
+        "trigger": "日程·状态传递",
+        "effect": "【日程】白神遥获得增益状态时，会复制给随机1名其他队员，其他队员获得减益状态时，白神遥也会一起获得",
+        "arbitrage": "",
+        "modifiers": {}
+      },
       "styles": {
         "傻子前辈": "任意",
         "幸运豹豹": "会心/破招"
-      }
+      },
+      "cb2_status": "playable",
+      "fate_ring": 2,
+      "v_type_id": 90013001,
+      "star_initial_stats": {
+        "1": {
+          "will": 19,
+          "logic": 9,
+          "sense": 55
+        },
+        "2": {
+          "will": 29,
+          "logic": 17,
+          "sense": 75
+        },
+        "3": {
+          "will": 39,
+          "logic": 25,
+          "sense": 95
+        },
+        "4": {
+          "will": 49,
+          "logic": 33,
+          "sense": 115
+        },
+        "5": {
+          "will": 59,
+          "logic": 41,
+          "sense": 135
+        }
+      },
+      "combat_panel": {
+        "mech": "幸运海豹",
+        "attack": 27,
+        "pressure": 282,
+        "break": 15,
+        "block": 20,
+        "crit": 15,
+        "dodge": 20
+      },
+      "signature_statuses": [
+        {
+          "name": "幸运海豹",
+          "kind": "buff",
+          "tag": "选手专属状态",
+          "effect": "【日程】直播和训练产生的压力降低5；【战斗】积极增加10点；每回合开始时，有10%概率使自身积极额外增加30点，可重复叠加且无额外叠加上限",
+          "source": "BV1cBStzREpH @ 05:04"
+        },
+        {
+          "name": "善恶有豹",
+          "kind": "debuff",
+          "tag": "选手专属状态",
+          "effect": "【日程】降低自己训练效果斐然的概率；【战斗】每回合开始时，己方行动值降低0.5点，首回合也生效",
+          "source": "BV1cBStzREpH @ 05:08"
+        }
+      ],
+      "talents_by_star": {
+        "1": {
+          "歌": 0,
+          "舞": 0,
+          "游": 1,
+          "杂": 1
+        },
+        "5": {
+          "歌": 1,
+          "舞": 0,
+          "游": 2,
+          "杂": 3
+        }
+      },
+      "captain_buff_levels": {
+        "1": {
+          "effect": "【日程】白神遥获得增益状态时，会复制给随机1名其他队员，其他队员获得减益状态时，白神遥也会一起获得",
+          "modifiers": {},
+          "extra_effects": {
+            "copy_self_buff_to_random_ally": true,
+            "inherit_ally_debuffs": true
+          }
+        }
+      },
+      "captain_buff_levels_status": "lv1_verified_lv2_lv3_unverified",
+      "style_details": {
+        "傻子前辈": {
+          "styleId": 1,
+          "duty": "辅助担当",
+          "recommend": "任意",
+          "positions": [
+            1
+          ],
+          "passiveId": 990013001,
+          "passive": "可爱豹击｜我方行动时随机获得 5 或 8 层豹击率，基础效果为全队增伤。"
+        },
+        "幸运豹豹": {
+          "styleId": 2,
+          "duty": "进攻担当",
+          "recommend": "会心/破招",
+          "positions": [
+            2,
+            3
+          ],
+          "passiveId": 990013021,
+          "passive": "豹言暴语｜双方破招、会心可叠豹复心，提升自身伤害。"
+        }
+      },
+      "breakthrough_notes": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+      "affection_notes": "宿舍系统内以【羁绊度/好感度】剧情呈现（如 BV1fCSEzbEWr 雫るる），具体数值档位未在已检视频中展示。",
+      "cb2_provenance": [
+        "UtsumiEr1c3/VCircle_optimizer units.json & PASSIVES.md (MIT)",
+        "Combat panel HD verified: BV1cBStzREpH @ 04:41",
+        "Talents HD verified: 1★ BV1cBStzREpH @ 04:56; 5★ BV1dWS4zLER7 @ 18:40",
+        "Captain buff Lv.1 & signature statuses HD verified: BV1cBStzREpH @ 04:56",
+        "Official 13-roster check: BV1t1S7zuEXz @ 00:00–01:30"
+      ]
     },
     "恬豆发芽了": {
-      "talents": {},
+      "talents": {
+        "歌": 1,
+        "舞": 1,
+        "游": 0,
+        "杂": 0
+      },
       "mechas": [],
       "style_notes": "闪避联动核心",
       "base_stats": {},
-      "base_stats_source": "待扫面板",
-      "captain_buff": null,
+      "base_stats_source": "已核验 1★–5★ 阶梯",
+      "captain_buff": {
+        "name": "专业引流Lv.1",
+        "trigger": "日程·直播火爆/训练斐然",
+        "effect": "【日程】队伍直播火爆时获得的额外收益提升15%，但恬豆训练效果斐然时获得的属性降低10%",
+        "arbitrage": "",
+        "modifiers": {}
+      },
       "styles": {
         "战豆": "会心/破招",
         "奶豆": "闪避"
-      }
+      },
+      "cb2_status": "playable",
+      "fate_ring": 1,
+      "v_type_id": 90006001,
+      "star_initial_stats": {
+        "1": {
+          "will": 11,
+          "logic": 11,
+          "sense": 61
+        },
+        "2": {
+          "will": 17,
+          "logic": 17,
+          "sense": 87
+        },
+        "3": {
+          "will": 22,
+          "logic": 22,
+          "sense": 115
+        },
+        "4": {
+          "will": 27,
+          "logic": 27,
+          "sense": 143
+        },
+        "5": {
+          "will": 33,
+          "logic": 33,
+          "sense": 169
+        }
+      },
+      "combat_panel": {
+        "mech": "宫廷法师",
+        "attack": 28,
+        "pressure": 270,
+        "break": 35,
+        "block": 13,
+        "crit": 29,
+        "dodge": 32
+      },
+      "signature_statuses": [
+        {
+          "name": "往那一躺",
+          "kind": "buff",
+          "tag": "选手专属状态",
+          "effect": "【日程】获得状态时，随机消除自身一个减益状态；【战斗】自身治疗效果提升30个百分点，适用于所有抗压恢复（含同接治疗、被动回复与百分比回复）",
+          "source": "BV1cBStzREpH @ 04:16"
+        },
+        {
+          "name": "老欺负我",
+          "kind": "debuff",
+          "tag": "选手专属状态",
+          "effect": "【日程】强制进行直播；【战斗】自身治疗效果降低30个百分点，适用于所有抗压恢复（含同接治疗、被动回复与百分比回复）",
+          "source": "BV1cBStzREpH @ 04:22; BV1dWS4zLER7 @ 15:20"
+        }
+      ],
+      "talents_by_star": {
+        "1": {
+          "歌": 1,
+          "舞": 1,
+          "游": 0,
+          "杂": 0
+        },
+        "5": {
+          "歌": 2,
+          "舞": 2,
+          "游": 1,
+          "杂": 1
+        }
+      },
+      "captain_buff_levels": {
+        "1": {
+          "effect": "【日程】队伍直播火爆时获得的额外收益提升15%，但恬豆训练效果斐然时获得的属性降低10%",
+          "modifiers": {},
+          "extra_effects": {
+            "stream_hot_bonus_pct": 0.15,
+            "self_train_great_attr_pct": -0.1
+          }
+        }
+      },
+      "captain_buff_levels_status": "lv1_verified_lv2_lv3_unverified",
+      "style_details": {
+        "战豆": {
+          "styleId": 1,
+          "duty": "进攻担当",
+          "recommend": "会心/破招",
+          "positions": [
+            2
+          ],
+          "passiveId": 990006001,
+          "passive": "洞察｜连携命中获得 2 层宇宙，初始每层全队闪避 +30。"
+        },
+        "奶豆": {
+          "styleId": 2,
+          "duty": "辅助担当",
+          "recommend": "闪避",
+          "positions": [
+            1,
+            2
+          ],
+          "passiveId": 990006021,
+          "passive": "试探｜在 1 号位登场获得 3 层豆蔻，基础每层闪避 +50。"
+        }
+      },
+      "breakthrough_notes": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+      "affection_notes": "宿舍系统内以【羁绊度/好感度】剧情呈现（如 BV1fCSEzbEWr 雫るる），具体数值档位未在已检视频中展示。",
+      "cb2_provenance": [
+        "UtsumiEr1c3/VCircle_optimizer units.json & PASSIVES.md (MIT)",
+        "Combat panel HD verified: BV1cBStzREpH @ 03:57",
+        "Talents HD verified: 1★ BV1cBStzREpH @ 04:12; 5★ BV1dWS4zLER7 @ 15:20",
+        "Captain buff Lv.1 & signature statuses HD verified: BV1cBStzREpH @ 04:12",
+        "Official 13-roster check: BV1t1S7zuEXz @ 00:00–01:30"
+      ]
     },
     "扇宝": {
-      "talents": {},
+      "talents": {
+        "歌": 2,
+        "舞": 0,
+        "游": 0,
+        "杂": 0
+      },
       "mechas": [],
       "base_stats": {},
-      "base_stats_source": "待扫面板",
-      "captain_buff": null,
+      "base_stats_source": "已核验 1★–5★ 阶梯",
+      "captain_buff": {
+        "name": "勤俭持家Lv.1",
+        "trigger": "日程·每日结算/商店",
+        "effect": "【日程】队伍积分每日产生10%利息，商店心得卡的购买价格提高10",
+        "arbitrage": "",
+        "modifiers": {}
+      },
       "styles": {
         "铁壁": "格挡/闪避",
         "霸摔": "任意"
-      }
+      },
+      "cb2_status": "playable",
+      "fate_ring": 1,
+      "v_type_id": 90005001,
+      "star_initial_stats": {
+        "1": {
+          "will": 28,
+          "logic": 14,
+          "sense": 41
+        },
+        "2": {
+          "will": 40,
+          "logic": 30,
+          "sense": 51
+        },
+        "3": {
+          "will": 53,
+          "logic": 44,
+          "sense": 62
+        },
+        "4": {
+          "will": 66,
+          "logic": 57,
+          "sense": 74
+        },
+        "5": {
+          "will": 78,
+          "logic": 72,
+          "sense": 85
+        }
+      },
+      "combat_panel": {
+        "mech": "流浪拳手",
+        "attack": 30,
+        "pressure": 285,
+        "break": 50,
+        "block": 25,
+        "crit": 25,
+        "dodge": 25
+      },
+      "signature_statuses": [
+        {
+          "name": "扇风点火",
+          "kind": "buff",
+          "tag": "选手专属状态",
+          "effect": "【日程】直播获得的积分提升10%；【战斗】协同增加20点",
+          "source": "BV1cBStzREpH @ 01:48"
+        },
+        {
+          "name": "攻击性",
+          "kind": "debuff",
+          "tag": "选手专属状态",
+          "effect": "【日程】直播获得的粉丝数降低10%；【战斗】协同降低20点",
+          "source": "BV1cBStzREpH @ 01:52"
+        }
+      ],
+      "talents_by_star": {
+        "1": {
+          "歌": 2,
+          "舞": 0,
+          "游": 0,
+          "杂": 0
+        },
+        "5": {
+          "歌": 3,
+          "舞": 0,
+          "游": 1,
+          "杂": 2
+        }
+      },
+      "captain_buff_levels": {
+        "1": {
+          "effect": "【日程】队伍积分每日产生10%利息，商店心得卡的购买价格提高10",
+          "modifiers": {},
+          "extra_effects": {
+            "daily_pt_interest_pct": 0.1,
+            "shop_card_price_delta": 10
+          }
+        }
+      },
+      "captain_buff_levels_status": "lv1_verified_lv2_lv3_unverified",
+      "style_details": {
+        "铁壁": {
+          "styleId": 1,
+          "duty": "生存担当",
+          "recommend": "格挡/闪避",
+          "positions": [
+            1
+          ],
+          "passiveId": 990005001,
+          "passive": "蓄势｜每闪避 3 次获得 2 层内劲，每层格挡 +40。意志达到 210 时，心眼开局给 3 层。",
+          "opening": [
+            {
+              "will": 210,
+              "格挡": 120
+            }
+          ]
+        },
+        "霸摔": {
+          "styleId": 2,
+          "duty": "进攻担当",
+          "recommend": "任意",
+          "positions": [
+            2,
+            3
+          ],
+          "passiveId": 990005021,
+          "passive": "攻势｜连携攻击或连携追击可获 2 层拳势，每层全队破招 +20。"
+        }
+      },
+      "breakthrough_notes": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+      "affection_notes": "宿舍系统内以【羁绊度/好感度】剧情呈现（如 BV1fCSEzbEWr 雫るる），具体数值档位未在已检视频中展示。",
+      "cb2_provenance": [
+        "UtsumiEr1c3/VCircle_optimizer units.json & PASSIVES.md (MIT)",
+        "Combat panel HD verified: BV1dWS4zLER7 @ 06:40",
+        "Talents HD verified: 1★ BV1cBStzREpH @ 01:44; 5★ BV1cBStzREpH @ 01:24",
+        "Captain buff Lv.1 & signature statuses HD verified: BV1cBStzREpH @ 01:44",
+        "Official 13-roster check: BV1t1S7zuEXz @ 00:00–01:30"
+      ]
     },
     "折原露露": {
-      "talents": {},
+      "talents": {
+        "歌": 1,
+        "舞": 0,
+        "游": 0,
+        "杂": 1
+      },
       "mechas": [],
       "base_stats": {},
-      "base_stats_source": "待扫面板",
-      "captain_buff": null,
+      "base_stats_source": "已核验 1★–5★ 阶梯",
+      "captain_buff": {
+        "name": "舍麂为人Lv.1",
+        "trigger": "日程·同行协作",
+        "effect": "【日程】队员与折原露露同行时，日程压力-4；但折原露露与队友同行时，日程压力+4",
+        "arbitrage": "",
+        "modifiers": {}
+      },
       "styles": {
         "大馋麂子": "会心",
         "好大哥": "破招"
-      }
+      },
+      "cb2_status": "playable",
+      "fate_ring": 2,
+      "v_type_id": 90010001,
+      "star_initial_stats": {
+        "1": {
+          "will": 14,
+          "logic": 36,
+          "sense": 33
+        },
+        "2": {
+          "will": 24,
+          "logic": 51,
+          "sense": 46
+        },
+        "3": {
+          "will": 34,
+          "logic": 66,
+          "sense": 59
+        },
+        "4": {
+          "will": 44,
+          "logic": 77,
+          "sense": 76
+        },
+        "5": {
+          "will": 53,
+          "logic": 90,
+          "sense": 92
+        }
+      },
+      "combat_panel": {
+        "mech": "荒野鹿王",
+        "attack": 28,
+        "pressure": 297,
+        "break": 21,
+        "block": 30,
+        "crit": 35,
+        "dodge": 42
+      },
+      "signature_statuses": [
+        {
+          "name": "好大哥",
+          "kind": "buff",
+          "tag": "选手专属状态",
+          "effect": "【日程】与折原露露同行的队友，直播收益提升30%；【战斗】攻击增加15%",
+          "source": "BV1cBStzREpH @ 06:44"
+        },
+        {
+          "name": "皮质醇偏高",
+          "kind": "debuff",
+          "tag": "选手专属状态",
+          "effect": "【日程】直播产生的压力+5；【战斗】攻击降低25%，抗压上限增加10%",
+          "source": "BV1cBStzREpH @ 06:50"
+        }
+      ],
+      "talents_by_star": {
+        "1": {
+          "歌": 1,
+          "舞": 0,
+          "游": 0,
+          "杂": 1
+        },
+        "5": {
+          "歌": 3,
+          "舞": 1,
+          "游": 0,
+          "杂": 2
+        }
+      },
+      "captain_buff_levels": {
+        "1": {
+          "effect": "【日程】队员与折原露露同行时，日程压力-4；但折原露露与队友同行时，日程压力+4",
+          "modifiers": {},
+          "extra_effects": {
+            "ally_coop_stress_delta": -4,
+            "self_coop_stress_delta": 4
+          }
+        }
+      },
+      "captain_buff_levels_status": "lv1_verified_lv2_lv3_unverified",
+      "style_details": {
+        "大馋麂子": {
+          "styleId": 1,
+          "duty": "生存担当",
+          "recommend": "会心",
+          "positions": [
+            1
+          ],
+          "passiveId": 990010001,
+          "passive": "饥饿｜开局 10 层，每层会心 +30，意志达到 540 后每层 +40。会心时转移层数。",
+          "opening": [
+            {
+              "will": 0,
+              "会心": 300
+            },
+            {
+              "will": 540,
+              "会心": 400
+            }
+          ]
+        },
+        "好大哥": {
+          "styleId": 2,
+          "duty": "进攻担当",
+          "recommend": "破招",
+          "positions": [
+            2
+          ],
+          "passiveId": 990010021,
+          "passive": "忠肝｜连携和吞吃可叠义气，提升破招。患难相随要求自身破招全队最高，可并列。",
+          "teamCheck": {
+            "skill": "患难相随",
+            "will": 60,
+            "attr": "破招"
+          }
+        }
+      },
+      "breakthrough_notes": "1★→5★ 命运突破每升1★增加 +1 枚专长勋章（总勋章 2→3→4→5→6），并按 units.json initial 曲线提升初始三围；具体每星级专属状态升阶数值(Lv.2/Lv.3)未逐一截获。",
+      "affection_notes": "宿舍系统内以【羁绊度/好感度】剧情呈现（如 BV1fCSEzbEWr 雫るる），具体数值档位未在已检视频中展示。",
+      "cb2_provenance": [
+        "UtsumiEr1c3/VCircle_optimizer units.json & PASSIVES.md (MIT)",
+        "Combat panel HD verified: BV1dWS4zLER7 @ 25:24",
+        "Talents HD verified: 1★ BV1cBStzREpH @ 06:36; 5★ BV1dWS4zLER7 @ 25:00",
+        "Captain buff Lv.1 & signature statuses HD verified: BV1cBStzREpH @ 06:38",
+        "Official 13-roster check: BV1t1S7zuEXz @ 00:00–01:30"
+      ]
     },
     "伊万酱哒油": {
       "talents": {},
@@ -309,61 +1762,144 @@
       "captain_buff": null,
       "styles": {
         "街斗士": "格挡"
-      }
+      },
+      "cb2_status": "mercenary",
+      "style_details": {
+        "街斗士": {
+          "duty": null,
+          "recommend": "格挡",
+          "positions": [
+            1
+          ],
+          "passive": "仅限协议【雇佣兵】(6P)晚间【与雇佣兵接头】临时招募出战，战斗后无论是否上场均离队；无日程面板、无队长技、无专长勋章。",
+          "status": "partial_video_verified"
+        }
+      },
+      "breakthrough_notes": "不适用（雇佣兵角色，无命运链接招募与星级突破界面）。",
+      "affection_notes": "不适用（仅战斗登场，无宿舍/日程互动）。",
+      "cb2_provenance": [
+        "BV14TSMz5EmT @ 00:00–05:30 (雇佣兵协议 6P、晚间接头、更换机体出战、战后离队)",
+        "BV1ixSLz5Ey5 @ 00:04–01:28 (街斗士实机战斗)",
+        "BV1t1S7zuEXz @ 01:30 (官方 13 人名单明确标注【雇佣兵】)",
+        "f:\\VRing\\data\\collections\\03_characters.json (existing 街斗士 entry)"
+      ]
     },
     "嘉然": {
       "talents": {},
       "mechas": [],
       "base_stats": {},
-      "captain_buff": null
+      "captain_buff": null,
+      "cb2_status": "unplayable_cb2",
+      "breakthrough_notes": "二测「满月回」不可操控/不可招募。",
+      "affection_notes": "二测「满月回」不可操控/不可招募。",
+      "cb2_provenance": [
+        "Absent from 命运链接·一 (8) & 命运链接·二 (4) wheels (BV1cBStzREpH @ 00:36, 06:08; BV1dWS4zLER7 @ 38:40, 27:20)",
+        "Absent from official CB2 13-character roster (12 playable + 1 mercenary 伊万酱哒油, BV1t1S7zuEXz @ 00:00–01:30)"
+      ]
     },
     "贝拉": {
       "talents": {},
       "mechas": [],
       "base_stats": {},
-      "captain_buff": null
+      "captain_buff": null,
+      "cb2_status": "unplayable_cb2",
+      "breakthrough_notes": "二测「满月回」不可操控/不可招募。",
+      "affection_notes": "二测「满月回」不可操控/不可招募。",
+      "cb2_provenance": [
+        "Absent from 命运链接·一 (8) & 命运链接·二 (4) wheels (BV1cBStzREpH @ 00:36, 06:08; BV1dWS4zLER7 @ 38:40, 27:20)",
+        "Absent from official CB2 13-character roster (12 playable + 1 mercenary 伊万酱哒油, BV1t1S7zuEXz @ 00:00–01:30)"
+      ]
     },
     "乃琳": {
       "talents": {},
       "mechas": [],
       "base_stats": {},
-      "captain_buff": null
+      "captain_buff": null,
+      "cb2_status": "unplayable_cb2",
+      "breakthrough_notes": "二测「满月回」不可操控/不可招募。",
+      "affection_notes": "二测「满月回」不可操控/不可招募。",
+      "cb2_provenance": [
+        "Absent from 命运链接·一 (8) & 命运链接·二 (4) wheels (BV1cBStzREpH @ 00:36, 06:08; BV1dWS4zLER7 @ 38:40, 27:20)",
+        "Absent from official CB2 13-character roster (12 playable + 1 mercenary 伊万酱哒油, BV1t1S7zuEXz @ 00:00–01:30)"
+      ]
     },
     "沐霂": {
       "talents": {},
       "mechas": [],
       "base_stats": {},
-      "captain_buff": null
+      "captain_buff": null,
+      "cb2_status": "unplayable_cb2",
+      "breakthrough_notes": "二测「满月回」不可操控/不可招募。",
+      "affection_notes": "二测「满月回」不可操控/不可招募。",
+      "cb2_provenance": [
+        "Absent from 命运链接·一 (8) & 命运链接·二 (4) wheels (BV1cBStzREpH @ 00:36, 06:08; BV1dWS4zLER7 @ 38:40, 27:20)",
+        "Absent from official CB2 13-character roster (12 playable + 1 mercenary 伊万酱哒油, BV1t1S7zuEXz @ 00:00–01:30)"
+      ]
     },
     "又一": {
       "talents": {},
       "mechas": [],
       "base_stats": {},
-      "captain_buff": null
+      "captain_buff": null,
+      "cb2_status": "unplayable_cb2",
+      "breakthrough_notes": "二测「满月回」不可操控/不可招募。",
+      "affection_notes": "二测「满月回」不可操控/不可招募。",
+      "cb2_provenance": [
+        "Absent from 命运链接·一 (8) & 命运链接·二 (4) wheels (BV1cBStzREpH @ 00:36, 06:08; BV1dWS4zLER7 @ 38:40, 27:20)",
+        "Absent from official CB2 13-character roster (12 playable + 1 mercenary 伊万酱哒油, BV1t1S7zuEXz @ 00:00–01:30)"
+      ]
     },
     "梨安": {
       "talents": {},
       "mechas": [],
       "base_stats": {},
-      "captain_buff": null
+      "captain_buff": null,
+      "cb2_status": "unplayable_cb2",
+      "breakthrough_notes": "二测「满月回」不可操控/不可招募。",
+      "affection_notes": "二测「满月回」不可操控/不可招募。",
+      "cb2_provenance": [
+        "Absent from 命运链接·一 (8) & 命运链接·二 (4) wheels (BV1cBStzREpH @ 00:36, 06:08; BV1dWS4zLER7 @ 38:40, 27:20)",
+        "Absent from official CB2 13-character roster (12 playable + 1 mercenary 伊万酱哒油, BV1t1S7zuEXz @ 00:00–01:30)"
+      ]
     },
     "阿梓": {
       "talents": {},
       "mechas": [],
       "base_stats": {},
-      "captain_buff": null
+      "captain_buff": null,
+      "cb2_status": "unplayable_cb2",
+      "breakthrough_notes": "二测「满月回」不可操控/不可招募。",
+      "affection_notes": "二测「满月回」不可操控/不可招募。",
+      "cb2_provenance": [
+        "Absent from 命运链接·一 (8) & 命运链接·二 (4) wheels (BV1cBStzREpH @ 00:36, 06:08; BV1dWS4zLER7 @ 38:40, 27:20)",
+        "Absent from official CB2 13-character roster (12 playable + 1 mercenary 伊万酱哒油, BV1t1S7zuEXz @ 00:00–01:30)"
+      ]
     },
     "花花": {
       "talents": {},
       "mechas": [],
       "base_stats": {},
-      "captain_buff": null
+      "captain_buff": null,
+      "cb2_status": "unplayable_cb2",
+      "breakthrough_notes": "二测「满月回」不可操控/不可招募。",
+      "affection_notes": "二测「满月回」不可操控/不可招募。",
+      "cb2_provenance": [
+        "Absent from 命运链接·一 (8) & 命运链接·二 (4) wheels (BV1cBStzREpH @ 00:36, 06:08; BV1dWS4zLER7 @ 38:40, 27:20)",
+        "Absent from official CB2 13-character roster (12 playable + 1 mercenary 伊万酱哒油, BV1t1S7zuEXz @ 00:00–01:30)"
+      ]
     },
     "艾尔莎": {
       "talents": {},
       "mechas": [],
       "base_stats": {},
-      "captain_buff": null
+      "captain_buff": null,
+      "cb2_status": "unplayable_cb2",
+      "breakthrough_notes": "二测「满月回」不可操控/不可招募。",
+      "affection_notes": "二测「满月回」不可操控/不可招募。",
+      "cb2_provenance": [
+        "Absent from 命运链接·一 (8) & 命运链接·二 (4) wheels (BV1cBStzREpH @ 00:36, 06:08; BV1dWS4zLER7 @ 38:40, 27:20)",
+        "Absent from official CB2 13-character roster (12 playable + 1 mercenary 伊万酱哒油, BV1t1S7zuEXz @ 00:00–01:30)"
+      ]
     },
     "梁文": {
       "talents": {},
@@ -371,7 +1907,14 @@
       "captain_buff": null,
       "styles": {},
       "official_ip_id": 12,
-      "base_stats": {}
+      "base_stats": {},
+      "cb2_status": "unplayable_cb2",
+      "breakthrough_notes": "二测「满月回」不可操控/不可招募。",
+      "affection_notes": "二测「满月回」不可操控/不可招募。",
+      "cb2_provenance": [
+        "Absent from 命运链接·一 (8) & 命运链接·二 (4) wheels (BV1cBStzREpH @ 00:36, 06:08; BV1dWS4zLER7 @ 38:40, 27:20)",
+        "Absent from official CB2 13-character roster (12 playable + 1 mercenary 伊万酱哒油, BV1t1S7zuEXz @ 00:00–01:30)"
+      ]
     },
     "菜菜子Nanako": {
       "talents": {},
@@ -379,7 +1922,14 @@
       "captain_buff": null,
       "styles": {},
       "official_ip_id": 9,
-      "base_stats": {}
+      "base_stats": {},
+      "cb2_status": "unplayable_cb2",
+      "breakthrough_notes": "二测「满月回」不可操控/不可招募。",
+      "affection_notes": "二测「满月回」不可操控/不可招募。",
+      "cb2_provenance": [
+        "Absent from 命运链接·一 (8) & 命运链接·二 (4) wheels (BV1cBStzREpH @ 00:36, 06:08; BV1dWS4zLER7 @ 38:40, 27:20)",
+        "Absent from official CB2 13-character roster (12 playable + 1 mercenary 伊万酱哒油, BV1t1S7zuEXz @ 00:00–01:30)"
+      ]
     }
   },
   "battle_styles": {
@@ -948,7 +2498,22 @@
           92301,
           92201,
           94301
-        ]
+        ],
+        "duty": "生存担当",
+        "positions": [
+          1,
+          3
+        ],
+        "passive": "小星星｜开局 4 层，每层格挡、闪避各 +20，消耗后会降低。",
+        "opening": [
+          {
+            "will": 0,
+            "格挡": 80,
+            "闪避": 80
+          }
+        ],
+        "passiveId": 990003001,
+        "styleId": 1
       },
       "破军": {
         "role": "输出/连携",
@@ -958,7 +2523,15 @@
           92404,
           92402,
           93405
-        ]
+        ],
+        "duty": "进攻担当",
+        "positions": [
+          2,
+          3
+        ],
+        "passive": "小黑星｜队伍每消耗 1 行动值获得 2 层黑星，每层攻击 +1%。",
+        "passiveId": 990003021,
+        "styleId": 2
       },
       "心之渊": {
         "role": "承伤/恢复",
@@ -968,7 +2541,14 @@
           92101,
           93105,
           93103
-        ]
+        ],
+        "duty": "生存担当",
+        "positions": [
+          1
+        ],
+        "passive": "压力｜每损失 20% 抗压获得 1 层脆鲨，每层提升格挡。私人领域检查自身格挡是否最高，可并列。",
+        "passiveId": 990004001,
+        "styleId": 1
       },
       "鲨之海": {
         "role": "输出/连携",
@@ -978,7 +2558,14 @@
           92404,
           92403,
           93405
-        ]
+        ],
+        "duty": "进攻担当",
+        "positions": [
+          2
+        ],
+        "passive": "鲨意｜破招和直伤可叠撕咬，攻击收益看站位。鲨影奇袭检查自身破招是否最高，可并列。",
+        "passiveId": 990004021,
+        "styleId": 2
       },
       "铁壁": {
         "role": "承伤/增益",
@@ -988,7 +2575,20 @@
           92201,
           93203,
           92104
-        ]
+        ],
+        "duty": "生存担当",
+        "positions": [
+          1
+        ],
+        "passive": "蓄势｜每闪避 3 次获得 2 层内劲，每层格挡 +40。意志达到 210 时，心眼开局给 3 层。",
+        "opening": [
+          {
+            "will": 210,
+            "格挡": 120
+          }
+        ],
+        "passiveId": 990005001,
+        "styleId": 1
       },
       "霸摔": {
         "role": "控制/位移",
@@ -998,7 +2598,15 @@
           93205,
           94301,
           93302
-        ]
+        ],
+        "duty": "进攻担当",
+        "positions": [
+          2,
+          3
+        ],
+        "passive": "攻势｜连携攻击或连携追击可获 2 层拳势，每层全队破招 +20。",
+        "passiveId": 990005021,
+        "styleId": 2
       },
       "战豆": {
         "role": "伤害/增益",
@@ -1008,7 +2616,14 @@
           93205,
           94301,
           92301
-        ]
+        ],
+        "duty": "进攻担当",
+        "positions": [
+          2
+        ],
+        "passive": "洞察｜连携命中获得 2 层宇宙，初始每层全队闪避 +30。",
+        "passiveId": 990006001,
+        "styleId": 1
       },
       "奶豆": {
         "role": "承伤/位移",
@@ -1018,7 +2633,15 @@
           92201,
           93203,
           93103
-        ]
+        ],
+        "duty": "辅助担当",
+        "positions": [
+          1,
+          2
+        ],
+        "passive": "试探｜在 1 号位登场获得 3 层豆蔻，基础每层闪避 +50。",
+        "passiveId": 990006021,
+        "styleId": 2
       },
       "砥牙": {
         "role": "承伤/恢复",
@@ -1028,7 +2651,14 @@
           93103,
           94301,
           92101
-        ]
+        ],
+        "duty": "辅助担当",
+        "positions": [
+          3
+        ],
+        "passive": "牙仙｜抗压大于 0 时为 1 号位分担伤害。意志 3000 后，后台可在对抗时支援对应拼点。",
+        "passiveId": 990007001,
+        "styleId": 1
       },
       "武牙": {
         "role": "输出/增益",
@@ -1038,7 +2668,14 @@
           92201,
           92302,
           92303
-        ]
+        ],
+        "duty": "生存担当",
+        "positions": [
+          1
+        ],
+        "passive": "鸣鞘｜进入 1 号位获得 2 层刃魂，每层增伤 1%。",
+        "passiveId": 990007021,
+        "styleId": 2
       },
       "圣恩": {
         "role": "承伤/输出",
@@ -1048,7 +2685,14 @@
           93104,
           92101,
           93101
-        ]
+        ],
+        "duty": "生存担当",
+        "positions": [
+          1
+        ],
+        "passive": "圣衣｜首次登场获得 10 层圣衣，受伤消耗层数并减伤。",
+        "passiveId": 990008001,
+        "styleId": 1
       },
       "王道": {
         "role": "辅助/位移",
@@ -1058,7 +2702,15 @@
           92104,
           93302,
           94301
-        ]
+        ],
+        "duty": "辅助担当",
+        "positions": [
+          2,
+          3
+        ],
+        "passive": "前偶像｜1 号位受伤时有 30% 概率获得闪耀，给 1 号位减伤。",
+        "passiveId": 990008021,
+        "styleId": 2
       },
       "不灭之塔": {
         "role": "承伤/输出",
@@ -1068,7 +2720,14 @@
           93104,
           92101,
           93105
-        ]
+        ],
+        "duty": "生存担当",
+        "positions": [
+          1
+        ],
+        "passive": "抗压喵｜闪避恒为 0。抗压比例高于对手时基础格挡 +15%，否则 −5%。意志 3000 时闪避策略可借用格挡。",
+        "passiveId": 990009031,
+        "styleId": 1
       },
       "至高之塔": {
         "role": "输出/爆发",
@@ -1078,7 +2737,14 @@
           93205,
           94301,
           93302
-        ]
+        ],
+        "duty": "进攻担当",
+        "positions": [
+          2
+        ],
+        "passive": "加油喵｜闪避恒为 0。连携上限提高，招式初始被封印。",
+        "passiveId": 990009011,
+        "styleId": 2
       },
       "大馋麂子": {
         "role": "承伤/控制",
@@ -1088,7 +2754,24 @@
           92301,
           93304,
           92303
-        ]
+        ],
+        "duty": "生存担当",
+        "positions": [
+          1
+        ],
+        "passive": "饥饿｜开局 10 层，每层会心 +30，意志达到 540 后每层 +40。会心时转移层数。",
+        "opening": [
+          {
+            "will": 0,
+            "会心": 300
+          },
+          {
+            "will": 540,
+            "会心": 400
+          }
+        ],
+        "passiveId": 990010001,
+        "styleId": 1
       },
       "好大哥": {
         "role": "输出/恢复",
@@ -1098,7 +2781,19 @@
           93205,
           92404,
           93405
-        ]
+        ],
+        "duty": "进攻担当",
+        "positions": [
+          2
+        ],
+        "passive": "忠肝｜连携和吞吃可叠义气，提升破招。患难相随要求自身破招全队最高，可并列。",
+        "teamCheck": {
+          "skill": "患难相随",
+          "will": 60,
+          "attr": "破招"
+        },
+        "passiveId": 990010021,
+        "styleId": 2
       },
       "运筹帷幄": {
         "role": "伤害/增益",
@@ -1108,7 +2803,15 @@
           92301,
           92404,
           94301
-        ]
+        ],
+        "duty": "进攻担当",
+        "positions": [
+          2,
+          3
+        ],
+        "passive": "长生劫｜处于 2、3 号位时自身破招、会心减半，1 号位获得原值的 25%。未指定战斗站位，不折算。",
+        "passiveId": 990011021,
+        "styleId": 1
       },
       "以身入局": {
         "role": "承伤/增益",
@@ -1118,7 +2821,14 @@
           93202,
           93101,
           93205
-        ]
+        ],
+        "duty": "生存担当",
+        "positions": [
+          1
+        ],
+        "passive": "人生如棋｜在 1 号位时，双方消耗行动值有概率落子，影响后台增伤和前排减伤。",
+        "passiveId": 990011001,
+        "styleId": 2
       },
       "怠惰之罪": {
         "role": "减益/斩杀",
@@ -1128,7 +2838,15 @@
           93205,
           93302,
           94402
-        ]
+        ],
+        "duty": "进攻担当",
+        "positions": [
+          2,
+          3
+        ],
+        "passive": "慵懒｜连携或噩梦连击命中时施加睡意，降低目标伤害。",
+        "passiveId": 990012021,
+        "styleId": 1
       },
       "贪婪之罪": {
         "role": "承伤/恢复",
@@ -1138,7 +2856,19 @@
           92404,
           92402,
           92301
-        ]
+        ],
+        "duty": "生存担当",
+        "positions": [
+          1
+        ],
+        "passive": "小恶魔｜开局消耗抗压，命中后恢复。贪心要求会心全队最高，可并列。",
+        "teamCheck": {
+          "skill": "贪心",
+          "will": 210,
+          "attr": "会心"
+        },
+        "passiveId": 990012001,
+        "styleId": 2
       },
       "傻子前辈": {
         "role": "承伤/增益",
@@ -1148,7 +2878,14 @@
           93101,
           93203,
           93104
-        ]
+        ],
+        "duty": "辅助担当",
+        "positions": [
+          1
+        ],
+        "passive": "可爱豹击｜我方行动时随机获得 5 或 8 层豹击率，基础效果为全队增伤。",
+        "passiveId": 990013001,
+        "styleId": 1
       },
       "幸运豹豹": {
         "role": "输出/连携",
@@ -1158,7 +2895,15 @@
           92301,
           92404,
           94301
-        ]
+        ],
+        "duty": "进攻担当",
+        "positions": [
+          2,
+          3
+        ],
+        "passive": "豹言暴语｜双方破招、会心可叠豹复心，提升自身伤害。",
+        "passiveId": 990013021,
+        "styleId": 2
       },
       "不灭之纸": {
         "role": "承伤/恢复",
@@ -1168,7 +2913,14 @@
           93104,
           93101,
           93103
-        ]
+        ],
+        "duty": "生存担当",
+        "positions": [
+          1
+        ],
+        "passive": "纸历｜首次登场获得 12 层真纸棒，初始每层格挡 +40，受伤会掉层。",
+        "passiveId": 990018001,
+        "styleId": 1
       },
       "冲锋之骑": {
         "role": "输出/斩杀",
@@ -1178,7 +2930,14 @@
           92301,
           93301,
           93205
-        ]
+        ],
+        "duty": "进攻担当",
+        "positions": [
+          2
+        ],
+        "passive": "骑士精神｜己方首次破防时获得 6 层信条，初始每层会心 +40。",
+        "passiveId": 990018021,
+        "styleId": 2
       },
       "街斗士": {
         "role": "承伤/连携",
@@ -1188,7 +2947,11 @@
           92101,
           92104,
           93101
-        ]
+        ],
+        "positions": [
+          1
+        ],
+        "passive": "仅限协议【雇佣兵】(6P)晚间【与雇佣兵接头】临时招募出战，战斗后无论是否上场均离队；无日程面板、无队长技、无专长勋章。"
       }
     },
     "no_dodge_chars": [
@@ -1212,6 +2975,127 @@
       93201,
       93203,
       93206
-    ]
+    ],
+    "duties": {
+      "生存担当": {
+        "step": 10,
+        "others": false,
+        "tiers": [
+          {
+            "will": 30,
+            "field": "pressure",
+            "amount": 15
+          },
+          {
+            "will": 900,
+            "field": "pressure",
+            "amount": 15
+          }
+        ]
+      },
+      "进攻担当": {
+        "step": 10,
+        "others": false,
+        "tiers": [
+          {
+            "will": 30,
+            "field": "attack",
+            "amount": 1
+          },
+          {
+            "will": 900,
+            "field": "attack",
+            "amount": 1
+          }
+        ]
+      },
+      "辅助担当": {
+        "step": 20,
+        "others": true,
+        "tiers": [
+          {
+            "will": 30,
+            "field": "attack",
+            "amount": 1
+          },
+          {
+            "will": 900,
+            "field": "pressure",
+            "amount": 15
+          }
+        ]
+      }
+    },
+    "fate_link_system": {
+      "total_regular_chars": 12,
+      "rings": {
+        "命运链接·一": [
+          "永雏塔菲",
+          "雫るる",
+          "扇宝",
+          "星瞳",
+          "七海Nana7mi",
+          "恬豆发芽了",
+          "白神遥Haruka",
+          "东爱璃Lovely"
+        ],
+        "命运链接·二": [
+          "折原露露",
+          "早稻叽",
+          "雪糕cheese",
+          "宣小纸不怕火"
+        ]
+      },
+      "center_locked_slot": "??? (二测未开放)",
+      "recruitment_rule": "招募同一星环内的后续选手时只能选择已招募选手的相邻选手；已招募选手越多，招募新选手所需的邀请函数量越多。",
+      "provenance": [
+        "BV1cBStzREpH @ 00:36, 06:08",
+        "BV1dWS4zLER7 @ 38:20, 38:40, 27:20"
+      ]
+    },
+    "mercenary_system": {
+      "protocol_required": "雇佣兵 (SSR, 6P)",
+      "mercenary_character": "伊万酱哒油",
+      "hire_action": "晚间日程【与雇佣兵接头】",
+      "usage_rule": "可选择雇佣兵选手出战（最多2次/局，限资格赛/半决赛等非最终战），通过【更换机体】放入芯盒，比赛结束后无论是否上场都会离开。",
+      "provenance": [
+        "BV14TSMz5EmT @ 00:25–00:50, 02:25, 03:05, 03:15"
+      ]
+    },
+    "breakthrough_system": {
+      "name": "命运突破",
+      "star_range": "1★–5★",
+      "verified_mechanics": [
+        "每名常规选手 1★ 初始专长勋章总和恒为 2，5★ 完全体专长勋章总和恒为 6（每突破 1★ 增加 +1 枚专长勋章，已在全部 12 名角色 HD 画面核验）。",
+        "星瞳 1★(0/2/0/0=2) → 2★(0/2/0/1=3) → 5★(1/3/0/2=6) 证实逐星 +1 勋章。",
+        "初始三围(意志/逻辑/感知)按 1★→5★ 曲线提升，已与 units.json 12/12 逐位核对一致。",
+        "旧 03_characters.json 中的 歌/舞/游/杂 为玩家不同突破星级的混杂快照（如 星瞳/七海/塔菲/雫るる 为 4★ sum=5，宣小纸 为 3★ sum=4，雪糕 为 2★ sum=3，早稻叽/东爱璃 为 1★ sum=2）。",
+        "完全体预览显示队长技能与专属状态图标等级提升（Lv.1 → Lv.3），但 11 名角色 Lv.2/Lv.3 具体数值文本尚未在视频中逐一悬停展示。"
+      ],
+      "unverified_fields": [
+        "per_star_invitation_cost",
+        "exact_2star_3star_4star_medal_order_except_xingtong_2star",
+        "lv2_lv3_captain_buff_text_except_xingtong"
+      ],
+      "provenance": [
+        "BV1cBStzREpH",
+        "BV1dWS4zLER7",
+        "units.json (MIT)"
+      ]
+    },
+    "affection_system": {
+      "in_game_terms": [
+        "好感度",
+        "羁绊度"
+      ],
+      "location": "宿舍 / 个人剧情",
+      "verified_mechanics": [
+        "宿舍互动中可触发角色专属【羁绊度剧情】（例如雫るる BV1fCSEzbEWr），与好感度剧情相关。"
+      ],
+      "tiers": "unverified",
+      "provenance": [
+        "BV1fCSEzbEWr @ 00:00–00:55"
+      ]
+    }
   }
 }

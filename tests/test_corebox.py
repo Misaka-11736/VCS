@@ -235,6 +235,39 @@ class TestCoreBoxSolver(unittest.TestCase):
         self.assertIsNone(r_qs["board_layout"])
 
     # --- C-05 (code side) ---
+    def test_blocks_adj_uses_bitwise_or_not_sum(self) -> None:
+        # Regression test: overlapping orthogonal neighbors of a 2x2 block must not carry-add
+        for r, c, bmask, badj, cells in cs._BLOCKS:
+            expected_adj = 0
+            for x in cells:
+                expected_adj |= cs._ADJ[x]
+            expected_adj &= ~bmask
+            self.assertEqual(badj, expected_adj, f"_BLOCKS ({r},{c}) badj mismatch")
+            self.assertEqual(badj & bmask, 0, f"_BLOCKS ({r},{c}) badj overlaps self")
+
+    def test_hefeng_corner_bonus_min_fighters_and_special_cell(self) -> None:
+        _, _, sp_m, pref, _ = cs._match_preset("合锋破阵", BASE_GD, "pve")
+        self.assertTrue(bool(sp_m & (1 << 2)), "(0,2) must be special cell")
+        self.assertEqual(pref, ["破招", "会心"])
+        self.assertEqual(cs._CORNERS, {0, 4, 20, 24})
+        sp = cs.resolve_card_spec({"name": "意志轰炸", "level": 1}, BASE_GD["cards"])
+        # Verify ALL 4 corner 2x2 blocks (bi=0,4,20,24) grant +5 corner bonus with 3 fighters
+        corner_cases = [
+            (0, (2, 12, 14), 2),     # bi=0 (0,0), adj card (0,2)=2
+            (4, (0, 12, 14), 3),     # bi=4 (0,4), adj card (0,3)=3
+            (20, (0, 4, 14), 18),    # bi=20 (4,0), adj card (3,0)=18
+            (24, (0, 4, 12), 27),    # bi=24 (4,4), adj card (4,3)=27
+        ]
+        for c_bi, others, adj_cell in corner_cases:
+            fb3 = [
+                ("星瞳", c_bi, 100, 100, 100),
+                ("七海Nana7mi", others[0], 100, 100, 100),
+                ("永雏塔菲", others[1], 100, 100, 100),
+            ]
+            ev3 = cs.evaluate_board("合锋破阵", pref, sp_m, fb3, [(adj_cell, sp)], 300)
+            # Base Lv.1 + adjacent fighter (+2) + corner_bonus (+5) = 8 minimum
+            self.assertGreaterEqual(ev3["card_stars"][0], 8, f"corner bi={c_bi} cell={adj_cell} missed +5★!")
+
     def test_team_dmg_reduce_pct_rule_applied(self) -> None:
         gd_mod = copy.deepcopy(BASE_GD)
         gd_mod["core_box_presets"]["box_rules"]["村好剑"]["team_dmg_reduce_pct"] = {

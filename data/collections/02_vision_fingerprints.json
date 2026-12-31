@@ -376,7 +376,38 @@
     "钓鱼": "0000040010126660068dee0030bfcf005009cff60000455776c732000195647677000196766677",
     "钢铁意志": "00000062507b88b00a1ee300125cb60087abbb5300003abccc6100005bbbbab000000088d41000",
     "高能时刻": "0000001010766a400898dd0003dade0040ca6ba00000014cbcf70000000cfee500000004cb8000",
-    "鲸落": "00000000255645a0028cde0005137c000f531bf500000f400dc500000a7009910000008b503000"
+    "鲸落": "00000000255645a0028cde0005137c000f531bf500000f400dc500000a7009910000008b503000",
+    "感知防线": "000000003002555026585b00215a7f0035378bb6000000058db0000000056a3000000000712000",
+    "逻辑走位": "0000050000bf000004ea000000bea000000de4160000004e70080000057714b200000ade970000",
+    "洞察要害": "000000000003775005ff960035ffbf0007d62d70000003ffde740000036aef4100000003300000",
+    "大发明家": "000000200009a8200d979b006af98801a5e0958600005becc9a000001cb49d000000006a600000",
+    "锋利逻辑": "00000000000057000018c20000206b000480050000000870007000003c00c8c400002330466300",
+    "洞察破绽": "00000000500897e008204b000d2041000cf7007000000fffbe0000000afff7400000000fc92000",
+    "全防住了": "0000000000000000570000000d97620008600750000007b000a000000a6336a100000000000000",
+    "狮子防守": "00000060007b2770c58d410072cad30057d4725000004a67633000000782460000000039400000",
+    "意念合一": "000000000004ac30027ff900019cbc0002499350000003cfdc40000017bdec62000045abb98100",
+    "奖池叠加": "000000000000001000000e0000022d0000876bf0000007bffd7000002e0eeec90000422bf65900",
+    "记仇": "00000000004504404af810008eef32005d9f560300000acca354000006b9ca5200000000000000",
+    "同社情": "00000000006b778005acc80007cfd8001afff99000002bffdf7000000df76ff000000a9002d300",
+    "提前待机": "000000000002a7f0005bbb000004e80002cd9ff0000003ebb870000068a70a00000081973a6000",
+    "逃跑路线": "00003a70004efc2000dddc00107ffd0082ff60710000095fb0360000001eff8000000059fe5000",
+    "连吃带拿": "0000000240007670080fcc0040095900626555b30000197c57e600003bbb776500004534832500",
+    "贴贴": "0000032000bff9f00beb6e000fb33c008df209bc3000e6ae7da9000040ae8d400000008c7c4000",
+    "讨口子王": "00000400162900706ac02b002cc8780067a6acc7000000d88b8400002ddbdcb00000030245a600",
+    "正面压制": "000002400cc2800008a43b0056570b000413be8800000384bcd6000000369fe500000000399200",
+    "联动": "00000233305405a037170000376794003466634500004709c4a300000dc7036000000515550000",
+    "先手必胜": "00000000020023500a7fff001affdf009ffefec600003ffcfb9900000edb8aa400000300420000",
+    "中门对狙": "000069a500ab57c05b213500580542000d0345a0000007966c50000042acfd2000000003005000",
+    "限流": "0000000000408d0025b32c003c3603003c87257400003c87c4f700003c87c4ec00003ecceaf500",
+    "年功序列": "00000000000000d00211ab00007a3000007823f00000030853f400002c0b73d000004c7ba8c300",
+    "不内耗": "00000033000aefd0cd8fff008a6dd7000ea98ec0000005ffff30000004fffa10000006ffb00000",
+    "受击反馈": "0000002420000fd00003f900004af70000efffb000003cc9c08100008874307400003720067000",
+    "闪闪发光": "00000056100bffc001dcdf00107edd0005dc9af000000f8dffba000008decf630000048fc80000",
+    "加厚钢板": "0000000100625a7003a0c80003338f0003063da0000000767c9000000556bb7000000008700000",
+    "热血组合技": "0000003500008900000882000de57f000ab979b0000099fb3f8000003bed0bc000007fc00be500",
+    "上嘴脸": "000000200009ff7000edd90004bff9000c797be200007ddfffdf0000748ff7000000000ff60000",
+    "情绪雪崩": "00000032000adb2003ad650008d7c5003febfcd700003eebfe0000001acadf4000000243ff0000",
+    "战歌起": "00000000400612b005c82c000bcca3000beeec20000013f97720000025ed4000000009ff600000"
   },
   "char_aliases": {
     "永维塔菲": "永雏塔菲",
@@ -519,5 +550,297 @@
       "梁文": "梁文",
       "菜菜子Nanako": "菜菜子"
     }
+  },
+  "card_icons_calibration": {
+    "method": "fixed256_centered_alpha_ink_bilinear",
+    "source": "https://raw.githubusercontent.com/zhangchole/virtualCircle-Helper/main/src/card-icons.json (MIT, 58 official trimmed RGBA PNGs)",
+    "algorithm": "git show 9b83a12^:vision_ocr.py::compute_card_art_code (48x48 L -> 12x12 mean blocks -> rows 0..8 cols 0..11 skipping (r<4 and c<4-r) and (r<5 and c>=8) -> 78 lowercase hex chars)",
+    "params": {
+      "canvas_ref_px": 256,
+      "scale": {
+        "id": 94402,
+        "name": "战歌起",
+        "tag": 4,
+        "rarity": 4,
+        "desc": "没人能在我的BGM里打败我",
+        "rules": [
+          "同列心得卡★+5",
+          "相邻角色最高感知每满150：同列心得卡★+2"
+        ],
+        "cap": 30,
+        "baseStars": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "values": [
+          {
+            "攻击": 2.8,
+            "抗压": 2.9,
+            "协同": 5
+          },
+          {
+            "攻击": 4.3,
+            "抗压": 4.3,
+            "协同": 7
+          },
+          {
+            "攻击": 5.7,
+            "抗压": 5.7,
+            "协同": 10
+          },
+          {
+            "攻击": 7.1,
+            "抗压": 7.2,
+            "协同": 12
+          },
+          {
+            "攻击": 8.5,
+            "抗压": 8.6,
+            "协同": 15
+          },
+          {
+            "攻击": 10,
+            "抗压": 10,
+            "协同": 17
+          },
+          {
+            "攻击": 11.4,
+            "抗压": 11.5,
+            "协同": 19
+          },
+          {
+            "攻击": 12.8,
+            "抗压": 12.9,
+            "协同": 22
+          },
+          {
+            "攻击": 14.2,
+            "抗压": 14.4,
+            "协同": 24
+          }
+        ],
+        "art": "战歌起",
+        "feature": 46
+      },
+      "dx": 0.005,
+      "dy": -0.065,
+      "ink_lum": 55,
+      "bg_lum": 255.0
+    },
+    "golden_count": 27,
+    "all_27_diff": {
+      "mean": 0.0407,
+      "median": 0.0333,
+      "max": 0.1051,
+      "max_card": "钓鱼"
+    },
+    "excl_badge_outlier_26_diff": {
+      "excluded": "钓鱼 (in-game golden hash bottom-right r6..r8 contains '已有' badge)",
+      "mean": 0.0382,
+      "median": 0.0333,
+      "max": 0.0846
+    },
+    "top1_accuracy_vs_58_cards": "27/27",
+    "min_margin": 0.0615,
+    "mean_margin": 0.0991,
+    "per_golden_card": {
+      "会心一击": {
+        "diff": 0.0239,
+        "top1_match": true,
+        "nearest_other": "全面戒备",
+        "nearest_other_diff": 0.1342,
+        "margin": 0.1103
+      },
+      "全面戒备": {
+        "diff": 0.0188,
+        "top1_match": true,
+        "nearest_other": "逻辑瞄准",
+        "nearest_other_diff": 0.1145,
+        "margin": 0.0957
+      },
+      "小巧思": {
+        "diff": 0.0632,
+        "top1_match": true,
+        "nearest_other": "战歌起",
+        "nearest_other_diff": 0.153,
+        "margin": 0.0897
+      },
+      "心之壁": {
+        "diff": 0.0333,
+        "top1_match": true,
+        "nearest_other": "狮子防守",
+        "nearest_other_diff": 0.1359,
+        "margin": 0.1026
+      },
+      "心眼": {
+        "diff": 0.0333,
+        "top1_match": true,
+        "nearest_other": "战歌起",
+        "nearest_other_diff": 0.1453,
+        "margin": 0.112
+      },
+      "意志武器": {
+        "diff": 0.0291,
+        "top1_match": true,
+        "nearest_other": "全面戒备",
+        "nearest_other_diff": 0.1197,
+        "margin": 0.0906
+      },
+      "意志轰炸": {
+        "diff": 0.041,
+        "top1_match": true,
+        "nearest_other": "感知防线",
+        "nearest_other_diff": 0.1385,
+        "margin": 0.0974
+      },
+      "意志避险": {
+        "diff": 0.0658,
+        "top1_match": true,
+        "nearest_other": "意念合一",
+        "nearest_other_diff": 0.1462,
+        "margin": 0.0803
+      },
+      "抱头蹲防": {
+        "diff": 0.0231,
+        "top1_match": true,
+        "nearest_other": "意念合一",
+        "nearest_other_diff": 0.1632,
+        "margin": 0.1402
+      },
+      "掌控节奏": {
+        "diff": 0.053,
+        "top1_match": true,
+        "nearest_other": "闪闪发光",
+        "nearest_other_diff": 0.1393,
+        "margin": 0.0863
+      },
+      "摸头闪避": {
+        "diff": 0.0248,
+        "top1_match": true,
+        "nearest_other": "记仇",
+        "nearest_other_diff": 0.1222,
+        "margin": 0.0974
+      },
+      "放手一搏": {
+        "diff": 0.0214,
+        "top1_match": true,
+        "nearest_other": "记仇",
+        "nearest_other_diff": 0.1376,
+        "margin": 0.1162
+      },
+      "无法选中": {
+        "diff": 0.0291,
+        "top1_match": true,
+        "nearest_other": "全面戒备",
+        "nearest_other_diff": 0.1103,
+        "margin": 0.0812
+      },
+      "暴言": {
+        "diff": 0.0316,
+        "top1_match": true,
+        "nearest_other": "逻辑防卫",
+        "nearest_other_diff": 0.1658,
+        "margin": 0.1342
+      },
+      "灵活走位": {
+        "diff": 0.0624,
+        "top1_match": true,
+        "nearest_other": "精准格挡",
+        "nearest_other_diff": 0.1393,
+        "margin": 0.0769
+      },
+      "痛击弱点": {
+        "diff": 0.0479,
+        "top1_match": true,
+        "nearest_other": "心眼",
+        "nearest_other_diff": 0.1393,
+        "margin": 0.0915
+      },
+      "直觉闪身": {
+        "diff": 0.0436,
+        "top1_match": true,
+        "nearest_other": "小巧思",
+        "nearest_other_diff": 0.1436,
+        "margin": 0.1
+      },
+      "磨刀石": {
+        "diff": 0.0419,
+        "top1_match": true,
+        "nearest_other": "放手一搏",
+        "nearest_other_diff": 0.1504,
+        "margin": 0.1085
+      },
+      "精准格挡": {
+        "diff": 0.0231,
+        "top1_match": true,
+        "nearest_other": "大发明家",
+        "nearest_other_diff": 0.1154,
+        "margin": 0.0923
+      },
+      "绝对专注": {
+        "diff": 0.041,
+        "top1_match": true,
+        "nearest_other": "受击反馈",
+        "nearest_other_diff": 0.1615,
+        "margin": 0.1205
+      },
+      "自在极意": {
+        "diff": 0.0333,
+        "top1_match": true,
+        "nearest_other": "逻辑防卫",
+        "nearest_other_diff": 0.1547,
+        "margin": 0.1214
+      },
+      "逻辑瞄准": {
+        "diff": 0.0231,
+        "top1_match": true,
+        "nearest_other": "全面戒备",
+        "nearest_other_diff": 0.112,
+        "margin": 0.0889
+      },
+      "逻辑防卫": {
+        "diff": 0.0308,
+        "top1_match": true,
+        "nearest_other": "全面戒备",
+        "nearest_other_diff": 0.1265,
+        "margin": 0.0957
+      },
+      "钓鱼": {
+        "diff": 0.1051,
+        "top1_match": true,
+        "nearest_other": "感知防线",
+        "nearest_other_diff": 0.1675,
+        "margin": 0.0624
+      },
+      "钢铁意志": {
+        "diff": 0.0282,
+        "top1_match": true,
+        "nearest_other": "会心一击",
+        "nearest_other_diff": 0.1453,
+        "margin": 0.1171
+      },
+      "高能时刻": {
+        "diff": 0.0419,
+        "top1_match": true,
+        "nearest_other": "洞察要害",
+        "nearest_other_diff": 0.1462,
+        "margin": 0.1043
+      },
+      "鲸落": {
+        "diff": 0.0846,
+        "top1_match": true,
+        "nearest_other": "加厚钢板",
+        "nearest_other_diff": 0.1462,
+        "margin": 0.0615
+      }
+    },
+    "note": "Existing 27 in-game golden hashes are NOT modified; only the 31 missing card_icons are emitted."
   }
 }

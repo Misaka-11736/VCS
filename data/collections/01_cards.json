@@ -1132,7 +1132,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "每回合我方首次触发会心后",
+      "battle_desc": "每回合我方首次触发会心后，己方队伍回复0.15点行动值。我方以会心策略赢得回合开场僵持后，本场战斗剩余时间内每回合回复量提高到0.30点。",
+      "base_desc_range": "每回合我方首次触发会心后，回复0.15点行动值",
+      "win_effect_range": "0.30点",
+      "short_desc": "回复行动值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "意志轰炸": {
       "id": 91401,
@@ -1595,7 +1605,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "全队+5%格挡值；格挡策略对抗胜利后，全队+15%格挡值。",
+      "base_desc_range": "全队格挡值提升2%～5%",
+      "win_effect_range": "+8%～15%",
+      "short_desc": "提升少量格挡值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "全防住了": {
       "id": 92102,
@@ -1734,7 +1754,16 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "每回合开始时",
+      "battle_desc": "每回合开始时，格挡值临时提升300点，每次触发格挡后降低150点；对应策略对抗胜利后：+900，每次格挡−450",
+      "base_desc_range": "每回合开始时，格挡值临时提升300点，每次触发格挡后降低150点",
+      "win_effect_range": "+900，每次格挡−450",
+      "short_desc": "临时提升格挡值",
+      "battle_desc_provenance": [
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "狮子防守": {
       "id": 92103,
@@ -1873,7 +1902,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "每回合开始时",
+      "battle_desc": "每回合开始格挡值+1000，格挡后效果消失；格挡策略对抗胜利后，每回合开始格挡值+3000，格挡后效果消失。",
+      "base_desc_range": "每回合开始时，格挡值提升400～1000点，触发格挡后效果消失",
+      "win_effect_range": "+1600～3000",
+      "short_desc": "临时提升大量格挡值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "全面戒备": {
       "id": 92104,
@@ -2011,7 +2050,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "触发格挡后",
+      "battle_desc": "触发格挡后，回复后台角色5%连携值；格挡策略对抗胜利后，触发格挡后，回复后台角色15%连携值。",
+      "base_desc_range": "触发格挡后，2、3号位角色各回复2%～5%连携值",
+      "win_effect_range": "8%～15%",
+      "short_desc": "2、3号位的角色各自回复连携值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "灵活走位": {
       "id": 92201,
@@ -2151,7 +2200,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "全队+5%闪避值；闪避策略对抗胜利后，全队+15%闪避值。",
+      "base_desc_range": "全队闪避值提升2%～5%",
+      "win_effect_range": "+8%～15%",
+      "short_desc": "提升少量闪避值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "摸头闪避": {
       "id": 92202,
@@ -2289,7 +2348,16 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "每回合开始时",
+      "battle_desc": "每回合开始时，闪避值临时提升300点，每次触发闪避后降低150点；对应策略对抗胜利后：+900，每次闪避−450（最低0）",
+      "base_desc_range": "每回合开始时，闪避值临时提升300点，每次触发闪避后降低150点",
+      "win_effect_range": "+900，每次闪避−450（最低0）",
+      "short_desc": "临时提升闪避值",
+      "battle_desc_provenance": [
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "无法选中": {
       "id": 92203,
@@ -2428,7 +2496,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "出战角色首次破防时",
+      "battle_desc": "出战角色首次破防时，闪避值+1000，闪避后效果消失；闪避策略对抗胜利后，出战角色首次破防时，闪避值+3000，闪避后效果消失。",
+      "base_desc_range": "出战角色首次破防时，闪避值提升400～1000点，触发闪避后效果消失",
+      "win_effect_range": "+1600～3000",
+      "short_desc": "临时提升大量闪避值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "自在极意": {
       "id": 92204,
@@ -2566,7 +2644,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "触发连携后",
+      "battle_desc": "触发连携后，全队+2%闪避值，最多提升30%；闪避策略对抗胜利后，触发连携后，全队+4.5%闪避值，最多提升100%。",
+      "base_desc_range": "触发连携后，全队闪避值提升0.8%～2%，最多提升12%～30%",
+      "win_effect_range": "+1.5%～4.5%（上限53.3%～100%）",
+      "short_desc": "提升少量闪避值可叠加",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "心眼": {
       "id": 92301,
@@ -2705,7 +2793,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "全队+5%会心值；会心策略对抗胜利后，全队+15%会心值。",
+      "base_desc_range": "全队会心值提升2%～5%",
+      "win_effect_range": "+8%～15%",
+      "short_desc": "提升少量会心值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "意念合一": {
       "id": 92302,
@@ -2842,7 +2940,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "触发闪避后",
+      "battle_desc": "触发闪避后，提升300点会心，会心后效果重置；会心策略对抗胜利后，触发闪避后，提升900点会心，会心后效果重置。",
+      "base_desc_range": "触发闪避后，会心值提升120～300点，触发会心后重置",
+      "win_effect_range": "+480～900",
+      "short_desc": "临时提升少量会心值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "会心一击": {
       "id": 92303,
@@ -2980,7 +3088,16 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "会心伤害提升6%～15%；对应策略对抗胜利后：+24%～45%",
+      "base_desc_range": "会心伤害提升6%～15%",
+      "win_effect_range": "+24%～45%",
+      "short_desc": "提升会心伤害",
+      "battle_desc_provenance": [
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "奖池叠加": {
       "id": 92304,
@@ -2992,7 +3109,7 @@
       ],
       "price_pt": 120,
       "star_cap": 20,
-      "inherit_cost": 6000,
+      "inherit_cost": 10000,
       "formula_known": true,
       "has_trait": true,
       "effect": "相邻每有1张会心卡：★+2",
@@ -3112,7 +3229,18 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "攻击被闪避后",
+      "battle_desc": "在攻击被闪避后提升全队50会心值，会心后重置；会心策略对抗胜利后，在攻击被闪避后提升全队50会心值，永久存在。",
+      "base_desc_range": "攻击被闪避后，全队会心值提升20～50点，触发会心后重置",
+      "win_effect_range": "+26～50，永久有效",
+      "short_desc": "提升少量会心值可叠加",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ],
+      "inherit_cost_source": "BV1n72MzdEZx @ 01:30 (right preview card '04')"
     },
     "痛击弱点": {
       "id": 92401,
@@ -3251,7 +3379,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "每次触发招式时",
+      "battle_desc": "每次技能降低对手5%格挡值，最多20%；破招策略对抗胜利后，每次技能降低对手15%格挡值，最多60%。",
+      "base_desc_range": "每次触发招式时，对手格挡值降低2%～5%，最多降低8%～20%",
+      "win_effect_range": "−8%～15%（最多32%～60%）",
+      "short_desc": "降低对手少量格挡值，可叠加",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "记仇": {
       "id": 92402,
@@ -3383,7 +3521,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "破招造成的同接伤害提升15%；破招策略对抗胜利后，破招造成的同接伤害提升50%。",
+      "base_desc_range": "破招造成的同接伤害提升6%～15%",
+      "win_effect_range": "+26.7%～50%",
+      "short_desc": "提升破招造成的同接伤害",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "磨刀石": {
       "id": 92403,
@@ -3522,7 +3670,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "每次触发招式时",
+      "battle_desc": "每次技能提升5%破招值，最多提升20%；破招策略对抗胜利后，每次技能提升15%破招值，最多提升60%。",
+      "base_desc_range": "每次触发招式时，破招值提升2%～5%，最多提升8%～20%",
+      "win_effect_range": "+8%～15%（上限32%～60%）",
+      "short_desc": "提升少量破招值可叠加",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "放手一搏": {
       "id": 92404,
@@ -3662,7 +3820,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "全队+5%破招值；破招策略对抗胜利后，全队+15%破招值。",
+      "base_desc_range": "全队破招值提升2%～5%",
+      "win_effect_range": "+8%～15%",
+      "short_desc": "提升少量破招值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "抱头蹲防": {
       "id": 93101,
@@ -3817,7 +3985,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "触发格挡后",
+      "battle_desc": "格挡时回复0.1行动值，最多回复0.6。格挡策略对抗胜利后，格挡时回复0.2行动值，最多回复1.2。",
+      "base_desc_range": "触发格挡后，回复0.1点行动值，累计回复上限为0.24～0.6点",
+      "win_effect_range": "0.20点（累计上限0.64～1.20点）",
+      "short_desc": "回复行动值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "心之壁": {
       "id": 93102,
@@ -3972,7 +4150,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "全队提升相当于爆点分数300%的格挡值；格挡策略对抗胜利后，全队提升相当于爆点分数1000%的格挡值。",
+      "base_desc_range": "全队提升相当于爆点分数120%～300%的格挡值",
+      "win_effect_range": "533.3%～1000%",
+      "short_desc": "按爆点分数提升全队格挡值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "同社情": {
       "id": 93103,
@@ -4127,7 +4315,16 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "每回合开始时",
+      "battle_desc": "每回合开始时，回复6.4%～16%同接；对应策略对抗胜利后：25.6%～48%",
+      "base_desc_range": "每回合开始时，回复6.4%～16%同接",
+      "win_effect_range": "25.6%～48%",
+      "short_desc": "回复同接",
+      "battle_desc_provenance": [
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "钓鱼": {
       "id": 93104,
@@ -4285,7 +4482,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "降低对手10%协同；格挡策略对抗胜利后，降低对手30%协同。",
+      "base_desc_range": "降低对手4%～10%协同",
+      "win_effect_range": "−16%～30%",
+      "short_desc": "降低对手协同",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "提前待机": {
       "id": 93105,
@@ -4441,7 +4648,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "触发格挡后",
+      "battle_desc": "触发格挡后，回复自身抗压上限的2%，每名角色整场战斗回复总量不超过抗压上限的20%。格挡策略对抗获胜后，单次回复提高至7.5%，每名角色整场战斗回复总量不超过抗压上限的60%。",
+      "base_desc_range": "触发格挡后，回复自身抗压上限的1%～2%，每名角色整场战斗回复总量不超过抗压上限的10%～20%",
+      "win_effect_range": "3%～7.5%（每人上限30%～60%）",
+      "short_desc": "回复自身抗压",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "逃跑路线": {
       "id": 93201,
@@ -4599,7 +4816,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "每回合开始时",
+      "battle_desc": "每回合开始闪避值+1000，触发3次闪避后效果消失；闪避策略对抗胜利后，每回合开始闪避值+2500，触发3次闪避后效果消失。",
+      "base_desc_range": "每回合开始时，闪避值提升400～1000点，本回合触发1～3次闪避后效果消失",
+      "win_effect_range": "+1500～2500，闪避1～3次后消失",
+      "short_desc": "临时提升大量闪避值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "掌控节奏": {
       "id": 93202,
@@ -4611,7 +4838,7 @@
       ],
       "price_pt": 240,
       "star_cap": 25,
-      "inherit_cost": 12000,
+      "inherit_cost": 25000,
       "formula_known": true,
       "has_trait": true,
       "effect": "相邻有角色：同行心得卡★+2 / 全队总感知每满800：同行闪避卡★+2",
@@ -4755,7 +4982,18 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "每回合开始时",
+      "battle_desc": "每回合开始+30点爆点进度；闪避策略对抗胜利后，每回合开始+80点爆点进度。",
+      "base_desc_range": "每回合开始时，增加15～30点爆点进度",
+      "win_effect_range": "+40～80点",
+      "short_desc": "提升爆点进度",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ],
+      "inherit_cost_source": "BV1n72MzdEZx @ 01:30"
     },
     "连吃带拿": {
       "id": 93203,
@@ -4912,7 +5150,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "触发闪避后",
+      "battle_desc": "闪避时回复0.1行动值，最多回复0.6。闪避策略对抗胜利后，闪避时回复0.2行动值，最多回复1.2。",
+      "base_desc_range": "触发闪避后，回复0.1点行动值，累计回复上限为0.24～0.6点",
+      "win_effect_range": "0.20点（累计上限0.64～1.20点）",
+      "short_desc": "回复行动值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "小巧思": {
       "id": 93204,
@@ -5070,7 +5318,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "每回合开始时",
+      "battle_desc": "每回合开始减少对手0.2行动值；闪避策略对抗胜利后，每回合开始减少对手0.6行动值。",
+      "base_desc_range": "每回合开始时，减少对手0.08～0.2点行动值",
+      "win_effect_range": "−0.32～0.60点",
+      "short_desc": "减少对手行动值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "贴贴": {
       "id": 93205,
@@ -5232,7 +5490,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "每回合开始时",
+      "battle_desc": "每回合开始时，2号位提升15%连携值；闪避策略对抗胜利后，每回合开始时，2号位提升50%连携值。",
+      "base_desc_range": "每回合开始时，2号位角色回复6%～15%连携值",
+      "win_effect_range": "26.7%～50%",
+      "short_desc": "2号位角色回复连携值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "讨口子王": {
       "id": 93206,
@@ -5389,7 +5657,16 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "每回合首次触发闪避后",
+      "battle_desc": "每回合首次触发闪避后，2、3号位角色各回复3%～7%连携值；对应策略对抗胜利后：15%～30%",
+      "base_desc_range": "每回合首次触发闪避后，2、3号位角色各回复3%～7%连携值",
+      "win_effect_range": "15%～30%",
+      "short_desc": "2、3号位的角色各自回复连携值",
+      "battle_desc_provenance": [
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "绝对专注": {
       "id": 93301,
@@ -5546,7 +5823,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "每次触发招式时",
+      "battle_desc": "每次技能提升5%会心值，最多提升30%；会心策略对抗胜利后，每次技能提升12%会心值，最多提升72%。",
+      "base_desc_range": "每次触发招式时，会心值提升2%～5%，最多提升12%～30%",
+      "win_effect_range": "+7%～12%（上限42%～72%）",
+      "short_desc": "提升少量会心值可叠加",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "高能时刻": {
       "id": 93302,
@@ -5702,7 +5989,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "全队协同增加15点。会心策略对抗胜利后，全队协同增加50点。",
+      "base_desc_range": "全队协同增加6～15点",
+      "win_effect_range": "+27～50点",
+      "short_desc": "增加全队协同",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "正面压制": {
       "id": 93303,
@@ -5714,7 +6011,7 @@
       ],
       "price_pt": 240,
       "star_cap": 25,
-      "inherit_cost": 12000,
+      "inherit_cost": 25000,
       "formula_known": true,
       "has_trait": true,
       "effect": "同行会心卡★+3 / 同行有其他会心卡：全盘会心卡★+1",
@@ -5857,7 +6154,18 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "触发会心后",
+      "battle_desc": "触发会心后降低对手全队闪避3%，最多降低15%；会心策略对抗胜利后，触发会心后降低对手全队闪避9%，最多降低45%。",
+      "base_desc_range": "触发会心后，对手全队闪避值降低1.2%～3%，最多降低6%～15%",
+      "win_effect_range": "−4.8%～9%（最多24%～45%）",
+      "short_desc": "降低对手少量闪避值，可叠加",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ],
+      "inherit_cost_source": "BV1n72MzdEZx @ 01:30 & BV18o2zz8EkY @ 02:56 (Lv.3=25000)"
     },
     "联动": {
       "id": 93304,
@@ -5869,7 +6177,7 @@
       ],
       "price_pt": 240,
       "star_cap": 25,
-      "inherit_cost": 12000,
+      "inherit_cost": 25000,
       "formula_known": true,
       "has_trait": true,
       "effect": "周围8格有会心卡：本卡及周围8格心得卡★+3 / 相邻有角色：本卡★+2",
@@ -6013,7 +6321,18 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "触发破招、格挡或闪避后",
+      "battle_desc": "触发破招、格挡、闪避后，提升400点会心，会心后效果重置；会心策略对抗胜利后，触发破招、格挡、闪避后，提升1200点会心，会心后效果重置。",
+      "base_desc_range": "触发破招、格挡或闪避后，会心值提升160～400点，触发会心后重置",
+      "win_effect_range": "+640～1200",
+      "short_desc": "临时提升会心值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ],
+      "inherit_cost_source": "BV1n72MzdEZx @ 01:30 & BV18o2zz8EkY @ 02:56 (Lv.3=25000)"
     },
     "先手必胜": {
       "id": 93305,
@@ -6025,7 +6344,7 @@
       ],
       "price_pt": 240,
       "star_cap": 25,
-      "inherit_cost": 12000,
+      "inherit_cost": 25000,
       "formula_known": true,
       "has_trait": true,
       "effect": "本卡★+3，同行其他会心卡★+2 / 相邻角色最高逻辑每满400：本卡★+2",
@@ -6168,7 +6487,18 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "使对手破防后",
+      "battle_desc": "使对手破防后回复0.3行动值，最多回复0.6。会心策略对抗胜利后，使对手破防后回复0.6行动值，最多回复1.2。",
+      "base_desc_range": "使对手破防后，每次最多回复0.3点行动值，累计回复上限为0.24～0.6点",
+      "win_effect_range": "每次最多0.60点（累计上限0.64～1.20点）",
+      "short_desc": "回复行动值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ],
+      "inherit_cost_source": "BV1n72MzdEZx @ 01:30"
     },
     "暴言": {
       "id": 93401,
@@ -6325,7 +6655,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "对手格挡值降低15%；破招策略对抗胜利后，对手格挡值降低50%。",
+      "base_desc_range": "对手格挡值降低6%～15%",
+      "win_effect_range": "−26.7%～50%",
+      "short_desc": "降低对手大量格挡值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "中门对狙": {
       "id": 93402,
@@ -6480,7 +6820,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "触发破招后",
+      "battle_desc": "破招时回复0.1行动值，最多回复0.6。破招策略对抗胜利后，破招时回复0.2行动值，最多回复1.2。",
+      "base_desc_range": "触发破招后，回复0.1点行动值，累计回复上限为0.24～0.6点",
+      "win_effect_range": "0.20点（累计上限0.64～1.20点）",
+      "short_desc": "回复行动值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "鲸落": {
       "id": 93403,
@@ -6492,7 +6842,7 @@
       ],
       "price_pt": 240,
       "star_cap": 25,
-      "inherit_cost": 12000,
+      "inherit_cost": 25000,
       "formula_known": true,
       "has_trait": true,
       "effect": "本卡及周围8格心得卡★+2 / 相邻角色最高感知每满500：本卡及周围8格破招卡★+1",
@@ -6635,7 +6985,18 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "对手同接高于我方时",
+      "battle_desc": "对手同接高于我方时，我方破招伤害提升30%；破招策略对抗胜利后，对手同接高于我方时，我方破招伤害提升90%。",
+      "base_desc_range": "对手同接高于我方时，我方破招伤害提升12%～30%",
+      "win_effect_range": "+48%～90%",
+      "short_desc": "大幅提升破招伤害",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ],
+      "inherit_cost_source": "BV1n72MzdEZx @ 01:30 (left preview card '02')"
     },
     "限流": {
       "id": 93404,
@@ -6793,7 +7154,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "对手所有恢复降低15%；破招策略对抗胜利后，对手所有恢复降低50%。",
+      "base_desc_range": "对手所有恢复降低6%～15%",
+      "win_effect_range": "−26.7%～50%",
+      "short_desc": "大幅降低对手的所有恢复效果",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "年功序列": {
       "id": 93405,
@@ -6805,7 +7176,7 @@
       ],
       "price_pt": 240,
       "star_cap": 25,
-      "inherit_cost": 12000,
+      "inherit_cost": 25000,
       "formula_known": true,
       "has_trait": true,
       "effect": "相邻有角色：全盘破招卡★+1 / 全队感知达到600：全盘心得卡★+1 / 全队感知达到1500：全盘心得卡★+1",
@@ -6956,7 +7327,18 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "每损失200点抗压",
+      "battle_desc": "每受到200抗压伤害，我方破招值提升1%，最多提升5%~13% / 每受到200抗压伤害，我方破招值提升1%，最多提升21%~40%",
+      "base_desc_range": "我方因受伤实际损失的抗压累计每满200点，我方破招值提升1%，最多提升5%～13%",
+      "win_effect_range": "每200点+1%（上限21%～40%）",
+      "short_desc": "提升全队破招值可叠加",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ],
+      "inherit_cost_source": "BV18o2zz8EkY @ 02:56"
     },
     "不内耗": {
       "id": 94101,
@@ -7112,7 +7494,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "全队抗压最大值提升20%；格挡策略对抗胜利后，抗压最大值提升50%并回满1号位角色的抗压。",
+      "base_desc_range": "全队抗压上限提升8%～20%",
+      "win_effect_range": "+28%～50%，首次胜出后为主战角色回复抗压（系数 53.3%～100%），再补满",
+      "short_desc": "提升抗压上限",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "受击反馈": {
       "id": 94102,
@@ -7267,7 +7659,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "触发格挡后",
+      "battle_desc": "触发格挡时，回复0.1点行动值，最多总回复1点；格挡策略对抗胜利后，触发格挡时，回复0.2点行动值，最多总回复3点。",
+      "base_desc_range": "触发格挡后，回复0.1点行动值，累计回复上限为0.4～1点",
+      "win_effect_range": "0.20点（累计上限1.60～3.00点）",
+      "short_desc": "回复行动值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "闪闪发光": {
       "id": 94201,
@@ -7422,7 +7824,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "释放核心招式后",
+      "battle_desc": "使用核心招式后回复0.5点行动值，最多总回复1点；闪避策略对抗胜利后，使用核心招式后回复1点行动值，最多总回复3点。",
+      "base_desc_range": "释放核心招式后，回复0.2～0.5点行动值，累计回复上限为0.4～1点",
+      "win_effect_range": "0.53～1.00点（累计上限1.60～3.00点）",
+      "short_desc": "回复行动值",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "加厚钢板": {
       "id": 94202,
@@ -7595,7 +8007,17 @@
         "atk_step": 1.1,
         "def_l1": 3.8,
         "def_step": 1.9
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "全队同接减伤提升10%；闪避策略对抗胜利后，全队同接减伤提升30%。",
+      "base_desc_range": "全队同接减伤提升4%～10%",
+      "win_effect_range": "+16%～30%",
+      "short_desc": "提升全队同接减伤",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "热血组合技": {
       "id": 94301,
@@ -7759,7 +8181,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "连携加成提升40%；会心策略对抗胜利后，连携加成提升100%。",
+      "base_desc_range": "连携加成提升16%～40%。",
+      "win_effect_range": "+60%～100%",
+      "short_desc": "提升连携加成",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "上嘴脸": {
       "id": 94302,
@@ -7917,7 +8349,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "触发连携后",
+      "battle_desc": "每次连携触发后，会心伤害累计提升5%；会心策略对抗胜利后，每次连携触发后，会心伤害累计提升15%。",
+      "base_desc_range": "触发连携后，会心伤害提升2%～5%",
+      "win_effect_range": "+8%～15%",
+      "short_desc": "提升少量会心伤害，可叠加",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "情绪雪崩": {
       "id": 94401,
@@ -8073,7 +8515,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "战斗开始时",
+      "battle_desc": "对手抗压最大值、同接最大值降低8%；破招策略对抗胜利后，对手抗压最大值、同接最大值降低25%。",
+      "base_desc_range": "对手抗压上限、同接上限降低3.2%～8%",
+      "win_effect_range": "−13.3%～25%",
+      "short_desc": "降低对手抗压上限、同接上限",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     },
     "战歌起": {
       "id": 94402,
@@ -8228,7 +8680,17 @@
         "atk_step": 1.5,
         "def_l1": 2.9,
         "def_step": 1.4
-      }
+      },
+      "battle_condition": "每回合开始时",
+      "battle_desc": "回合开始时，对手当前同接降低10%；破招策略对抗胜利后，回合开始时，对手当前同接降低27%。",
+      "base_desc_range": "每回合开始时，对手当前同接降低4%～10%",
+      "win_effect_range": "−17%～27%",
+      "short_desc": "降低对手当前同接",
+      "battle_desc_provenance": [
+        "zhangchole/virtualCircle-Helper src/data.js (MIT)",
+        "ToRuTyan/vcircle-corebox src/data.json traits (MIT)",
+        "UtsumiEr1c3/VCircle_optimizer cards.json (MIT)"
+      ]
     }
   },
   "card_star_rules": {
