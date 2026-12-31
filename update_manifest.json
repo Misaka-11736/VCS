@@ -1,12 +1,12 @@
 {
-  "version": "1.1.6",
+  "version": "1.1.7",
   "min_exe_version": "1.1.5",
-  "released_at": "2026-12-30T12:10:55+08:00",
-  "notes": "全面修复 v1.1.5 深度审查发现的核心问题：接入 RSA-2048 离线签名校验与单实例保护；修复商店价格/卡名/PT预算与 21:9/16:10/720p 全分辨率 OCR；重构确定性多起点芯盒求解器（《区域骑士》达 113★）；保护 SSR【奇迹杯】不被误卸并补齐 41 协议词条；直播要求图标精确识别；重构快速录入表单、滚动布局与 OBS 录屏位置记忆。",
+  "released_at": "2027-01-01T00:37:21+08:00",
+  "notes": "满月回二测实机数据大补完：补齐 58/58 卡图视觉指纹、46 张特质卡战斗词条、12 名实装选手队长技/1★–5★初始三维/战斗面板、LV.1–10 挑战等级与参赛记录样本；核验《合锋破阵》特性；修复芯盒 2×2 邻格位运算 Bug。",
   "release_url": "https://github.com/Misaka-11736/VCS/releases/latest",
   "files": {
     "store.py": {
-      "sha256": "156f69903387a7ade90db2800350fab96e6249d4a7b8141fcd82a4effa99ab84",
+      "sha256": "bda3f4f3c09bf7fc46145b413c9943f3c2f066a17723be3ab26ddc3959591691",
       "size": 34880
     },
     "ocr_engine.py": {
@@ -18,8 +18,8 @@
       "size": 90688
     },
     "corebox_solver.py": {
-      "sha256": "59a01aa0ba24f5dd2d260113ec1f0e0dda337ced6ff3ba59299f35378baa5377",
-      "size": 47209
+      "sha256": "47789df29533102d323f5d147b6a5d04aec23066d3ba3a37eccd8d498a856c47",
+      "size": 47434
     },
     "schedule_solver.py": {
       "sha256": "5cdf7c01ad8323f485e93e4aedcc7ab5f0dc9c196e8aa33908ed82e7fa847889",
@@ -30,17 +30,17 @@
       "size": 48443
     },
     "xuhuan_advisor.py": {
-      "sha256": "fc53d74e4e6d2502eae69700cc409ba791005e7b365b4155881ed03294c7ae66",
+      "sha256": "cc573c92093f6459f943d86615c28364d46513caff5b672609b1135c47fee81f",
       "size": 87631
     },
     "updater.py": {
-      "sha256": "843fe6df96d401f7a4d194ac422e3e8a39559a28e16fdd83178e555318777952",
+      "sha256": "378ce228023d76503454a871f54407e3c66a041ae2bc28070e02c6eeb97ab1b3",
       "size": 30684
     },
     "gamedata.json": {
-      "sha256": "fb7207cad4dca929ac06f018bf0bb7e4fe65edc9426c47b2d4bc5fd758c078c3",
-      "size": 262892
+      "sha256": "94e86ace3d2d36ec519245dd6b62fb70900932cbed06ae6b59fd277d497320fb",
+      "size": 340840
     }
   },
-  "signature": "DoFGqpmEcNDGgMHmXMF0m72w2iiZCRFjXWcE8B1Hj81ZQdTV0u/O51yEqHf88BRmPoyHGoPhVsWfb76O5TLlmyDrGOODgX+RFpSqx9IyJUl+I56md2gqaJSWVqQjQ7IlU9OLvG4ggnPxZAyi7uTGsjX2o/FLDr+8on7AqKOD4hJK6Q8Oy6myHb8jA3IVyFgX8aNVmTraZMSYVqhic3qa59b/stgscLRVF7Twggdor9npywN5ydG4+x+cPVss5opqkE1BQ51H/KOOLmuF+lVpwQToHB2J0CPhVToDpN3kcVW+GVaSwQyaEbok43JDKIwOv2mlhdsDLHy6YMnysasToA=="
+  "signature": "Nz+BLtF/ySYeDQzVD9DMe9WCcs7bHvz+jVitobPumG2VYu2TkVsYtcF2KzP/GtVZwTC9NcjbdSWgfS7vOgGnjNGMBljUeUMTJN4d/T+R7qLFDyvUud4cfEF9Gg73mNaabCLtTHkOvgeBmwJPuHffIgu39vKfizjX+kXByMFcwJjvcQmmoq0QXDoPs0BT7uJtybZhpWK4lpSt2yIi6HckaBFolRuas7zvZWnHienq0SDLm/IopZAa2i0s36FHZmG5x1l80Riuj8wE4q69KyYsxyjZebkTUftCRI0dj6PIqgRdj66jB+zdYMGhlgx6yjfjGs6S+9WkAsmrzG0GbuFtew=="
 }
