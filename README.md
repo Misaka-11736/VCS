@@ -1,4 +1,4 @@
-# VCS v1.1.8 (Virtual Cue System)
+# VCS v1.1.9 (Virtual Cue System)
 
 《虚环》「满月回」PC 无边框窗口下的纯视觉只读悬浮窗导播台：**纯本地 CPU 离线推理（零 API Key / 零内存读取 / 零注入 / 零模拟点击）、RSA-2048 离线签名校验的国内多源 OTA 自动热更新、`gamedata.json` 单一数据源、后台帧差自动同步（`F8 自动` / `F9 快照`）、6×6 芯盒求解器与日程/协议辅助决策**。
 

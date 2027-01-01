@@ -1,21 +1,21 @@
 {
-  "version": "1.1.8",
+  "version": "1.1.9",
   "min_exe_version": "1.1.5",
-  "released_at": "2027-01-01T01:06:31+08:00",
-  "notes": "实机录像全量回放校准：修复日程界面偶发误判芯盒商店、直播才艺要求键名映射、协议仓库等级识别与队长技词条保护",
+  "released_at": "2027-01-01T13:47:09+08:00",
+  "notes": "跨玩家个人档案v1.1.9：新增首次建档向导与启动/赛后校准询问，实机适配选人页星级好感与四维才艺直读、协议无限扩容与星级识别、聚光灯++及21:9纯窗口芯盒定位",
   "release_url": "https://github.com/Misaka-11736/VCS/releases/latest",
   "files": {
     "store.py": {
-      "sha256": "09b6de91331d236a080d2b63de8b4a2eb69d1479f0f0612195bd23604d326c1f",
-      "size": 35013
+      "sha256": "5181da4818cf70b8fd3c46c4485025e2b35b3ad601bf2d4ead9c3e991fb37ce8",
+      "size": 49027
     },
     "ocr_engine.py": {
       "sha256": "9c9ef6f6f479c990eff0b3bafb8f6021729386efcf10686f25f31d9ceec72114",
       "size": 8005
     },
     "vision_ocr.py": {
-      "sha256": "5c8fe0a019a852fac893af8a8abab3480b5df3d85662c56bf6a2c5686c9b9370",
-      "size": 93377
+      "sha256": "d4862e649a2c366434ae23bc75f89c45c7a69ba0046d046b8c42910f31649337",
+      "size": 109378
     },
     "corebox_solver.py": {
       "sha256": "47789df29533102d323f5d147b6a5d04aec23066d3ba3a37eccd8d498a856c47",
@@ -26,21 +26,21 @@
       "size": 32713
     },
     "solver.py": {
-      "sha256": "4cdcb3af0287f16fd289e3c044f6f7e7d5eeea931e7a140f26685a8da67f1660",
-      "size": 50361
+      "sha256": "d94cc43da7ffc9e43a483858ae4a0d06ac7b4b72da9b8f60b22a68a682954034",
+      "size": 66131
     },
     "xuhuan_advisor.py": {
-      "sha256": "33859910cf589e41f7ff2e3a48320813930e98a0884c0238a23dcf8d9e7f565e",
-      "size": 87631
+      "sha256": "8d503c55574fc6c4269bdbc68547b95b666a0c39d9f43b185d165ee27b057963",
+      "size": 95723
     },
     "updater.py": {
-      "sha256": "396cda0c5448257a6521a0f402f2c4e4850d59da31a52f09bcf3aee9c7dd0674",
+      "sha256": "b026ab51e8edecac3287873d720e93c78ad157f5eaec8da3b8d2054993e22a0c",
       "size": 30684
     },
     "gamedata.json": {
-      "sha256": "f6ea263c556044b46f7dacddc79f8dc0c8bf12db91d577e5a91d334062a50710",
-      "size": 340840
+      "sha256": "98d752ac8bb09995cfd36cc5e58538b6b1687aa0e24af51797a21b0842c16c62",
+      "size": 341569
     }
   },
-  "signature": "ZFZ9hU+rGGDnp9rFKF4/SOyBVy44sVeD/dmvHNnn1Th8J6G9AnDyF04sk4f4RL9JdQ7vdtclXOinZr7LPhpI0UKOVlyc0CPNXTnHBSc11P/Tsg9z2MIZ7+9GblNSKQzO8eCXpC7yo8nes4d/yYKab13V/cbwy+akpnd9RkSqGcP9q+7qZDVUo5Yp/Pz6UiJdHCnPEuv6Emdl/c+Gs8hXrqXctjNDCMIlcM+fF7uja7pH/Xm0Z5LOPOdxYQ0jCwGqik6/sasQufiumFFxFPNQgJ82166tG31Ps2ZhzI4Dt6++X6lHPqUDdzoEM1rCdlYkhoW0HD5tneusTHqJNmdxaQ=="
+  "signature": "UFsMvgbqrTo208wcq+Qvb6CS4kGn0n/TNs7cRPy/6Zjc3auZExrWdxQ97TBOF3b/Qlg0jk3L7/1Fs7bg0fh5dCyd+UfRlLZGj1/Z/iRmyPNo1ZvhRjM4TkrdbosVa4NDAo9XKLl0DHLbwXNFF9goEpMZSr2Njxo+y2tkhWnS4Y46uBnN0VEyrXpw7e+feTR3f2OcfJkKAxbBB2LTqo/Oebvh57nyPsWplZD37YXqhyEBrsEvIlj57mkMR5eJ34iDaYezWbHMvNY9DjONGJKAFTN8R0b0Kg7wB4XD2QyKbo8BKFKRNHMaxswd9ZMC+M8lndEtfYoTe0pmvxBg+Jz1fQ=="
 }
