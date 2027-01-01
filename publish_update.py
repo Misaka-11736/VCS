@@ -495,6 +495,7 @@ def _run_git(args: list[str]) -> str:
 def _assert_no_private_staged() -> None:
     forbidden = (
         "config.json",
+        "account_profile.json",
         "current_run.json",
         "ui_prefs.json",
         "last_scan_debug.json",
@@ -515,6 +516,8 @@ def _snapshot_files(paths: list[str]) -> dict[str, bytes | None]:
     snap: dict[str, bytes | None] = {}
     for rel in paths:
         fp = os.path.join(ROOT, rel)
+        if os.path.isdir(fp):
+            continue
         if os.path.isfile(fp):
             with open(fp, "rb") as f:
                 snap[rel] = f.read()
@@ -526,6 +529,8 @@ def _snapshot_files(paths: list[str]) -> dict[str, bytes | None]:
 def _restore_files(snap: dict[str, bytes | None]) -> None:
     for rel, content in snap.items():
         fp = os.path.join(ROOT, rel)
+        if os.path.isdir(fp):
+            continue
         if content is None:
             if os.path.exists(fp):
                 os.unlink(fp)
@@ -535,15 +540,16 @@ def _restore_files(snap: dict[str, bytes | None]) -> None:
 
 
 def _try_gh_release(ver: str, notes_path: str, zip_path: str = "") -> None:
-    if not shutil.which("gh"):
+    gh_bin = shutil.which("gh")
+    if not gh_bin:
         print(f"[INFO] 未检测到 gh CLI，请手动将 {os.path.basename(notes_path)} 内容填入 GitHub Release v{ver}。")
         return
     tag = f"v{ver}"
-    view = subprocess.run(["gh", "release", "view", tag], cwd=ROOT, capture_output=True)
+    view = subprocess.run([gh_bin, "release", "view", tag], cwd=ROOT, capture_output=True)
     if view.returncode == 0:
-        cmd = ["gh", "release", "edit", tag, "--title", f"VCS {tag}", "--notes-file", notes_path]
+        cmd = [gh_bin, "release", "edit", tag, "--title", f"VCS {tag}", "--notes-file", notes_path]
     else:
-        cmd = ["gh", "release", "create", tag, "--title", f"VCS {tag}", "--notes-file", notes_path]
+        cmd = [gh_bin, "release", "create", tag, "--title", f"VCS {tag}", "--notes-file", notes_path]
         if zip_path and os.path.isfile(zip_path):
             cmd.append(zip_path)
     res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
