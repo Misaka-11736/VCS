@@ -908,7 +908,21 @@
             30
           ]
         }
-      ]
+      ],
+      "main_by_level": {
+        "10": {
+          "text": "开局获得芯盒：聚光灯",
+          "modifiers": {
+            "grant_core_box": "聚光灯"
+          }
+        },
+        "20": {
+          "text": "开局获得芯盒：聚光灯++",
+          "modifiers": {
+            "grant_core_box": "聚光灯"
+          }
+        }
+      }
     },
     "神之一手": {
       "card_id": 1204000005,
@@ -1082,7 +1096,21 @@
             43
           ]
         }
-      ]
+      ],
+      "main_by_level": {
+        "10": {
+          "text": "过天时获得额外情报",
+          "modifiers": {
+            "extra_intel_prob": true
+          }
+        },
+        "20": {
+          "text": "过天时获得额外3条情报",
+          "modifiers": {
+            "extra_intel_prob": true
+          }
+        }
+      }
     },
     "反方向的钟": {
       "card_id": 1204000006,
@@ -2431,7 +2459,23 @@
             30
           ]
         }
-      ]
+      ],
+      "main_by_level": {
+        "10": {
+          "text": "有概率可安排队员额外日程“约会”（恢复15压力）",
+          "modifiers": {
+            "has_date": true,
+            "date_stress_heal": 15
+          }
+        },
+        "20": {
+          "text": "有概率可安排队员额外日程“约会”（恢复20压力）",
+          "modifiers": {
+            "has_date": true,
+            "date_stress_heal": 20
+          }
+        }
+      }
     },
     "悟道": {
       "card_id": 1204000014,

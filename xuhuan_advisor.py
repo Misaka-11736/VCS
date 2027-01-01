@@ -11,10 +11,11 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QGridLa
     QSpinBox, QSystemTrayIcon, QVBoxLayout, QWidget)
 from ocr_engine import is_ocr_ready, warmup_ocr_async
 import solver as _solver
-from solver import auto_harvest_gamedata, solve_tactics
+from solver import auto_harvest_gamedata, auto_harvest_profile, solve_tactics
 import store as _store
-from store import (APP_VERSION, RUN_STATE_META, app_dir, apply_run_patch, get_display_pills,
-    load_current_run, load_gamedata, reset_current_run, resource_path, save_current_run, save_gamedata, upsert_gamedata)
+from store import (APP_VERSION, RUN_STATE_META, app_dir, apply_profile_to_gamedata, apply_run_patch,
+    check_protocol_equip_sync, get_display_pills, load_account_profile, load_current_run, load_gamedata,
+    reset_current_run, resource_path, save_current_run, save_gamedata, upsert_account_profile, upsert_gamedata)
 from updater import apply_full_zip_or_open, apply_hotpatch, bundled_exe_version, check_for_update, clear_boot_guard, spawn_relaunch
 from vision_ocr import extract_screen_state, normalize_game_viewport
 HUD_W, MINI_W, MINI_H, CW, LEFT_X, TOP_Y, RIGHT_M, CLAMP_M, CHAMFER = 398, 196, 32, 376, 145, 10, 14, 4, 10.0
@@ -57,7 +58,8 @@ _APP_QSS = ("QComboBox,QLineEdit,QSpinBox,QListWidget{background:#131826;color:#
             "QComboBox QAbstractItemView,QMenu{background:#0D101A;color:#EEF2FF;}QScrollArea{background:#0B101D;border:1px solid rgba(0,240,255,65);}"
             "QMenu{border:1px solid #00F0FF;padding:4px;font-size:12px;}QMenu::item{padding:5px 18px;}QMenu::item:selected{background:rgba(0,240,255,45);}"
             + _SCROLL_QSS)
-state_lock, state_epoch, gamedata, current_run = threading.Lock(), 0, {}, {}
+state_lock, state_epoch, gamedata, current_run, account_profile = threading.Lock(), 0, {}, {}, {}
+_profile_gate = {"mode": "normal"}
 busy, auto_enabled, modal_open, obs_capture_mode = False, True, False, False
 _overlay_screen_rect: tuple[int, int, int, int] | None = None
 _last_capture_viewport, _last_render_sig, _U32 = {}, None, None
@@ -387,6 +389,7 @@ class Bridge(QObject):
     state_changed, done, quit_sig = Signal(dict), Signal(), Signal()
     update_found_sig = Signal(dict)
     update_done_sig = Signal(bool, str, str)
+    profile_done_sig = Signal()
 class _DragMixin:
     def _on_drag_finished(self) -> None:
         return None
@@ -861,6 +864,37 @@ class CoreBoxBoardWidget(QWidget):
                     badge_rc = QRectF(rc.right() - 21, rc.y() + 4, 17, 15)
                     _drect(p, badge_rc, QColor(s_bg), s_bd, 1.0)
                     _dtxt(p, badge_rc, _STYLE_CHAR.get(st_attr, st_attr[:1]), "#FFF", 8)
+def _format_profile_summary_lines(prof: dict, db: dict) -> list[str]:
+    eq = list((prof or {}).get("equipped_protocols") or ())
+    pm = (prof or {}).get("protocols") or {}
+    used = int((prof or {}).get("used_protocol_cap") or 0)
+    mx = int((prof or {}).get("max_protocol_cap") or 0)
+    cap_s = f"{used}/{mx}P" if mx > 0 else (f"{used}P" if used > 0 else "容量待扫")
+    if eq:
+        parts = []
+        for pn in eq[:4]:
+            pd = pm.get(pn) or {}
+            lv = int(pd.get("level") or 0)
+            st = int(pd.get("stars") or 1)
+            parts.append(f"{pn} " + (f"LV.{lv}" if lv > 0 else "待扫") + f"·★{st}")
+        l1 = f"▸ 默认协议 ({cap_s})：" + " + ".join(parts)
+    else:
+        l1 = f"▸ 默认协议 ({cap_s})：暂未录入"
+    ch = (prof or {}).get("characters") or {}
+    if ch:
+        cparts = []
+        for cn, cv in list(ch.items())[:4]:
+            st = int((cv or {}).get("stars") or 0)
+            af = (cv or {}).get("affection")
+            tag = f"{_short_char_name(cn, db)}" + (f"{st}★" if st > 0 else "") + (f"·好感{af}" if af is not None else "")
+            cparts.append(tag)
+        more = f" 等{len(ch)}人" if len(ch) > 4 else ""
+        l2 = f"▸ 已录选手 ({len(ch)}人)：{' / '.join(cparts)}{more}"
+    else:
+        l2 = "▸ 已录选手：暂未录入（选人页/团队看板自动同步）"
+    return [l1, l2, "▸ 刚打完关卡协议升级/换装，或角色升星/升好感了吗？"]
+
+
 class Overlay(_DragMixin, QWidget):
     def __init__(self, on_close, on_reset, on_edit, on_clear, on_auto, on_tut, on_update=None, on_prefs_change=None) -> None:
         super().__init__()
@@ -902,9 +936,19 @@ class Overlay(_DragMixin, QWidget):
         self.scroll_area.setFixedWidth(CW)
         self.scroll_area.viewport().setAutoFillBackground(False)
         self.scroll_area.setWidget(self.label)
+        self.prompt_bar = QWidget(self.body)
+        self.prompt_cb_primary = None
+        self.prompt_cb_secondary = None
+        self.prompt_primary_btn = _btn("", lambda: self.prompt_cb_primary() if callable(self.prompt_cb_primary) else None, _CY, (182, 24))
+        self.prompt_secondary_btn = _btn("", lambda: self.prompt_cb_secondary() if callable(self.prompt_cb_secondary) else None, _GR, (124, 24))
+        for _pb in (self.prompt_primary_btn, self.prompt_secondary_btn):
+            _pb.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            _pb.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        _lay(QHBoxLayout, self.prompt_bar, (0, 2, 0, 2), 6, (self.prompt_primary_btn, self.prompt_secondary_btn))
+        self.prompt_bar.setVisible(False)
         self.footer = _lbl('<span style="color:#94A3B8;font:10px Consolas;">[F8]自动 [F9]快照 [F10]隐身 [F11]折叠</span>',
                              "border-top:1px solid rgba(100,116,139,65);padding-top:4px;")
-        _lay(QVBoxLayout, self.body, (0, 4, 0, 0), 5, (self.drawer, self.board_widget, self.scroll_area, self.footer))
+        _lay(QVBoxLayout, self.body, (0, 4, 0, 0), 5, (self.drawer, self.board_widget, self.scroll_area, self.prompt_bar, self.footer))
         _lay(QVBoxLayout, self, (12, 7, 10, 8), 3, (self.header, self.body))
         self._tm = QTimer(self)
         self._tm.timeout.connect(self._tick)
@@ -963,6 +1007,10 @@ class Overlay(_DragMixin, QWidget):
             if self.board_widget.isVisible():
                 vis_body_items += 1
                 extra_h += self.board_widget.height()
+            if self.prompt_bar.isVisible():
+                vis_body_items += 1
+                self.prompt_bar.layout().activate()
+                extra_h += max(self.prompt_bar.sizeHint().height(), 28)
             body_margins_v = 4
             overhead_h = (
                 outer_m[1] + outer_m[3] + outer_sp
@@ -1032,6 +1080,21 @@ class Overlay(_DragMixin, QWidget):
     def set_banner(self, scene: str, lines: list[str]) -> None:
         self.board_widget.set_layout_data(None)
         self.label.setText(format_result_html(scene, lines, [], None, self.mode))
+        self._sync()
+    def set_prompt_bar(self, visible: bool, primary_text: str = "", secondary_text: str = "", on_primary=None, on_secondary=None) -> None:
+        if not visible:
+            self.prompt_cb_primary = None
+            self.prompt_cb_secondary = None
+            self.prompt_bar.setVisible(False)
+            self._sync()
+            return
+        self.prompt_cb_primary = on_primary
+        self.prompt_cb_secondary = on_secondary
+        self.prompt_primary_btn.setText(primary_text)
+        self.prompt_primary_btn.setVisible(bool(primary_text))
+        self.prompt_secondary_btn.setText(secondary_text)
+        self.prompt_secondary_btn.setVisible(bool(secondary_text))
+        self.prompt_bar.setVisible(True)
         self._sync()
     def set_result(self, res: dict) -> None:
         global _auto_collapsed_active
@@ -1174,7 +1237,9 @@ def solve_local(mode: str, bridge: Bridge, is_auto: bool = False) -> None:
     try:
         if not is_ocr_ready(): return None if is_auto else bridge.banner_sig.emit("本地OCR未就绪", ["请检查 models/ 下 PP-OCRv5 ONNX 模型。"])
         t0, img, vp = time.perf_counter(), grab_game_image(), dict(_last_capture_viewport)
-        with state_lock: ep, rs, ds = state_epoch, copy.deepcopy(current_run), copy.deepcopy(gamedata)
+        with state_lock:
+            ep, rs, ds, ps_snap = state_epoch, copy.deepcopy(current_run), copy.deepcopy(gamedata), copy.deepcopy(account_profile)
+            gmode = _profile_gate["mode"]
         ent = dict(ds, skip_avatar_talents=len(rs.get("member_talents") or {}) >= 4)
         hud_rects = _overlay_norm_hud_rects(vp)
         try:
@@ -1188,16 +1253,38 @@ def solve_local(mode: str, bridge: Bridge, is_auto: bool = False) -> None:
                 with state_lock:
                     gamedata.clear()
                     gamedata.update(load_gamedata())
+                    apply_profile_to_gamedata(gamedata, account_profile)
                     ds, pl = copy.deepcopy(gamedata), get_display_pills(current_run, gamedata)
                 bridge.state_changed.emit(pl)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             print(f"[harvest] ignored error: {exc}", file=sys.stderr)
+        prof_auto_done = False
+        try:
+            is_cal = (gmode == "calibrate")
+            pp = auto_harvest_profile(st, ds, ps_snap, calibration_mode=is_cal)
+            if pp:
+                new_prof, plabels = upsert_account_profile(pp, ds, calibration_reset_eq=is_cal)
+                with state_lock:
+                    account_profile.clear()
+                    account_profile.update(new_prof)
+                    apply_profile_to_gamedata(gamedata, account_profile)
+                    ds, pl = copy.deepcopy(gamedata), get_display_pills(current_run, gamedata)
+                    if gmode in ("wizard", "calibrate") and st.get("scene") == "PROTOCOL_EQUIP" and check_protocol_equip_sync(account_profile)["complete"]:
+                        _profile_gate["mode"] = "normal"
+                        prof_auto_done = True
+                if plabels:
+                    hv.extend(plabels)
+                    bridge.state_changed.emit(pl)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            print(f"[profile] ignored error: {exc}", file=sys.stderr)
         res, ms = solve_tactics(st, ds, rs, mode="auto"), (time.perf_counter() - t0) * 1000.0
         if not isinstance(res, dict): return
         sc, ti = str(res.get("scene") or "").strip(), str(res.get("title") or res.get("scene") or "战术建议").strip()
         lines = [str(x).strip() for x in (res.get("lines") or []) if str(x).strip()]
         gl = [str(x).rstrip("\r\n") for x in (res.get("grid_lines") or []) if str(x).strip()]
         if cs := [h.split(":", 1)[1] for h in hv if h.startswith("心得卡:")]: lines.append("【已记新卡】" + "、".join(cs))
+        if prof_auto_done:
+            bridge.profile_done_sig.emit()
         if should_write_scan_debug(is_auto):
             try:
                 dbg = {"scene": sc, "viewport": vp, "elapsed_ms": round(ms, 1), "lines": lines, "grid_lines": gl, "top_bar": st.get("top_bar"), "harvested": hv}
@@ -1250,7 +1337,7 @@ def auto_watch_loop(bridge: Bridge, ov) -> None:
     prev, last_ana, last_scan, last_clk, st_t, un_t, init = None, None, 0.0, 0.0, 0, 0, False
     while not _stop_event.is_set():
         time.sleep(0.15)
-        if not auto_enabled or not ov.isVisible() or busy or modal_open or not is_ocr_ready():
+        if not auto_enabled or not ov.isVisible() or busy or modal_open or _profile_gate["mode"] == "ask" or not is_ocr_ready():
             st_t = 0
             continue
         gh = find_game_hwnd()
@@ -1338,6 +1425,9 @@ def main() -> None:
     with state_lock:
         gamedata.clear()
         gamedata.update(load_gamedata())
+        account_profile.clear()
+        account_profile.update(load_account_profile(gamedata))
+        apply_profile_to_gamedata(gamedata, account_profile)
         current_run.clear()
         current_run.update(load_current_run())
         init_p = get_display_pills(current_run, gamedata)
@@ -1414,6 +1504,69 @@ def main() -> None:
             sn = get_display_pills(current_run, gamedata)
         ov.update_state_view(sn)
 
+    def _finish_profile_gate(mark_wizard_done: bool = False) -> None:
+        global _last_render_sig
+        with state_lock:
+            _profile_gate["mode"] = "normal"
+            if mark_wizard_done and not account_profile.get("wizard_completed"):
+                new_p, _ = upsert_account_profile({"wizard_completed": True}, gamedata)
+                account_profile.clear()
+                account_profile.update(new_p)
+            _last_render_sig = None
+        ov.set_prompt_bar(False)
+        _force_auto_rescan.set()
+        ov.set_banner(*_banner("startup_banner"))
+
+    def _enter_profile_calibrate() -> None:
+        with state_lock:
+            _profile_gate["mode"] = "calibrate"
+        ov.set_prompt_bar(
+            True,
+            "✓ 校准完成，开始开打",
+            "暂跳过",
+            lambda: _finish_profile_gate(mark_wizard_done=True),
+            lambda: _finish_profile_gate(mark_wizard_done=False),
+        )
+        ov.set_banner(
+            "账号档案校准 · 请打开协议装配页",
+            [
+                "▸ 第1步：打开游戏【成长之路 → 协议 → 可装备协议技能】，把已装备或升级过的协议点一下刷新等级与总容量",
+                "▸ 第2步：角色升星/好感无需逐个去大厅翻，进【选人界面】或【团队看板】露面自动热更新！",
+            ],
+        )
+
+    def _enter_profile_wizard() -> None:
+        with state_lock:
+            _profile_gate["mode"] = "wizard"
+        ov.set_prompt_bar(
+            True,
+            "✓ 已扫完，进入自动领航",
+            "暂跳过",
+            lambda: _finish_profile_gate(mark_wizard_done=True),
+            lambda: _finish_profile_gate(mark_wizard_done=False),
+        )
+        ov.set_banner(
+            "首次使用 · 30秒建立专属账号档案",
+            [
+                "▸ 第1步：请打开游戏【协议技能装备详情 / 可装备协议技能】，点选左侧标「已装备」的协议同步等级与总容量",
+                "▸ 第2步：开局在【选人界面】（或局内【团队看板】）露面即自动录入角色星级、好感与四维才艺",
+            ],
+        )
+
+    def _enter_profile_ask() -> None:
+        with state_lock:
+            _profile_gate["mode"] = "ask"
+            psnap = copy.deepcopy(account_profile)
+            dsnap = copy.deepcopy(gamedata)
+        ov.set_prompt_bar(
+            True,
+            "⚡ 有更新，去校准",
+            "✓ 无变化，直接开打",
+            _enter_profile_calibrate,
+            lambda: _finish_profile_gate(mark_wizard_done=True),
+        )
+        ov.set_banner("账号档案核对 · 是否有成长更新？", _format_profile_summary_lines(psnap, dsnap))
+
     def on_reset() -> None:
         global state_epoch, _last_render_sig
         with state_lock:
@@ -1424,7 +1577,10 @@ def main() -> None:
             sn = get_display_pills(current_run, gamedata)
         _force_auto_rescan.set()
         ov.update_state_view(sn)
-        ov.set_banner(*_banner("reset_banner"))
+        if account_profile.get("wizard_completed"):
+            _enter_profile_ask()
+        else:
+            _enter_profile_wizard()
 
     def on_auto() -> None:
         global auto_enabled
@@ -1583,13 +1739,15 @@ def main() -> None:
     for sg, sl in ((br.result_sig, ov.set_result), (br.banner_sig, ov.set_banner), (br.state_changed, ov.update_state_view),
                    (br.auto_collapse_sig, ov.set_auto_collapsed), (br.done, lambda: ov.set_loading(False)), (br.trigger, on_trig),
                    (br.toggle_auto, on_auto), (br.toggle, on_tog), (br.collapse_sig, ov.toggle_collapse), (br.quit_sig, quit_app),
-                   (br.update_found_sig, ov.set_update_available), (br.update_done_sig, on_update_done)):
+                   (br.update_found_sig, ov.set_update_available), (br.update_done_sig, on_update_done),
+                   (br.profile_done_sig, lambda: ov.set_prompt_bar(False))):
         sg.connect(sl)
 
     mn, tray = QMenu(), QSystemTrayIcon(ic, app)
     tray.setToolTip(f"VCS v{APP_VERSION}（本地离线·自动更新）")
-    for lb, sl in (("显示/隐藏悬浮窗", on_tog), ("傻瓜版使用教程", on_tut), ("新开一局(清空底牌)", on_reset),
-                   ("检查更新 / 立即更新", lambda: on_check_update(True)), ("打开运行目录", lambda: os.startfile(app_dir()))):
+    for lb, sl in (("显示/隐藏悬浮窗", on_tog), ("校准账号档案(协议/星级)", _enter_profile_calibrate), ("傻瓜版使用教程", on_tut),
+                   ("新开一局(清空底牌)", on_reset), ("检查更新 / 立即更新", lambda: on_check_update(True)),
+                   ("打开运行目录", lambda: os.startfile(app_dir()))):
         mn.addAction(a := QAction(lb, mn))
         a.triggered.connect(sl)
     mn.addAction(au := _cfg(QAction("启动时自动检查更新", mn), setCheckable=True, setChecked=bool(gamedata.get("auto_check_update", True))))
@@ -1625,6 +1783,10 @@ def main() -> None:
             QTimer.singleShot(800, _maybe_clear_boot_guard)
 
     QTimer.singleShot(1500, _maybe_clear_boot_guard)
+    if account_profile.get("wizard_completed"):
+        _enter_profile_ask()
+    else:
+        _enter_profile_wizard()
     if bool(gamedata.get("auto_check_update", True)):
         QTimer.singleShot(1800, lambda: on_check_update(False))
     failed_hotkeys: list[str] = []

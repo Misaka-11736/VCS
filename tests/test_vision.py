@@ -253,7 +253,8 @@ class TestVisionGolden(unittest.TestCase):
         self.assertEqual(tb["captain_buff"]["name"], "大厂人脉")
         self.assertEqual(len(tb["members"]), 4)
         self.assertEqual(tb["members"][0]["will"], 261)
-        self.assertEqual(tb["members"][0]["stress"], 15)
+        self.assertIsNone(tb["members"][0]["stress"])
+        self.assertEqual(tb["members"][0]["affection"], 15)
 
     @unittest.skipUnless(os.path.isfile(_fr_path("v121820", "v121820_003s.jpg")), "frame missing")
     def test_v09_record_occluded_not_team_board(self):

@@ -108,6 +108,7 @@ def merge_user_gamedata(factory_db: dict[str, Any], user_db: dict[str, Any]) -> 
         merged["auto_check_update"] = udb["auto_check_update"]
     return _clean_db(merged)
 GAMEDATA_PATH, CURRENT_RUN_PATH = os.path.join(app_dir(), "gamedata.json"), os.path.join(app_dir(), "current_run.json")
+ACCOUNT_PROFILE_PATH = os.path.join(app_dir(), "account_profile.json")
 def _s(v: Any) -> str: return re.sub(r"\s+", " ", v).strip() if isinstance(v, str) else ""
 def _d(v: Any) -> dict[str, Any]: return v if isinstance(v, dict) else {}
 def _l(v: Any) -> list[Any]: return v if isinstance(v, list) else []
@@ -514,6 +515,275 @@ def reset_current_run() -> dict[str, Any]:
         save_current_run(fresh)
         return fresh
 
+def empty_account_profile() -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "wizard_completed": False,
+        "max_protocol_cap": 0,
+        "used_protocol_cap": 0,
+        "equipped_protocols": [],
+        "protocols": {},
+        "characters": {},
+    }
+
+def _normalize_account_profile(raw: Any, db: dict[str, Any] | None = None) -> dict[str, Any]:
+    prof, src, wl = empty_account_profile(), _d(raw), _official(db)
+    if not src:
+        return prof
+    prof["schema_version"] = 1
+    prof["wizard_completed"] = bool(src.get("wizard_completed"))
+    if _n(src.get("max_protocol_cap")) and int(src["max_protocol_cap"]) >= 0:
+        prof["max_protocol_cap"] = int(src["max_protocol_cap"])
+    if _n(src.get("used_protocol_cap")) and int(src["used_protocol_cap"]) >= 0:
+        prof["used_protocol_cap"] = int(src["used_protocol_cap"])
+    prof["equipped_protocols"] = _sanitize_protos(src.get("equipped_protocols"), db)
+    p_out: dict[str, dict[str, int]] = {}
+    for pk, pv in _d(src.get("protocols")).items():
+        pn = _s(pk)
+        if not pn or not isinstance(pv, dict) or (wl and pn not in wl):
+            continue
+        ent: dict[str, int] = {}
+        if _n(pv.get("level")) and int(pv["level"]) > 0:
+            ent["level"] = max(1, min(99, int(pv["level"])))
+        if _n(pv.get("stars")) and 1 <= int(pv["stars"]) <= 5:
+            ent["stars"] = int(pv["stars"])
+        if _n(pv.get("cost")) and int(pv["cost"]) > 0:
+            ent["cost"] = int(pv["cost"])
+        if ent:
+            p_out[pn] = ent
+    prof["protocols"] = p_out
+    c_out: dict[str, dict[str, Any]] = {}
+    for ck, cv in _d(src.get("characters")).items():
+        cn = resolve_char_alias(_s(ck), db)
+        if not cn or not isinstance(cv, dict):
+            continue
+        cent: dict[str, Any] = {}
+        if _n(cv.get("stars")) and 1 <= int(cv["stars"]) <= 5:
+            cent["stars"] = int(cv["stars"])
+        if _n(cv.get("affection")) and int(cv["affection"]) >= 0:
+            cent["affection"] = int(cv["affection"])
+        if _n(cv.get("captain_buff_level")) and int(cv["captain_buff_level"]) >= 1:
+            cent["captain_buff_level"] = int(cv["captain_buff_level"])
+        tl = {k: int(v) for k, v in _d(cv.get("talents")).items() if k in TALENT_KEYS and _n(v) and 0 <= int(v) <= 6}
+        if tl:
+            cent["talents"] = tl
+        ist = {k: int(round(v)) for k, v in _d(cv.get("initial_stats")).items() if k in ("will", "logic", "sense") and _n(v) and int(v) > 0}
+        if ist:
+            cent["initial_stats"] = ist
+        for sk in ("unlocked_styles", "locked_styles"):
+            vals = _dedupe_strs(cv.get(sk))
+            if vals:
+                cent[sk] = vals
+        if cent:
+            c_out[cn] = cent
+    prof["characters"] = c_out
+    return prof
+
+def check_protocol_equip_sync(prof: dict[str, Any]) -> dict[str, Any]:
+    p = _d(prof)
+    eq = _dedupe_strs(p.get("equipped_protocols"))
+    p_map = _d(p.get("protocols"))
+    used = max(0, int(p.get("used_protocol_cap") or 0))
+    mx = max(0, int(p.get("max_protocol_cap") or 0))
+    sum_cost = sum(int(_d(p_map.get(name)).get("cost") or 0) for name in eq)
+    missing_lv = [name for name in eq if int(_d(p_map.get(name)).get("level") or 0) <= 0]
+    need_scroll = (used > 0 and sum_cost < used)
+    complete = (mx > 0 and used == 0) or (bool(eq) and not missing_lv and not need_scroll)
+    return {
+        "complete": complete,
+        "equipped": eq,
+        "missing_levels": missing_lv,
+        "need_scroll": need_scroll,
+        "sum_cost": sum_cost,
+        "used_cap": used,
+        "max_cap": mx,
+    }
+
+def load_account_profile(db: dict[str, Any] | None = None) -> dict[str, Any]:
+    with FILE_LOCK:
+        if os.path.exists(ACCOUNT_PROFILE_PATH):
+            try:
+                return _normalize_account_profile(_jload(ACCOUNT_PROFILE_PATH, {}), db)
+            except (OSError, json.JSONDecodeError):
+                return empty_account_profile()
+        # First-time seamless migration from legacy user gamedata.json (if present)
+        prof = empty_account_profile()
+        src_db = _d(db)
+        if not src_db:
+            return prof
+        eq = _sanitize_protos(src_db.get("equipped_protocol_skills"), src_db)
+        p_migr: dict[str, dict[str, int]] = {}
+        for pn, pv in _d(src_db.get("protocols")).items():
+            if not isinstance(pv, dict):
+                continue
+            lv = int(pv.get("user_level") or pv.get("level") or 0)
+            st = int(pv.get("user_stars") or pv.get("stars") or 0)
+            cs = int(pv.get("cost") or 0)
+            if lv > 0 or st > 1:
+                ent: dict[str, int] = {}
+                if lv > 0:
+                    ent["level"] = lv
+                if 1 <= st <= 5:
+                    ent["stars"] = st
+                if cs > 0 and pn in eq:
+                    cbs = _l(pv.get("cost_by_star"))
+                    ent["cost"] = int(cbs[st - 1]) if (1 <= st <= len(cbs)) else cs
+                if ent:
+                    p_migr[pn] = ent
+        if eq or p_migr:
+            prof["equipped_protocols"] = eq
+            prof["protocols"] = p_migr
+            if eq:
+                prof["used_protocol_cap"] = sum(int(_d(p_migr.get(n)).get("cost") or _d(_d(src_db.get("protocols")).get(n)).get("cost") or 0) for n in eq)
+            prof["wizard_completed"] = bool(eq) and all(int(_d(p_migr.get(n)).get("level") or 0) > 0 for n in eq)
+        return _normalize_account_profile(prof, src_db)
+
+def save_account_profile(prof: dict[str, Any], db: dict[str, Any] | None = None) -> None:
+    with FILE_LOCK:
+        _atomic_write_json(ACCOUNT_PROFILE_PATH, _normalize_account_profile(prof, db))
+
+def apply_profile_to_gamedata(db: dict[str, Any], prof: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(db, dict):
+        return db
+    p = _normalize_account_profile(prof, db)
+    if p["equipped_protocols"] or (p["wizard_completed"] and p["max_protocol_cap"] > 0 and p["used_protocol_cap"] == 0):
+        db["equipped_protocol_skills"] = list(p["equipped_protocols"])
+    db["max_protocol_cap"] = int(p["max_protocol_cap"])
+    db["used_protocol_cap"] = int(p["used_protocol_cap"])
+    pdb = db.setdefault("protocols", {})
+    for pn, pv in p["protocols"].items():
+        target = pdb.get(pn)
+        if not isinstance(target, dict):
+            continue
+        if pv.get("level", 0) > 0:
+            target["user_level"] = target["level"] = int(pv["level"])
+        if 1 <= pv.get("stars", 0) <= 5:
+            target["user_stars"] = target["stars"] = int(pv["stars"])
+        if pv.get("cost", 0) > 0:
+            target["cost"] = int(pv["cost"])
+    db["account_characters"] = _cp(p["characters"])
+    cdb = db.get("characters")
+    if isinstance(cdb, dict):
+        for cn, cv in p["characters"].items():
+            tl = _d(cv.get("talents"))
+            if cn in cdb and isinstance(cdb[cn], dict) and all(k in tl for k in TALENT_KEYS) and sum(int(tl[k]) for k in TALENT_KEYS) >= 2:
+                cdb[cn]["talents"] = {k: int(tl[k]) for k in TALENT_KEYS}
+    return db
+
+def upsert_account_profile(
+    patch: dict[str, Any],
+    db: dict[str, Any] | None = None,
+    calibration_reset_eq: bool = False,
+) -> tuple[dict[str, Any], list[str]]:
+    if not isinstance(patch, dict) or not patch:
+        return load_account_profile(db), []
+    with FILE_LOCK:
+        prof = load_account_profile(db)
+        before = _cp(prof)
+        labels: list[str] = []
+        wl = _official(db)
+        if _n(patch.get("max_protocol_cap")) and int(patch["max_protocol_cap"]) > 0:
+            nm = int(patch["max_protocol_cap"])
+            if prof["max_protocol_cap"] != nm:
+                prof["max_protocol_cap"] = nm
+                labels.append(f"协议上限:{nm}P")
+        if _n(patch.get("used_protocol_cap")) and int(patch["used_protocol_cap"]) >= 0:
+            nu = int(patch["used_protocol_cap"])
+            if prof["used_protocol_cap"] != nu:
+                prof["used_protocol_cap"] = nu
+        rem = set(_sanitize_protos(patch.get("unequipped_protocols"), db))
+        if isinstance(patch.get("equipped_protocols"), list):
+            inc_eq = _sanitize_protos(patch.get("equipped_protocols"), db)
+            replace = bool(patch.get("equipped_protocol_replace")) or calibration_reset_eq
+            if replace and (inc_eq or int(patch.get("used_protocol_cap") or -1) == 0):
+                cur_eq = [x for x in inc_eq if x not in rem]
+            else:
+                cur_eq = [x for x in _dedupe_strs(prof["equipped_protocols"] + inc_eq) if x not in rem]
+            if cur_eq != prof["equipped_protocols"]:
+                prof["equipped_protocols"] = cur_eq
+                labels.append("默认协议:" + ("/".join(cur_eq) or "空"))
+        elif rem:
+            cur_eq = [x for x in prof["equipped_protocols"] if x not in rem]
+            if cur_eq != prof["equipped_protocols"]:
+                prof["equipped_protocols"] = cur_eq
+                labels.append("卸下协议:" + "/".join(sorted(rem)))
+        for pk, pv in _d(patch.get("protocols")).items():
+            pn = _s(pk)
+            if not pn or not isinstance(pv, dict) or (wl and pn not in wl):
+                continue
+            cur = dict(_d(prof["protocols"].get(pn)))
+            chg = False
+            if _n(pv.get("level")) and int(pv["level"]) > 0:
+                new_lv = max(1, min(99, int(pv["level"])))
+                old_lv = int(cur.get("level") or 0)
+                if (calibration_reset_eq and new_lv != old_lv) or (new_lv > old_lv):
+                    cur["level"] = new_lv
+                    chg = True
+            if _n(pv.get("stars")) and 1 <= int(pv["stars"]) <= 5:
+                new_st = int(pv["stars"])
+                old_st = int(cur.get("stars") or 0)
+                if new_st > old_st:
+                    cur["stars"] = new_st
+                    chg = True
+            if _n(pv.get("cost")) and int(pv["cost"]) > 0:
+                new_c = int(pv["cost"])
+                if cur.get("cost") != new_c:
+                    cur["cost"] = new_c
+                    chg = True
+            if chg:
+                prof["protocols"][pn] = cur
+                labels.append(f"协议:{pn}" + (f"LV.{cur['level']}" if cur.get("level") else ""))
+        for ck, cv in _d(patch.get("characters")).items():
+            cn = resolve_char_alias(_s(ck), db)
+            if not cn or not isinstance(cv, dict):
+                continue
+            cur = _cp(_d(prof["characters"].get(cn)))
+            chg = False
+            if _n(cv.get("stars")) and 1 <= int(cv["stars"]) <= 5:
+                new_st = int(cv["stars"])
+                if new_st > int(cur.get("stars") or 0):
+                    cur["stars"] = new_st
+                    chg = True
+            if _n(cv.get("affection")) and int(cv["affection"]) >= 0:
+                new_af = int(cv["affection"])
+                if new_af > int(cur.get("affection") or -1):
+                    cur["affection"] = new_af
+                    chg = True
+            if _n(cv.get("captain_buff_level")) and int(cv["captain_buff_level"]) >= 1:
+                new_cbl = int(cv["captain_buff_level"])
+                if new_cbl > int(cur.get("captain_buff_level") or 0):
+                    cur["captain_buff_level"] = new_cbl
+                    chg = True
+            tl = {k: int(v) for k, v in _d(cv.get("talents")).items() if k in TALENT_KEYS and _n(v) and 0 <= int(v) <= 6}
+            if all(k in tl for k in TALENT_KEYS) and sum(tl.values()) >= 2:
+                old_tl = _d(cur.get("talents"))
+                if tl != old_tl and sum(tl.values()) >= sum(int(old_tl.get(k) or 0) for k in TALENT_KEYS):
+                    cur["talents"] = tl
+                    chg = True
+            ist = {k: int(round(v)) for k, v in _d(cv.get("initial_stats")).items() if k in ("will", "logic", "sense") and _n(v) and int(v) > 0}
+            if ist and ist != _d(cur.get("initial_stats")):
+                cur["initial_stats"] = ist
+                chg = True
+            if cv.get("unlocked_styles") or cv.get("locked_styles"):
+                un_s = _dedupe_strs(list(cur.get("unlocked_styles") or ()) + _l(cv.get("unlocked_styles")))
+                lk_s = [x for x in _dedupe_strs(list(cur.get("locked_styles") or ()) + _l(cv.get("locked_styles"))) if x not in un_s]
+                if un_s != (cur.get("unlocked_styles") or []) or lk_s != (cur.get("locked_styles") or []):
+                    if un_s:
+                        cur["unlocked_styles"] = un_s
+                    cur["locked_styles"] = lk_s
+                    chg = True
+            if chg:
+                prof["characters"][cn] = cur
+                labels.append(f"选手:{cn}")
+        if patch.get("wizard_completed") is True and not prof["wizard_completed"]:
+            prof["wizard_completed"] = True
+        elif not prof["wizard_completed"] and check_protocol_equip_sync(prof)["complete"]:
+            prof["wizard_completed"] = True
+            labels.append("建档完成")
+        if prof != before:
+            save_account_profile(prof, db)
+        return prof, labels
+
 def compute_team_talents(run: Any, db: dict[str, Any], member_talents: Any = None, direct_team_talents: Any = None) -> str:
     r = run if isinstance(run, dict) else {"members": _l(run)}
     t = direct_team_talents if isinstance(direct_team_talents, dict) else _d(r.get("team_talents"))
@@ -619,6 +889,19 @@ def apply_run_patch(run: dict[str, Any], run_patch: dict[str, Any] | None, state
         rps = _sanitize_protos(rp["run_protocols"], db)
         if rps or rp.get("replace_run_protocols"):
             n["run_protocols"] = rps if rp.get("replace_run_protocols") else _sanitize_protos(n["run_protocols"] + rps, db)
+    if isinstance(rp.get("protocol_details"), dict):
+        for pk, pv in rp["protocol_details"].items():
+            if (not wl or pk in wl) and isinstance(pv, dict):
+                prev_pd = _d(n["protocol_details"].get(pk))
+                n["protocol_details"][pk] = {
+                    "level": int(pv.get("level") or 0) or int(prev_pd.get("level") or 0),
+                    "stars": int(pv.get("stars") or 0) or int(prev_pd.get("stars") or 0),
+                    "rarity": _s(pv.get("rarity")) or _s(prev_pd.get("rarity")),
+                    "effect": _s(pv.get("effect")) or _s(prev_pd.get("effect")),
+                }
+    if isinstance(rp.get("relay_cards"), list):
+        if rcs := [_cp(c) for c in rp["relay_cards"] if isinstance(c, dict) and _s(c.get("name"))]:
+            n["relay_cards"] = rcs
     if not rp.get("is_preview"):
         for rk, rv in _d(rp.get("member_stats")).items():
             if (nm := _valid_member(rk, db)) and isinstance(rv, dict) and not rv.get("is_preview"): _put_member_info(n, nm, rv)

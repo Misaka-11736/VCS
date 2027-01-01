@@ -336,6 +336,34 @@ class HudTests(unittest.TestCase):
         for bad in ("自动入库", "Local + OTA", "联合求解", "⬆整包", "窥屏", "【【"):
             self.assertNotIn(bad, src, f"unexpected legacy wording in xuhuan_advisor.py: {bad}")
 
+    def test_v119_prompt_bar_and_profile_summary(self) -> None:
+        gd = store.load_gamedata()
+        lines = xa._format_profile_summary_lines(
+            {
+                "max_protocol_cap": 19,
+                "used_protocol_cap": 18,
+                "equipped_protocols": ["奇迹杯", "天师Master"],
+                "protocols": {"奇迹杯": {"level": 30, "stars": 1}, "天师Master": {"level": 24, "stars": 2}},
+                "characters": {"星瞳": {"stars": 4, "affection": 15}},
+            },
+            gd,
+        )
+        self.assertEqual(len(lines), 3)
+        self.assertIn("18/19P", lines[0])
+        self.assertIn("奇迹杯 LV.30·★1", lines[0])
+        self.assertIn("星瞳4★·好感15", lines[1])
+
+        ov = xa.Overlay(_noop, _noop, _noop, _noop, _noop, _noop)
+        try:
+            ov.set_prompt_bar(True, "有更新", "无变化", _noop, _noop)
+            self.assertFalse(ov.prompt_bar.isHidden())
+            self.assertLessEqual(ov.prompt_bar.geometry().bottom(), ov.footer.geometry().top() + 2)
+            ov.set_prompt_bar(False)
+            self.assertTrue(ov.prompt_bar.isHidden())
+        finally:
+            ov.stop_timers()
+            ov.close()
+
 
 if __name__ == "__main__":
     unittest.main()

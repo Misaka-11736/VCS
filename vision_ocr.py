@@ -177,6 +177,7 @@ def _entities(ke):
         "card_shapes": src.get("card_shapes") or gd.get("card_shapes") or {},
         "card_icons": src.get("card_icons") or gd.get("card_icons") or {},
         "cards_db": src.get("cards") or gd.get("cards") or {},
+        "chars_db": src.get("characters") or gd.get("characters") or {},
         "skip_av": bool(src.get("skip_avatar_talents")),
     }
 
@@ -313,15 +314,21 @@ def _classify_scene_detail(boxes, full_text, entities, mean_lum=0.0, sat_mean=0.
         return "PROTOCOL_EQUIP", ""
     if not is_tb and "技能容量占用" in full_text and ("已装备" in full_text or "稀有度" in full_text):
         return "PROTOCOL_EQUIP", ""
-    if is_tb and has_growth_panel:
-        return "TEAM_BOARD", ""
-    if is_rec:
-        return "TEAM_BOARD_SUBTAB", ""
+    if not is_tb and "等级提升" in full_text and any(k in full_text for k in ("升级材料", "协议经验模块", "确认升级")):
+        return "PROTOCOL_WAREHOUSE", ""
     if "出发" in full_text and "修改" in full_text and any(k in full_text for k in ("中继空间", "参赛记录", "挑战等级")):
         return "PRE_RUN_OVERVIEW", ""
+    if is_tb and has_growth_panel:
+        return "TEAM_BOARD", ""
+    if ("团队看板" in full_text or "确定选择" in full_text) and any(k in full_text for k in ("协议技能", "+协议", "参赛记录", "中继空间")) and not has_sh:
+        return "TEAM_BOARD_SUBTAB", ""
+    if "参赛记录总评分" in full_text and "确认选择" in full_text and "中继空间" not in full_text:
+        return "TEAM_BOARD_SUBTAB", ""
+    if is_rec:
+        return "TEAM_BOARD_SUBTAB", ""
     if any(k in full_text for k in ("组建队伍", "名选手")) or ("完成选择" in full_text and "查看详情" in full_text):
         return "PRE_RUN_ROSTER", ""
-    if not is_tb and any(k in full_text for k in ("命运链接", "招募规则", "突破预览", "ROLERECRUIT", "选择选手", "上阵选手")):
+    if not is_tb and (("命运链接" in full_text and "有所变化" not in full_text) or any(k in full_text for k in ("招募规则", "突破预览", "ROLERECRUIT", "选择选手", "上阵选手"))):
         return "PRE_RUN_ROSTER", ""
     if not is_tb and any(k in full_text for k in ("中继空间", "RELAYSPACE")) and not has_cb:
         return "PRE_RUN_RELAY", ""
@@ -582,6 +589,27 @@ def _grid_anchor_fast(arr):
         btn = arr[by0:by1:2, bx0:bx1:2].astype(np.int16)
         return float(((btn[:, :, 1] > 170) & (btn[:, :, 1] - btn[:, :, 2] > 65) & (btn[:, :, 0] > 110) & (btn[:, :, 1] > btn[:, :, 0] + 10)).mean()) >= 0.16
 
+    # Detect pure client capture (no top desktop black bar) vs framed capture with top bar
+    top_bar_mean = float(arr[:max(1, int(0.08 * h)), :max(1, int(0.60 * w))].mean())
+    if top_bar_mean > 65.0:
+        oy_p, rh_p = -0.170 * h, 1.170 * h
+        py0_p, pp_p = oy_p + 0.286 * rh_p, 0.109 * rh_p
+        if ar <= 1.88:
+            px0_p = 0.346 * w
+            if _check_grid_lines(arr, px0_p, py0_p, pp_p) is not None and _has_green_btn(0.0, oy_p, float(w), rh_p):
+                return {"x0": px0_p, "y0": py0_p, "pitch": pp_p, "ox": 0.0, "oy": oy_p, "rw": float(w), "rh": rh_p}
+        elif _has_green_btn(0.0, oy_p, float(w), rh_p):
+            grid_rw = rh_p * (16.0 / 9.0)
+            cands_x = [0.346 * w] + [(w - grid_rw) * 0.5 + 0.346 * grid_rw + dx for dx in range(-48, 49, 8)]
+            best_p = None
+            for px0_p in cands_x:
+                if (res := _check_grid_lines(arr, px0_p, py0_p, pp_p)) is not None:
+                    sc = res[0] + res[1]
+                    if best_p is None or sc < best_p[0]:
+                        best_p = (sc, px0_p)
+            if best_p is not None:
+                return {"x0": best_p[1], "y0": py0_p, "pitch": pp_p, "ox": 0.0, "oy": oy_p, "rw": float(w), "rh": rh_p}
+
     for ox, oy, rw, rh in cands:
         px0 = ox + 0.346 * rw
         py0 = oy + 0.286 * rh
@@ -603,6 +631,25 @@ def _grid_anchor_fast(arr):
                     best = (sc, px0, ox)
         if best is not None:
             return {"x0": best[1], "y0": py0, "pitch": pp, "ox": best[2], "oy": 0.0, "rw": rw, "rh": float(h)}
+    # Pure client-rect fallback (0% top black bar, e.g. 2558x1182 or clean 16:9 capture)
+    oy_p, rh_p = -0.170 * h, 1.170 * h
+    py0_p, pp_p = oy_p + 0.286 * rh_p, 0.109 * rh_p
+    if ar <= 1.88:
+        px0_p = 0.346 * w
+        if _check_grid_lines(arr, px0_p, py0_p, pp_p) is not None and _has_green_btn(0.0, oy_p, float(w), rh_p):
+            return {"x0": px0_p, "y0": py0_p, "pitch": pp_p, "ox": 0.0, "oy": oy_p, "rw": float(w), "rh": rh_p}
+    else:
+        grid_rw = rh_p * (16.0 / 9.0)
+        if _has_green_btn(0.0, oy_p, float(w), rh_p):
+            cands_x = [0.346 * w] + [(w - grid_rw) * 0.5 + 0.346 * grid_rw + dx for dx in range(-48, 49, 8)]
+            best_p = None
+            for px0_p in cands_x:
+                if (res := _check_grid_lines(arr, px0_p, py0_p, pp_p)) is not None:
+                    sc = res[0] + res[1]
+                    if best_p is None or sc < best_p[0]:
+                        best_p = (sc, px0_p)
+            if best_p is not None:
+                return {"x0": best_p[1], "y0": py0_p, "pitch": pp_p, "ox": 0.0, "oy": oy_p, "rw": float(w), "rh": rh_p}
     return None
 
 
@@ -816,6 +863,8 @@ def _try_stage1_corebox(arr, ent, t0, ext_hud_rects=None):
     st_txt, bn_txt, uk_txt = h_texts[0], h_texts[1], h_texts[2]
     ms = re.search(r"(\d{1,3})", st_txt)
     stars = int(ms.group(1)) if ms else 0
+    if stars > 360 and str(stars).startswith("7"):
+        stars = int(str(stars)[1:])
     bn = _fuzzy(bn_txt, ent["core_boxes"], ent["cb_al"], 0.60)
     mk = re.search(r"/\s*(\d{1,2})", uk_txt) or re.search(r"(\d{1,2})", uk_txt)
     uk = int(mk.group(1)) if mk else 0
@@ -967,10 +1016,13 @@ def _empty_state(scene, sk, tb, obj, dc):
 
 
 def _parse_top_bar(boxes, ft):
-    """V-12: Strictly scope top bar and right status panel fields."""
-    top_boxes = sorted([b for b in boxes if b["ry"] < 0.22], key=lambda b: b["rx"])
+    """V-12: Strictly scope top bar and right status panel fields (with pure-client support)."""
+    top_boxes = sorted(
+        [b for b in boxes if b["ry"] < 0.22 and not b["clean"].lstrip().startswith(("+", "＋"))],
+        key=lambda b: b["rx"],
+    )
     top_text = " ".join(b["clean"] for b in top_boxes)
-    right_panel = " ".join(b["clean"] for b in sorted([b for b in boxes if b["rx"] >= 0.72 and 0.20 <= b["ry"] <= 0.30], key=lambda b: (round(b["ry"], 2), b["rx"])))
+    right_panel = " ".join(b["clean"] for b in sorted([b for b in boxes if b["rx"] >= 0.72 and 0.06 <= b["ry"] <= 0.31], key=lambda b: (round(b["ry"], 2), b["rx"])))
 
     # PT: only from top bar (never match stream "积分")
     pt = 0
@@ -978,11 +1030,15 @@ def _parse_top_bar(boxes, ft):
     if mp:
         pt = int(mp.group(1))
 
-    # Fans K: top bar around middle (0.44 <= rx <= 0.60)
+    # Fans K: top bar around middle (0.42 <= rx <= 0.58)
     fans_k = 0.0
     mf = re.search(r"(\d+(?:\.\d+)?)\s*[kK万]", top_text)
     if mf:
         fans_k = float(mf.group(1))
+    else:
+        fb = next((b for b in top_boxes if 0.42 <= b["rx"] <= 0.56 and re.fullmatch(r"\d{1,3}\.\d", b["clean"])), None)
+        if fb:
+            fans_k = float(fb["clean"])
 
     # Stars: top bar left-mid (0.34 <= rx <= 0.44)
     stars = 0
@@ -995,7 +1051,7 @@ def _parse_top_bar(boxes, ft):
             stars = int(sb["clean"])
 
     mw = re.search(r"胜点\D{0,3}(\d)\s*/\s*(\d)", right_panel)
-    md = re.search(r"剩\D{0,5}(\d{1,2})\s*天", right_panel)
+    md = re.search(r"剩余养成日\s*(\d{1,2})\s*天", right_panel) or re.search(r"剩\D{0,5}(\d{1,2})\s*天", right_panel)
     mi = re.search(r"情报\D{0,3}(\d{1,2})", right_panel)
     ml = re.search(r"等级\s*(\d)", top_text)
     mu = re.search(r"升级\D{0,3}(\d)\s*/\s*(\d)", right_panel or top_text)
@@ -1019,7 +1075,7 @@ def _parse_objs(arr, boxes, top_bar=None):
     """V-12: Aggregate objective rows in right panel with exact checkmark ROI & numeric cross-check."""
     h, w = arr.shape[:2]
     cand = sorted(
-        [b for b in boxes if b["rx"] >= 0.72 and 0.29 <= b["ry"] <= 0.42 and len(b["clean"]) >= 2],
+        [b for b in boxes if b["rx"] >= 0.72 and 0.17 <= b["ry"] <= 0.43 and len(b["clean"]) >= 2],
         key=lambda x: (x["ry"], x["rx0"]),
     )
     rows: list[list[dict]] = []
@@ -1191,61 +1247,82 @@ def _ext_subtab(boxes, ft, ent, arr):
     return res
 
 
-def _ext_proto_equip(boxes, ft, ent):
+def _ext_proto_equip(boxes, ft, ent, arr=None):
     def _cap(txt):
-        for m in re.finditer(r"(\d{1,3})\s*/\s*(\d{1,2})(?!\d)", txt):
+        for m in re.finditer(r"(\d{1,3})\s*/\s*(\d{1,3})(?!\d)", txt):
             g1, mx = m.group(1), int(m.group(2))
-            if 8 <= mx <= 32:
+            if 1 <= mx <= 199:
                 if 0 <= int(g1) <= mx:
                     return int(g1), mx
                 if len(g1) >= 2 and 0 <= int(g1[1:]) <= mx:
                     return int(g1[1:]), mx
         return None
 
-    bottom_boxes = sorted([x for x in boxes if x["rx"] > 0.44 and x["ry"] > 0.82], key=lambda x: -x["ry"])
+    bottom_boxes = sorted([x for x in boxes if x["rx"] > 0.44 and x["ry"] > 0.78], key=lambda x: -x["ry"])
     cp = next((c for b in bottom_boxes if (c := _cap(b["clean"]))), None) or _cap(ft)
 
-    lbs = sorted([b for b in boxes if b["rx"] < 0.45 and b["ry"] >= 0.36], key=lambda x: x["ry"])
+    lbs = sorted([b for b in boxes if b["rx"] < 0.45 and b["ry"] >= 0.26], key=lambda x: x["ry"])
     eqb = [b for b in lbs if "已装备" in b["clean"] and b["rx"] < 0.30]
     cns = [b for b in lbs if 0.33 <= b["rx"] < 0.45 and re.fullmatch(r"\d{1,2}", b["clean"])]
+    star_boxes = [b for b in lbs if b["rx"] < 0.30 and ("★" in b["clean"] or "☆" in b["clean"])]
     cards, seen = [], set()
     for b in lbs:
-        if b["rx"] < 0.32 and not any(k in b["clean"] for k in ("已装备", "容量")):
+        if b["rx"] < 0.32 and not any(k in b["clean"] for k in ("已装备", "容量", "查看所有", "稀有度")) and ("★" not in b["clean"] and "☆" not in b["clean"]):
             nm = _resolve(b["clean"], ent["protocols"], ratio=0.68)
             if nm and nm not in seen:
                 seen.add(nm)
                 cn = min([o for o in cns if abs(o["ry"] - b["ry"]) <= 0.035], key=lambda o: abs(o["ry"] - b["ry"]), default=None)
+                s_near = [sb for sb in star_boxes if 0.0 <= sb["ry"] - b["ry"] <= 0.068]
+                s_cnt = sum(sb["clean"].count("★") + sb["clean"].count("☆") for sb in s_near)
                 cards.append({
                     "name": nm,
                     "cost": int(cn["clean"]) if cn else 0,
+                    "stars": min(5, s_cnt) if 1 <= s_cnt <= 5 else 0,
                     "equipped": any(0.0 < b["ry"] - eb["ry"] < 0.08 for eb in eqb),
                 })
 
     rbs = [b for b in boxes if b["rx"] > 0.44]
     rt = " ".join(b["clean"] for b in rbs)
     bb = [b for b in rbs if b["rx"] > 0.65 and 0.68 <= b["ry"] <= 0.90]
-    det_eq = any("已装备" in b["clean"] or "卸下" in b["clean"] for b in bb) or (
-        not any("装备" in b["clean"] for b in bb) and any("已装备" in b["clean"] for b in rbs)
-    )
+    has_eq_btn = any(any(k in b["clean"] for k in ("已装备", "卸下", "解除")) for b in bb)
+    has_uneq_btn = (not has_eq_btn) and any("装备" in b["clean"] for b in bb)
     dp: dict = {}
     for pool in (rbs, boxes):
         if dp:
             break
         for b in pool:
             if (m := re.search(r"L[VWUY]\.?\s*(\d{1,2})\s*(.+)", b["clean"], re.I)) and (nm := _resolve(m.group(2), ent["protocols"], ratio=0.62)):
-                dp = {"name": nm, "level": int(m.group(1)), "cost": 0, "equipped": det_eq}
+                dp = {"name": nm, "level": int(m.group(1)), "cost": 0, "stars": 0, "equipped": None}
                 break
         if not dp:
             for lb in [x for x in pool if re.fullmatch(r"L[VWUY]\.?\s*(\d{1,2})", x["clean"], re.I)]:
                 for rb in sorted([x for x in pool if abs(x["ry"] - lb["ry"]) <= 0.05 and x["rx"] > lb["rx"]], key=lambda x: x["rx"] - lb["rx"]):
                     if (nm := _resolve(rb["clean"], ent["protocols"], ratio=0.62)):
-                        dp = {"name": nm, "level": int(re.search(r"(\d+)", lb["clean"]).group(1)), "cost": 0, "equipped": det_eq}
+                        dp = {"name": nm, "level": int(re.search(r"(\d+)", lb["clean"]).group(1)), "cost": 0, "stars": 0, "equipped": None}
                         break
                 if dp:
                     break
     if dp:
         md = re.search(r"技能容量占用\D{0,4}(\d{1,2})", rt) or re.search(r"技能容量占用\D{0,4}(\d{1,2})", ft)
-        dp["cost"] = int(md.group(1)) if md else next((c["cost"] for c in cards if c["name"] == dp["name"] and c["cost"] > 0), 0)
+        card_hit = next((c for c in cards if c["name"] == dp["name"]), None)
+        dp["cost"] = int(md.group(1)) if md else (card_hit["cost"] if card_hit else 0)
+        if has_eq_btn:
+            dp["equipped"] = True
+        elif has_uneq_btn:
+            dp["equipped"] = False
+        elif card_hit is not None:
+            dp["equipped"] = bool(card_hit["equipped"])
+        dp["stars"] = (card_hit["stars"] if (card_hit and card_hit.get("stars")) else 0)
+        if dp["stars"] == 0 and arr is not None and arr.size:
+            ah, aw = arr.shape[:2]
+            roi = arr[int(ah * 0.15):int(ah * 0.56), int(aw * 0.81):int(aw * 0.89)]
+            if roi.size:
+                hsv = cv2.cvtColor(roi, cv2.COLOR_RGB2HSV)
+                sm = ((hsv[:, :, 0] >= 15) & (hsv[:, :, 0] <= 48) & (hsv[:, :, 1] >= 45) & (hsv[:, :, 2] >= 190)).astype(np.uint8)
+                n_cc, _, st_cc, _ = cv2.connectedComponentsWithStats(sm, 8)
+                cnt = sum(1 for i in range(1, n_cc) if 25 <= st_cc[i, 4] <= 2400 and 0.6 <= st_cc[i, 2] / float(max(1, st_cc[i, 3])) <= 1.6)
+                if 1 <= cnt <= 5:
+                    dp["stars"] = cnt
 
     # V-13: NEVER forge 0/16 when cap OCR fails!
     used_cap, max_cap, cap_source = None, None, "missing"
@@ -1598,15 +1675,76 @@ def _ext_schedule(boxes, ft, ent, arr):
     }
 
 
-def _ext_team_board(boxes, ent):
-    """V-08: Bottom-bar passive LV/score + 4-column member stats/stress/captain badge/buff."""
+def _read_card_talents_4d(strip_rgb):
+    """Read 4 talent badge digits (歌/舞/游/杂) from yellow-green circles strip."""
+    if strip_rgb is None or strip_rgb.size == 0 or min(strip_rgb.shape[:2]) < 16:
+        return {}
+    sh, sw = strip_rgb.shape[:2]
+    thsv = cv2.cvtColor(strip_rgb, cv2.COLOR_RGB2HSV)
+    cmask = ((thsv[:, :, 0] >= 24) & (thsv[:, :, 0] <= 48) & (thsv[:, :, 1] >= 120) & (thsv[:, :, 2] >= 165)).astype(np.uint8)
+    cmask_c = cv2.morphologyEx(cmask, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    nc, _, st, _ = cv2.connectedComponentsWithStats(cmask_c, 8)
+    circs = sorted(
+        [(int(st[i, 0]), int(st[i, 1]), int(st[i, 2]), int(st[i, 3])) for i in range(1, nc) if st[i, 2] >= sh * 0.25 and st[i, 3] >= sh * 0.25],
+        key=lambda t: t[0],
+    )
+    if len(circs) < 4:
+        return {}
+    circs = circs[:4]
+    patches = []
+    for bx, by, bw, bh in circs:
+        y0, y1 = max(0, int(by + bh * 0.36)), min(sh, int(by + bh * 1.15))
+        x0, x1 = max(0, int(bx + bw * 0.66)), min(sw, int(bx + bw * 1.28))
+        if y1 <= y0 + 4 or x1 <= x0 + 4:
+            return {}
+        glyph = (thsv[y0:y1, x0:x1, 2] < 120).astype(np.uint8)
+        ng, lbl, gst, _ = cv2.connectedComponentsWithStats(glyph, 8)
+        clean = np.zeros_like(glyph)
+        gw, gh = glyph.shape[1], glyph.shape[0]
+        for gi in range(1, ng):
+            gx, gy, gbw, gbh, ga = gst[gi]
+            if ga >= 4 and (gx + gbw) >= gw * 0.42 and gbh >= gh * 0.32:
+                clean[lbl == gi] = 255
+        canv = np.full((gh + 12, gw + 14, 3), 255, np.uint8)
+        canv[6:6 + gh, 7:7 + gw][clean > 0] = (0, 0, 0)
+        patches.append(cv2.resize(canv, (36, 44), interpolation=cv2.INTER_CUBIC))
+    joined = np.hstack(patches)
+    txt, sc = ocr_rec_line(joined)
+    digs = re.sub(r"\D", "", txt or "")
+    if len(digs) != 4 or sc < 0.50:
+        res_each = ocr_rec_batch(patches)
+        digs = "".join(re.sub(r"\D", "", t or "")[:1] for t, _ in res_each)
+    if len(digs) != 4:
+        return {}
+    vals = [int(ch) for ch in digs]
+    if all(0 <= v <= 4 for v in vals) and 2 <= sum(vals) <= 7:
+        return {"歌": vals[0], "舞": vals[1], "游": vals[2], "杂": vals[3]}
+    return {}
+
+
+def _infer_stars_from_stats(nm, will, logic, sense, talents, ent):
+    if will is not None and logic is not None and sense is not None:
+        sis = ((ent.get("chars_db") or {}).get(nm) or {}).get("star_initial_stats") or {}
+        for sk, sv in sis.items():
+            if isinstance(sv, dict) and sv.get("will") == will and sv.get("logic") == logic and sv.get("sense") == sense:
+                if str(sk).isdigit() and 1 <= int(sk) <= 5:
+                    return int(sk)
+    if talents and all(k in talents for k in ("歌", "舞", "游", "杂")):
+        tot = sum(int(talents[k]) for k in ("歌", "舞", "游", "杂"))
+        if 2 <= tot <= 6:
+            return tot - 1
+    return 0
+
+
+def _ext_team_board(boxes, ent, arr=None):
+    """V-08 + v1.1.9: Bottom-bar passive LV/score + 4-column member stats/affection/4D talents/stars."""
     bt = " ".join(b["clean"] for b in boxes if b["ry"] >= 0.84)
     ms = re.search(r"评分\s*[|｜Il!！]?\s*(\d{3,6})", bt)
     ml = re.search(r"L[VWUY]\.?\s*(\d{1,2})", bt, re.I)
 
     name_boxes = []
     seen_m = set()
-    for b in sorted([x for x in boxes if x["rx"] < 0.78 and 0.62 <= x["ry"] <= 0.72], key=lambda x: x["rx"]):
+    for b in sorted([x for x in boxes if x["rx"] < 0.78 and 0.55 <= x["ry"] <= 0.72], key=lambda x: x["rx"]):
         if "队长" in b["clean"]:
             continue
         nm = _fuzzy(b["clean"], ent["characters"], ent["char_al"], 0.68)
@@ -1615,19 +1753,20 @@ def _ext_team_board(boxes, ent):
             name_boxes.append((nm, b))
     name_boxes = name_boxes[:4]
 
-    cap_badges = [b for b in boxes if b["rx"] < 0.78 and 0.58 <= b["ry"] <= 0.66 and "队长" in b["clean"]]
-    stress_boxes = []
+    cap_badges = [b for b in boxes if b["rx"] < 0.78 and 0.52 <= b["ry"] <= 0.66 and "队长" in b["clean"]]
+    aff_boxes = []
     for b in boxes:
-        if b["rx"] < 0.78 and 0.29 <= b["ry"] <= 0.36 and len(b["clean"]) <= 5:
+        if b["rx"] < 0.78 and 0.10 <= b["ry"] <= 0.36 and len(b["clean"]) <= 5:
             m_st = re.search(r"(\d{1,3})$", b["clean"])
             if m_st and 0 <= int(m_st.group(1)) <= 100:
-                stress_boxes.append((b, int(m_st.group(1))))
-    stat_lbls = [b for b in boxes if b["rx"] < 0.78 and 0.73 <= b["ry"] <= 0.84 and any(k in b["clean"] for k in _STAT_IDX)]
-    stat_nums = [b for b in boxes if b["rx"] < 0.78 and 0.73 <= b["ry"] <= 0.84 and re.fullmatch(r"\d{1,4}", b["clean"])]
+                aff_boxes.append((b, int(m_st.group(1))))
+    stat_lbls = [b for b in boxes if b["rx"] < 0.78 and 0.66 <= b["ry"] <= 0.85 and any(k in b["clean"] for k in _STAT_IDX)]
+    stat_nums = [b for b in boxes if b["rx"] < 0.78 and 0.66 <= b["ry"] <= 0.85 and re.fullmatch(r"\d{1,4}", b["clean"])]
 
     mems = []
+    team_t = {"歌": 0, "舞": 0, "游": 0, "杂": 0}
+    has_all_t = True
     for idx, (nm, nb) in enumerate(name_boxes):
-        # Determine column x-bounds midway to neighbor names
         x_lo = (name_boxes[idx - 1][1]["rx"] + nb["rx"]) * 0.5 if idx > 0 else 0.0
         x_hi = (nb["rx"] + name_boxes[idx + 1][1]["rx"]) * 0.5 if idx + 1 < len(name_boxes) else 0.76
         if idx > 0:
@@ -1643,34 +1782,49 @@ def _ext_team_board(boxes, ent):
             if not sk:
                 continue
             cands = sorted(
-                [o for o in stat_nums if abs(o["ry"] - lb["ry"]) <= 0.015 and 0.02 < o["rx"] - lb["rx"] <= 0.14],
+                [o for o in stat_nums if abs(o["ry"] - lb["ry"]) <= 0.018 and 0.02 < o["rx"] - lb["rx"] <= 0.14],
                 key=lambda o: o["rx"] - lb["rx"],
             )
             if cands:
                 col_stats[sk] = int(cands[0]["clean"])
-        # Stress / stamina badge at top-left of card
-        st_cands = sorted(
-            [pair for pair in stress_boxes if x_lo <= pair[0]["rx"] <= x_hi],
+        # Top-left pink heart icon is Affection (好感度), NOT Stress!
+        af_cands = sorted(
+            [pair for pair in aff_boxes if x_lo <= pair[0]["rx"] <= x_hi],
             key=lambda pair: abs(pair[0]["rx"] - nb["rx"]),
         )
-        stress_val = st_cands[0][1] if st_cands else None
+        aff_val = af_cands[0][1] if af_cands else None
         is_cap = any(x_lo <= cb["rx"] <= x_hi for cb in cap_badges)
+        tl = {}
+        if arr is not None and arr.size:
+            ah, aw = arr.shape[:2]
+            tx0 = max(0, int(aw * max(x_lo, nb["rx0"] - 0.01)))
+            tx1 = min(aw, int(aw * min(x_hi, nb["rx0"] + 0.165)))
+            ty0 = max(0, int(ah * (nb["ry1"] + 0.002)))
+            ty1 = min(ah, int(ah * (nb["ry1"] + 0.062)))
+            tl = _read_card_talents_4d(arr[ty0:ty1, tx0:tx1])
+        if tl:
+            for k in ("歌", "舞", "游", "杂"):
+                team_t[k] += tl[k]
+        else:
+            has_all_t = False
+        stars_val = _infer_stars_from_stats(nm, None, None, None, tl, ent)
         mems.append({
             "name": nm,
             "will": col_stats["will"],
             "logic": col_stats["logic"],
             "sense": col_stats["sense"],
-            "stress": stress_val,
+            "stress": None,
+            "affection": aff_val,
+            "stars": stars_val,
             "is_captain": is_cap,
-            "talents": {},
+            "talents": tl,
         })
 
     if mems and not any(m["is_captain"] for m in mems):
         mems[0]["is_captain"] = True
     captain = next((m["name"] for m in mems if m["is_captain"]), mems[0]["name"] if mems else "")
 
-    # Right panel captain buff
-    r_boxes = sorted([b for b in boxes if b["rx"] >= 0.78 and 0.45 <= b["ry"] <= 0.72], key=lambda x: x["ry"])
+    r_boxes = sorted([b for b in boxes if b["rx"] >= 0.78 and 0.40 <= b["ry"] <= 0.72], key=lambda x: x["ry"])
     cb_name, cb_lv, cb_eff = "", 0, []
     for rb in r_boxes:
         mlv = re.search(r"(.+?)\s*L[VWUY]\.?\s*(\d{1,2})", rb["clean"], re.I)
@@ -1683,10 +1837,160 @@ def _ext_team_board(boxes, ent):
     return {
         "captain": captain,
         "members": mems,
-        "team_talents": {},
+        "team_talents": team_t if (mems and has_all_t) else {},
         "captain_buff": {"name": cb_name, "level": cb_lv, "effect": "".join(cb_eff)},
         "passive_record_score": _norm_rec(int(ms.group(1))) if ms else 0,
         "passive_challenge_level": int(ml.group(1)) if ml else 0,
+    }
+
+
+def _ext_pre_run_roster(boxes, ft, ent, arr):
+    """Extract characters, lock state, selection, affection, 4D talents, initial stats & stars."""
+    h, w = arr.shape[:2] if arr is not None and arr.size else (0, 0)
+    raw_names = []
+    seen = set()
+    for b in sorted([x for x in boxes if 0.48 <= x["ry"] <= 0.64 and x["ry"] < 0.80], key=lambda x: x["rx"]):
+        cl = b["clean"].strip()
+        if any(k in cl for k in ("待解锁", "查看详情", "意志", "逻辑", "感知", "选手")):
+            continue
+        nm = next((c for c in ent["characters"] if len(cl) >= 3 and c.startswith(cl[:4]) and c not in seen), "")
+        if not nm:
+            nm = _fuzzy(cl, ent["characters"], ent["char_al"], 0.62)
+        if nm and nm not in seen:
+            seen.add(nm)
+            raw_names.append((nm, b))
+    aff_boxes = [b for b in boxes if 0.12 <= b["ry"] <= 0.22 and re.fullmatch(r"\d{1,2}", b["clean"])]
+    lock_boxes = [b for b in boxes if "待解锁" in b["clean"] and b["ry"] < 0.56]
+    stat_lbls = [b for b in boxes if 0.64 <= b["ry"] <= 0.77 and any(k in b["clean"] for k in _STAT_IDX)]
+    stat_nums = [b for b in boxes if 0.64 <= b["ry"] <= 0.77 and re.fullmatch(r"\d{1,4}", b["clean"])]
+
+    cands, selected = [], []
+    kmap = {"意志": "will", "逻辑": "logic", "感知": "sense"}
+    for idx, (nm, nb) in enumerate(raw_names):
+        x_lo = (raw_names[idx - 1][1]["rx"] + nb["rx"]) * 0.5 if idx > 0 else 0.0
+        x_hi = (nb["rx"] + raw_names[idx + 1][1]["rx"]) * 0.5 if idx + 1 < len(raw_names) else 1.0
+        if idx > 0:
+            x_lo = max(x_lo, nb["rx0"] - 0.025)
+        if idx + 1 < len(raw_names):
+            x_hi = min(x_hi, nb["rx0"] + 0.155)
+        is_locked = any(x_lo <= lb["rx"] <= x_hi for lb in lock_boxes)
+        is_sel = False
+        if not is_locked and h and w:
+            sx0, sx1 = max(0, int(w * (x_lo + 0.015))), min(w, int(w * (x_hi - 0.015)))
+            sy0, sy1 = max(0, int(h * 0.112)), min(h, int(h * 0.136))
+            if sx1 > sx0 + 10 and sy1 > sy0 + 4:
+                st_arr = arr[sy0:sy1, sx0:sx1].astype(np.int16)
+                yg = float(((st_arr[:, :, 0] > 185) & (st_arr[:, :, 1] > 215) & (st_arr[:, :, 2] < 135)).mean())
+                is_sel = yg >= 0.25
+        af_hit = min([ab for ab in aff_boxes if x_lo <= ab["rx"] <= x_hi], key=lambda ab: abs(ab["rx"] - nb["rx"]), default=None)
+        aff = int(af_hit["clean"]) if af_hit else None
+        col_stats = {"will": None, "logic": None, "sense": None}
+        for lb in stat_lbls:
+            if not (x_lo <= lb["rx"] <= x_hi):
+                continue
+            sk = next((kmap[k] for k in _STAT_IDX if k in lb["clean"]), None)
+            if not sk:
+                continue
+            nc = sorted([o for o in stat_nums if abs(o["ry"] - lb["ry"]) <= 0.018 and 0.015 < o["rx"] - lb["rx"] <= 0.135], key=lambda o: o["rx"] - lb["rx"])
+            if nc:
+                col_stats[sk] = int(nc[0]["clean"])
+        tl = {}
+        if not is_locked and h and w:
+            tx0 = max(0, int(w * max(x_lo, nb["rx0"] - 0.01)))
+            tx1 = min(w, int(w * min(x_hi, nb["rx0"] + 0.15)))
+            ty0 = max(0, int(h * (nb["ry1"] + 0.004)))
+            ty1 = min(h, int(h * (nb["ry1"] + 0.062)))
+            tl = _read_card_talents_4d(arr[ty0:ty1, tx0:tx1])
+        stars_v = _infer_stars_from_stats(nm, col_stats["will"], col_stats["logic"], col_stats["sense"], tl, ent)
+        entry = {
+            "name": nm,
+            "locked": is_locked,
+            "selected": is_sel,
+            "affection": aff,
+            "stars": stars_v,
+            "talents": tl,
+            "will": col_stats["will"],
+            "logic": col_stats["logic"],
+            "sense": col_stats["sense"],
+        }
+        cands.append(entry)
+        if is_sel:
+            selected.append(nm)
+    return {
+        "candidates": [c["name"] for c in cands],
+        "candidate_details": cands,
+        "selected_members": selected[:4],
+        "captain": selected[0] if selected else "",
+        "is_breakthrough": "突破预览" in ft,
+    }
+
+
+def _ext_pre_run_relay(boxes, ft, ent, arr):
+    """Extract active relay pack cards (levels, costs, selection) and budget/slot cap."""
+    h, w = arr.shape[:2] if arr is not None and arr.size else (0, 0)
+    lvs = [b for b in boxes if 0.22 <= b["rx"] <= 0.78 and 0.44 <= b["ry"] <= 0.56 and re.fullmatch(r"等级\s*(\d+)", b["clean"])]
+    cbs = [b for b in boxes if 0.22 <= b["rx"] <= 0.78 and 0.52 <= b["ry"] <= 0.66 and re.fullmatch(r"\d{3,6}", b["clean"])]
+    cards, seen = [], set()
+    for b in sorted(boxes, key=lambda x: x["rx"]):
+        if not (0.22 <= b["rx"] <= 0.78 and 0.48 <= b["ry"] <= 0.58):
+            continue
+        if re.fullmatch(r"(?:等级\s*\d+|\d+)", b["clean"]) or _norm(b["clean"]).upper() in _RELAY_NOISE:
+            continue
+        nm = _resolve(b["clean"], ent["cards"], ent["card_al"], 0.70)
+        if not nm or nm in seen:
+            continue
+        seen.add(nm)
+        nl = min([lb for lb in lvs if abs(lb["rx"] - b["rx"]) < 0.055], key=lambda x: abs(x["rx"] - b["rx"]), default=None)
+        nc = min([cb for cb in cbs if abs(cb["rx"] - b["rx"]) < 0.055], key=lambda x: abs(x["rx"] - b["rx"]), default=None)
+        is_sel = False
+        if h and w:
+            sx0, sx1 = max(0, int(w * (b["rx"] - 0.044))), min(w, int(w * (b["rx"] + 0.044)))
+            sy0, sy1 = max(0, int(h * 0.315)), min(h, int(h * 0.375))
+            if sx1 > sx0 + 10 and sy1 > sy0 + 4:
+                roi = arr[sy0:sy1, sx0:sx1].astype(np.int16)
+                yg = float(((roi[:, :, 0] > 185) & (roi[:, :, 1] > 215) & (roi[:, :, 2] < 135)).mean())
+                is_sel = yg >= 0.08
+        cards.append({
+            "name": nm,
+            "level": int(re.search(r"(\d+)", nl["clean"]).group(1)) if nl else 1,
+            "cost": int(nc["clean"]) if nc else 0,
+            "selected": is_sel,
+        })
+    mr = re.search(r"参赛记录总评分\D{0,4}(\d{3,6})\s*/\s*(\d{4,6})", ft)
+    ms = re.search(r"可记录心得卡数\D{0,4}\d+\s*/\s*(\d+)", ft)
+    return {
+        "cards": cards,
+        "relay_used_score": int(mr.group(1)) if mr else 0,
+        "relay_budget": _norm_rec(int(mr.group(2))) if mr else 0,
+        "slot_cap": int(ms.group(1)) if ms else 5,
+    }
+
+
+def _ext_pre_run_overview(boxes, ft, ent):
+    ms = re.search(r"评分\s*[|｜Il!！]?\s*(\d{3,6})", ft)
+    clv = 0
+    for b in boxes:
+        if b["rx"] >= 0.65 and 0.16 <= b["ry"] <= 0.28:
+            t = b["clean"].upper().replace("LVB", "LV8").replace("LVG", "LV9").replace("LVO", "LV0")
+            if (ml := re.search(r"L[VWUY]\.?\s*(\d{1,2})", t)):
+                clv = int(ml.group(1))
+                break
+    if not clv:
+        t_all = ft.upper().replace("LVB", "LV8")
+        if (ml := re.search(r"L[VWUY]\.?\s*(\d{1,2})", t_all)):
+            clv = int(ml.group(1))
+    protos, seen = [], set()
+    for b in boxes:
+        if b["rx"] >= 0.65 and 0.36 <= b["ry"] <= 0.62:
+            if (m := re.search(r"L[VWUY]\.?\s*(\d{1,2})\s*(.+)", b["clean"], re.I)):
+                raw_n = re.sub(r"(?:SSR|SR|R)+$", "", m.group(2), flags=re.I).strip()
+                if (nm := _resolve(raw_n, ent["protocols"], ratio=0.65)) and nm not in seen:
+                    seen.add(nm)
+                    protos.append({"name": nm, "level": int(m.group(1))})
+    return {
+        "record_score": _norm_rec(int(ms.group(1))) if ms else 0,
+        "challenge_level": clv,
+        "protocols": protos,
     }
 
 
@@ -1800,14 +2104,6 @@ def _ext_corebox_stage2_fallback(boxes, ft, ent, is_shop):
                 rk = (ent["cards_db"].get(nm) or {}).get("rarity")
                 pr = _RARITY_PRICE.get(rk, 120)
             items.append({"name": nm, "attr": "", "price": pr, "owned": False, "est_price": est_price, "is_free": is_free})
-    has_bn = bool(bn)
-    has_uk_hdr = ("可解锁" in uk_txt or "格子" in uk_txt)
-    named_shop_items = sum(1 for it in items if it.get("name"))
-    has_shop_signal = is_shop and (shop_lv > 0 or total_pt > 0 or named_shop_items >= 2)
-    has_board_entities = (len(mechas) > 0 or len(board_cards) >= 2 or len(bag_cards) >= 2)
-    if not (has_bn or has_uk_hdr or has_shop_signal or has_board_entities):
-        return None
-
     cb = {
         "core_box_name": bn,
         "stars": int(ms.group(1)) if ms else 0,
@@ -1839,7 +2135,8 @@ def _ext_corebox_stage2_fallback(boxes, ft, ent, is_shop):
 
 
 def _ext_proto_warehouse(boxes, ft, ent):
-    is_detail = any(k in ft for k in ("主要技能", "协议详情", "提升等级", "提升星级"))
+    is_upgrade_preview = ("等级提升" in ft and any(k in ft for k in ("升级材料", "协议经验模块", "确认升级")))
+    is_detail = (not is_upgrade_preview) and any(k in ft for k in ("主要技能", "协议详情", "提升等级", "提升星级"))
     lv_boxes = []
     for b in boxes:
         for m in re.finditer(r"L[VWUY]\.?\s*(\d{1,2})", b["clean"], re.I):
@@ -1883,7 +2180,7 @@ def _ext_proto_warehouse(boxes, ft, ent):
                     break
     if is_detail and len(protos) == 1 and det_cost > 0:
         protos[0]["cost"] = det_cost
-    return {"is_detail": is_detail, "protocols": protos}
+    return {"is_detail": is_detail, "is_upgrade_preview": is_upgrade_preview, "protocols": protos}
 
 
 def extract_screen_state(img, known_entities=None, hud_rects=None):
@@ -1946,7 +2243,7 @@ def extract_screen_state(img, known_entities=None, hud_rects=None):
     if scene == "TEAM_BOARD_SUBTAB":
         st["team_board_subtab"] = _ext_subtab(boxes, ft, ent, raw)
     elif scene == "PROTOCOL_EQUIP":
-        st["protocol_equip"] = _ext_proto_equip(boxes, ft, ent)
+        st["protocol_equip"] = _ext_proto_equip(boxes, ft, ent, arr=raw)
     elif scene == "CHAR_SCHEDULE":
         # V-12: Targeted top-bar fans_k/pt fallback when split across boxes or occluded digit
         if tb["fans_k"] == 0.0 or tb["pt"] < 100:
@@ -1966,14 +2263,26 @@ def extract_screen_state(img, known_entities=None, hud_rects=None):
     elif scene == "BASE_DAILY":
         st["base_daily"] = {"ready_depart": "准备出发" in ft}
     elif scene == "TEAM_BOARD":
-        st["team_board"] = _ext_team_board(boxes, ent)
+        st["team_board"] = _ext_team_board(boxes, ent, arr=raw)
     elif scene == "COMBAT_STYLE":
         mw = re.search(r"意志\D{0,3}(\d{2,4})", ft)
+        st_list = []
+        for s in ent["styles"]:
+            if s in ft:
+                sb = next((b for b in boxes if s in b["clean"]), None)
+                locked = False
+                if sb is not None:
+                    locked = any(
+                        abs(ob["ry"] - sb["ry"]) <= 0.08 and abs(ob["rx"] - sb["rx"]) <= 0.16
+                        and any(k in ob["clean"] for k in ("解锁", "好感", "未获得"))
+                        for ob in boxes
+                    )
+                st_list.append({"name": s, "active": False, "attr": "", "locked": locked})
         st["combat_style"] = {
             "character": "",
             "will": int(mw.group(1)) if mw else 0,
             "board_card_attrs": {},
-            "styles": [{"name": s, "active": False, "attr": ""} for s in ent["styles"] if s in ft],
+            "styles": st_list,
         }
     elif scene == "QUEUE_STRATEGY":
         st["queue_strategy"] = _ext_queue_strategy(boxes)
@@ -1982,17 +2291,11 @@ def extract_screen_state(img, known_entities=None, hud_rects=None):
         st["core_box"] = cb
         st["shop"] = sp
     elif scene == "PRE_RUN_OVERVIEW":
-        ms = re.search(r"评分\s*[|｜Il!！]?\s*(\d{3,6})", ft)
-        ml = re.search(r"L[VWUY]\.?\s*(\d{1,2})", ft, re.I)
-        st["pre_run_overview"] = {
-            "record_score": _norm_rec(int(ms.group(1))) if ms else 0,
-            "challenge_level": int(ml.group(1)) if ml else 0,
-            "protocols": [],
-        }
+        st["pre_run_overview"] = _ext_pre_run_overview(boxes, ft, ent)
     elif scene == "PRE_RUN_ROSTER":
-        st["pre_run_roster"] = {"candidates": [n for n in ent["characters"] if n in ft], "is_breakthrough": "突破预览" in ft}
+        st["pre_run_roster"] = _ext_pre_run_roster(boxes, ft, ent, raw)
     elif scene == "PRE_RUN_RELAY":
-        st["pre_run_relay"] = {"cards": [{"name": n, "level": 1} for n in ent["cards"] if n in ft][:12]}
+        st["pre_run_relay"] = _ext_pre_run_relay(boxes, ft, ent, raw)
     elif scene == "PROTOCOL_WAREHOUSE":
         st["protocol_warehouse"] = _ext_proto_warehouse(boxes, ft, ent)
     elif scene == "CARD_UPGRADE":

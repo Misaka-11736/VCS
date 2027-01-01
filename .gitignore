@@ -1,6 +1,7 @@
 # Local secrets, signing keys & user runtime state (never commit)
 config.json
 current_run.json
+account_profile.json
 ui_prefs.json
 *.pem
 .vcs_sign/

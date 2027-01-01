@@ -11,9 +11,9 @@ from corebox_solver import (
 )
 from schedule_solver import clear_schedule_cache, solve_schedule_plan
 from store import (
-    _dedupe_strs, apply_run_patch, compute_team_talents, evaluate_protocol_at,
-    extract_modifiers_from_text, get_stream_max_people, parse_card_tooltip_to_dsl,
-    resolve_char_alias, short_char_name,
+    TALENT_KEYS, _dedupe_strs, apply_run_patch, check_protocol_equip_sync, compute_team_talents,
+    evaluate_protocol_at, extract_modifiers_from_text, get_stream_max_people,
+    parse_card_tooltip_to_dsl, resolve_char_alias, short_char_name,
 )
 
 WILL_TH = (0, 30, 60, 90, 150, 210, 240, 270, 390, 450, 540, 630, 720, 900, 1100, 1300, 1550, 1800, 2400, 3000)
@@ -66,9 +66,7 @@ def clear_solver_cache() -> None:
         _SHOP_CACHE.clear()
     clear_corebox_cache()
     clear_schedule_cache()
-_STATIC = {"PRE_RUN_ROSTER": ("赛前筹备 · 选人", ["【赛前选人】优先兼顾队长机制与歌/舞/游/杂覆盖"]),
-           "PRE_RUN_RELAY": ("中继空间 · 留卡估值", ["【中继带卡】开局格子紧缺，优先带低格依赖核心卡"]),
-           "TODAY_ITINERARY": ("今日行程", ["【已同步】点击空白处进入下一天"]), "COMPANION_PICK": ("同行事件", ["【同行提醒】优先补才艺缺口或主力高好感"]),
+_STATIC = {"TODAY_ITINERARY": ("今日行程", ["【已同步】点击空白处进入下一天"]), "COMPANION_PICK": ("同行事件", ["【同行提醒】优先补才艺缺口或主力高好感"]),
            "RELAY_SPACE": ("中继空间", ["确认已携带核心初始卡后再开始比赛；按 F8 开启自动识别"])}
 def _d(v: Any) -> dict[str, Any]: return v if isinstance(v, dict) else {}
 def _l(v: Any) -> list[Any]: return v if isinstance(v, list) else []
@@ -162,7 +160,7 @@ def _relay_cost(c: dict[str, Any], db: dict[str, Any]) -> int:
     if (p := _i(c.get("cost") or c.get("inherit_cost"))) > 0: return p
     ce = _d(_d(db.get("cards")).get(_s(c.get("name"))))
     return _i(ce.get("inherit_cost")) or _QUAL_COST.get(_s(ce.get("quality")) or "绿", 2000)
-def _relay_knapsack(cards: list[dict[str, Any]], budget: int, db: dict[str, Any]) -> list[tuple[str, int, int]]:
+def _relay_knapsack(cards: list[dict[str, Any]], budget: int, db: dict[str, Any], max_slots: int = 5) -> list[tuple[str, int, int]]:
     cdb = _d(db.get("cards"))
     items: list[tuple[str, int, int]] = []
     for c in cards:
@@ -177,36 +175,39 @@ def _relay_knapsack(cards: list[dict[str, Any]], budget: int, db: dict[str, Any]
             + (25 if ce.get("has_trait") else 0)
         )
         items.append((nm, cost, val))
+    cap_k = max(1, int(max_slots or 5))
     if budget <= 0 or not items:
-        return items
-    # Sparse 0-1 knapsack DP (no 12-card truncation; exact when state count stays compact).
-    dp: dict[int, tuple[int, tuple[int, ...]]] = {0: (0, ())}
+        return items[:cap_k]
+    # Sparse 0-1 knapsack DP bounded by both budget AND slot count.
+    dp: dict[tuple[int, int], tuple[int, tuple[int, ...]]] = {(0, 0): (0, ())}
     for idx, (_, cost, val) in enumerate(items):
         if cost > budget:
             continue
-        updates: dict[int, tuple[int, tuple[int, ...]]] = {}
-        for spent, (cur_val, idxs) in dp.items():
+        updates: dict[tuple[int, int], tuple[int, tuple[int, ...]]] = {}
+        for (spent, cnt), (cur_val, idxs) in dp.items():
+            if cnt >= cap_k:
+                continue
             ns = spent + cost
             if ns > budget:
                 continue
             nv = cur_val + val
-            prev = updates.get(ns) or dp.get(ns)
+            nk = (ns, cnt + 1)
+            prev = updates.get(nk) or dp.get(nk)
             if prev is None or nv > prev[0]:
-                updates[ns] = (nv, idxs + (idx,))
+                updates[nk] = (nv, idxs + (idx,))
         dp.update(updates)
-        if len(dp) > 2000:
-            # Bucket to keep DP bounded for arbitrary non-round costs.
-            unit = max(1, budget // 500)
-            bucketed: dict[int, tuple[int, tuple[int, ...]]] = {}
-            for spent, state in dp.items():
-                bk = (spent // unit) * unit
+        if len(dp) > 3000:
+            unit = max(1, budget // 300)
+            bucketed: dict[tuple[int, int], tuple[int, tuple[int, ...]]] = {}
+            for (spent, cnt), state in dp.items():
+                bk = ((spent // unit) * unit, cnt)
                 if bk not in bucketed or state[0] > bucketed[bk][0]:
                     bucketed[bk] = state
             dp = bucketed
     best_idxs: tuple[int, ...] = ()
     best_val = -1
-    for spent, (cur_val, idxs) in dp.items():
-        if cur_val > best_val and sum(items[i][1] for i in idxs) <= budget:
+    for (spent, cnt), (cur_val, idxs) in dp.items():
+        if cnt <= cap_k and cur_val > best_val and sum(items[i][1] for i in idxs) <= budget:
             best_val = cur_val
             best_idxs = idxs
     return [items[i] for i in best_idxs]
@@ -322,25 +323,177 @@ def auto_harvest_gamedata(ss: dict[str, Any], gd: dict[str, Any]) -> dict[str, A
             patch["unequipped_protocol_skills"] = _dedupe_strs(uneq)
     elif scene == "PROTOCOL_WAREHOUSE":
         pw = _d(ss.get("protocol_warehouse"))
-        is_det = bool(pw.get("is_detail"))
-        for p in _l(pw.get("protocols")):
-            pd = _d(p)
-            if (pn := _s(pd.get("name"))) in pdb:
-                ent = {"owned": True}
-                lv = _i(pd.get("level"))
-                old_ent = _d(pdb.get(pn))
-                old_lv = max(_i(old_ent.get("user_level")), _i(old_ent.get("level")))
-                if lv > old_lv:
-                    ent["user_level"] = ent["level"] = lv
-                if 1 <= _i(pd.get("stars")) <= 5:
-                    old_st = max(_i(old_ent.get("user_stars")), _i(old_ent.get("stars")))
-                    ent["user_stars"] = ent["stars"] = max(old_st, _i(pd["stars"]))
-                if _i(pd.get("cost")) > 0 and is_det:
-                    ent["cost"] = _i(pd["cost"])
-                patch.setdefault("protocols", {})[pn] = ent
+        if not pw.get("is_upgrade_preview"):
+            is_det = bool(pw.get("is_detail"))
+            for p in _l(pw.get("protocols")):
+                pd = _d(p)
+                if (pn := _s(pd.get("name"))) in pdb:
+                    ent = {"owned": True}
+                    lv = _i(pd.get("level"))
+                    old_ent = _d(pdb.get(pn))
+                    old_lv = max(_i(old_ent.get("user_level")), _i(old_ent.get("level")))
+                    if lv > old_lv:
+                        ent["user_level"] = ent["level"] = lv
+                    if 1 <= _i(pd.get("stars")) <= 5:
+                        old_st = max(_i(old_ent.get("user_stars")), _i(old_ent.get("stars")))
+                        ent["user_stars"] = ent["stars"] = max(old_st, _i(pd["stars"]))
+                    if _i(pd.get("cost")) > 0 and is_det:
+                        ent["cost"] = _i(pd["cost"])
+                    patch.setdefault("protocols", {})[pn] = ent
     if (tt := _d(ss.get("hovered_tooltip"))).get("lines") and _s(tt.get("name")):
         txt = "；".join(str(x).strip() for x in _l(tt["lines"]) if str(x).strip())
         patch.setdefault("cards", {})[_s(tt["name"])] = parse_card_tooltip_to_dsl(_s(tt["name"]), txt, _s(tt.get("attr")))
+    return patch
+
+
+def auto_harvest_profile(
+    ss: dict[str, Any],
+    gd: dict[str, Any],
+    prof: dict[str, Any] | None = None,
+    calibration_mode: bool = False,
+) -> dict[str, Any]:
+    """Harvest player-specific dynamic progression into account_profile.json."""
+    if not isinstance(ss, dict):
+        return {}
+    _ = prof
+    patch: dict[str, Any] = {}
+    scene, pdb, cdb = _s(ss.get("scene")), _d(gd.get("protocols")), _d(gd.get("characters"))
+    if scene == "PROTOCOL_EQUIP":
+        pe = _d(ss.get("protocol_equip"))
+        if _i(pe.get("max_cap")) > 0:
+            patch["max_protocol_cap"] = _i(pe["max_cap"])
+        if pe.get("used_cap") is not None and _i(pe.get("used_cap")) >= 0:
+            patch["used_protocol_cap"] = _i(pe["used_cap"])
+        cards = [c for c in _l(pe.get("cards")) if isinstance(c, dict) and _s(c.get("name")) in pdb]
+        eq: list[str] = []
+        eq_sum = 0
+        uneq_explicit: list[str] = []
+        for c in cards:
+            cn = _s(c["name"])
+            pe_ent: dict[str, int] = {}
+            if _i(c.get("cost")) > 0:
+                pe_ent["cost"] = _i(c["cost"])
+            if 1 <= _i(c.get("stars")) <= 5:
+                pe_ent["stars"] = _i(c["stars"])
+            if pe_ent:
+                patch.setdefault("protocols", {})[cn] = pe_ent
+            if c.get("equipped"):
+                eq.append(cn)
+                eq_sum += _i(c.get("cost"))
+        dp = _d(pe.get("detail_protocol"))
+        if (dpn := _s(dp.get("name"))) in pdb:
+            dent = dict(_d(_d(patch.get("protocols")).get(dpn)))
+            if _i(dp.get("level")) > 0:
+                dent["level"] = _i(dp["level"])
+            if 1 <= _i(dp.get("stars")) <= 5:
+                dent["stars"] = _i(dp["stars"])
+            if _i(dp.get("cost")) > 0:
+                dent["cost"] = _i(dp["cost"])
+            if dent:
+                patch.setdefault("protocols", {})[dpn] = dent
+            if dp.get("equipped") is True and dpn not in eq:
+                eq.append(dpn)
+                eq_sum += _i(dp.get("cost"))
+            elif dp.get("equipped") is False:
+                uneq_explicit.append(dpn)
+                eq = [x for x in eq if x != dpn]
+        raw_uc = pe.get("used_cap")
+        used_cap = None if raw_uc is None else _i(raw_uc)
+        cap_consistent = (used_cap is not None and used_cap > 0 and eq_sum == used_cap) or (used_cap == 0 and _i(pe.get("max_cap")) > 0)
+        if eq or (used_cap == 0 and _i(pe.get("max_cap")) > 0):
+            patch["equipped_protocols"] = _dedupe_strs(eq)
+            patch["equipped_protocol_replace"] = cap_consistent or (calibration_mode and bool(eq) and used_cap == eq_sum)
+        if uneq_explicit:
+            patch["unequipped_protocols"] = _dedupe_strs(uneq_explicit)
+    elif scene == "PROTOCOL_WAREHOUSE":
+        pw = _d(ss.get("protocol_warehouse"))
+        if not pw.get("is_upgrade_preview"):
+            for p in _l(pw.get("protocols")):
+                pd = _d(p)
+                if (pn := _s(pd.get("name"))) in pdb:
+                    ent: dict[str, int] = {}
+                    if _i(pd.get("level")) > 0:
+                        ent["level"] = _i(pd["level"])
+                    if 1 <= _i(pd.get("stars")) <= 5:
+                        ent["stars"] = _i(pd["stars"])
+                    if _i(pd.get("cost")) > 0 and pw.get("is_detail"):
+                        ent["cost"] = _i(pd["cost"])
+                    if ent:
+                        patch.setdefault("protocols", {})[pn] = ent
+    elif scene == "TEAM_BOARD_SUBTAB":
+        sub = _d(ss.get("team_board_subtab"))
+        if _s(sub.get("tab")).lower() == "protocol":
+            for p in _l(sub.get("protocols")):
+                pd = _d(p)
+                if (pn := _s(pd.get("name"))) in pdb and _i(pd.get("level")) > 0:
+                    ent = {"level": _i(pd["level"])}
+                    if 1 <= _i(pd.get("stars")) <= 5:
+                        ent["stars"] = _i(pd["stars"])
+                    patch.setdefault("protocols", {})[pn] = ent
+    elif scene == "PRE_RUN_OVERVIEW":
+        ov = _d(ss.get("pre_run_overview"))
+        for p in _l(ov.get("protocols")):
+            pd = _d(p)
+            if (pn := _s(pd.get("name"))) in pdb and _i(pd.get("level")) > 0:
+                patch.setdefault("protocols", {})[pn] = {"level": _i(pd["level"])}
+    elif scene == "PRE_RUN_ROSTER":
+        pr = _d(ss.get("pre_run_roster"))
+        for cd in _l(pr.get("candidate_details")):
+            if not isinstance(cd, dict) or cd.get("locked"):
+                continue
+            cn = resolve_char_alias(_s(cd.get("name")), gd)
+            if not cn or cn not in cdb:
+                continue
+            cent: dict[str, Any] = {}
+            if 1 <= _i(cd.get("stars")) <= 5:
+                cent["stars"] = _i(cd["stars"])
+            if cd.get("affection") is not None and _i(cd.get("affection")) >= 0:
+                cent["affection"] = _i(cd["affection"])
+            tl = _d(cd.get("talents"))
+            if all(k in tl for k in TALENT_KEYS) and sum(_i(tl[k]) for k in TALENT_KEYS) >= 2:
+                cent["talents"] = {k: _i(tl[k]) for k in TALENT_KEYS}
+            ist = {k: _i(cd[k]) for k in ("will", "logic", "sense") if _i(cd.get(k)) > 0}
+            if len(ist) == 3:
+                cent["initial_stats"] = ist
+            if cent:
+                patch.setdefault("characters", {})[cn] = cent
+    elif scene == "TEAM_BOARD":
+        tb = _d(ss.get("team_board"))
+        cap = resolve_char_alias(_s(tb.get("captain")), gd)
+        cb_name = _s(_d(tb.get("captain_buff")).get("name"))
+        cb_lv = _i(_d(tb.get("captain_buff")).get("level"))
+        if not cb_lv and (mlv := re.search(r"Lv\.?\s*(\d+)", cb_name, re.I)):
+            cb_lv = int(mlv.group(1))
+        for m in _l(tb.get("members")):
+            md = _d(m)
+            cn = resolve_char_alias(_s(md.get("name")), gd)
+            if not cn or cn not in cdb:
+                continue
+            cent = {}
+            if 1 <= _i(md.get("stars")) <= 5:
+                cent["stars"] = _i(md["stars"])
+            if md.get("affection") is not None and _i(md.get("affection")) >= 0:
+                cent["affection"] = _i(md["affection"])
+            tl = _d(md.get("talents"))
+            if all(k in tl for k in TALENT_KEYS) and sum(_i(tl[k]) for k in TALENT_KEYS) >= 2:
+                cent["talents"] = {k: _i(tl[k]) for k in TALENT_KEYS}
+            if cn == cap and cb_lv >= 1:
+                cent["captain_buff_level"] = cb_lv
+            if cent:
+                patch.setdefault("characters", {})[cn] = cent
+    elif scene == "COMBAT_STYLE":
+        cs = _d(ss.get("combat_style"))
+        cn = resolve_char_alias(_s(cs.get("character")), gd)
+        if cn and cn in cdb:
+            un_s, lk_s = [], []
+            for st_it in _l(cs.get("styles")):
+                sd = _d(st_it)
+                sn = _s(sd.get("name"))
+                if not sn:
+                    continue
+                (lk_s if sd.get("locked") else un_s).append(sn)
+            if un_s or lk_s:
+                patch.setdefault("characters", {})[cn] = {"unlocked_styles": un_s, "locked_styles": lk_s}
     return patch
 
 def _collect_inv(cb: dict[str, Any], run: dict[str, Any], db: dict[str, Any], is_shop: bool = False) -> dict[str, Any]:
@@ -745,35 +898,79 @@ def solve_tactics(screen_state: dict[str, Any], gamedata: dict[str, Any], curren
         return _out("TEAM_BOARD_SUBTAB", f"团队看板 · {_TAB_ZH.get(tab, '子页')}", lines, t0, run_patch=rp, state_patch=sp)
     if scene == "PROTOCOL_EQUIP":
         pe, pdb = _d(ss.get("protocol_equip")), _d(db.get("protocols"))
-        raw_mc, raw_uc = pe.get("max_cap"), pe.get("used_cap")
-        mc = 16 if (raw_mc is None or _i(raw_mc) <= 0) else _i(raw_mc)
+        raw_mc = pe.get("max_cap") if (pe.get("max_cap") is not None and _i(pe.get("max_cap")) > 0) else db.get("max_protocol_cap")
+        raw_uc = pe.get("used_cap")
+        mc = _i(raw_mc) if (raw_mc is not None and _i(raw_mc) > 0) else 0
         uc_s = "待识" if raw_uc is None else f"{_i(raw_uc)}"
-        mc_s = "待识" if raw_mc is None else f"{mc}"
+        mc_s = "待识" if mc <= 0 else f"{mc}"
         dp = _d(pe.get("detail_protocol"))
-        lines = [f"【协议配装】容量 {uc_s}/{mc_s}P | 已收录 {len(pdb)} 条官方协议"]
+
+        # Build live merged profile snapshot for accurate sync checklist (no blind recommendations!)
+        eq_names = _dedupe_strs(
+            [_s(c.get("name")) for c in (_d(x) for x in _l(pe.get("cards"))) if c.get("equipped") and _s(c.get("name")) in pdb]
+            + ([_s(dp["name"])] if dp.get("equipped") is True and _s(dp.get("name")) in pdb else [])
+            + _l(db.get("equipped_protocol_skills"))
+        )
+        if dp.get("equipped") is False and _s(dp.get("name")) in eq_names:
+            eq_names = [x for x in eq_names if x != _s(dp["name"])]
+        p_map: dict[str, dict[str, int]] = {}
+        for pn in eq_names:
+            ep = _d(pdb.get(pn))
+            p_map[pn] = {
+                "level": _i(ep.get("user_level")) or _i(ep.get("level")),
+                "stars": _i(ep.get("user_stars")) or _i(ep.get("stars")) or 1,
+                "cost": _i(ep.get("cost")),
+            }
+        for c in (_d(x) for x in _l(pe.get("cards"))):
+            cn = _s(c.get("name"))
+            if cn in p_map:
+                if _i(c.get("cost")) > 0:
+                    p_map[cn]["cost"] = _i(c["cost"])
+                if 1 <= _i(c.get("stars")) <= 5:
+                    p_map[cn]["stars"] = _i(c["stars"])
+        if (dpn := _s(dp.get("name"))) in p_map:
+            if _i(dp.get("level")) > 0:
+                p_map[dpn]["level"] = _i(dp["level"])
+            if 1 <= _i(dp.get("stars")) <= 5:
+                p_map[dpn]["stars"] = _i(dp["stars"])
+            if _i(dp.get("cost")) > 0:
+                p_map[dpn]["cost"] = _i(dp["cost"])
+
+        eff_uc = _i(raw_uc) if raw_uc is not None else _i(db.get("used_protocol_cap"))
+        sync = check_protocol_equip_sync({
+            "max_protocol_cap": mc,
+            "used_protocol_cap": eff_uc,
+            "equipped_protocols": eq_names,
+            "protocols": p_map,
+        })
+        if eq_names:
+            eq_s = " + ".join(
+                f"{n}({f'LV.{p_map[n]['level']}' if p_map[n]['level'] > 0 else '待点'}·★{p_map[n]['stars']})"
+                for n in eq_names[:5]
+            )
+        elif raw_uc == 0:
+            eq_s = "暂未装备(0P)"
+        else:
+            eq_s = "待扫描"
+        lines = [f"【协议装配】容量 {uc_s}/{mc_s}P | 已装备: {eq_s}"]
         if (dpn := _s(dp.get("name"))) in pdb and (dpl := _i(dp.get("level"))) > 0:
             ev = evaluate_protocol_at(dpn, level=dpl, stars=_i(dp.get("stars")), db=db)
             mtxt = _s(ev.get("main_text"))
             mt_s = f" | 主:{mtxt[:28]}" if mtxt else ""
+            eq_lbl = "已装备" if dp.get("equipped") is True else ("未装备" if dp.get("equipped") is False else "待确认")
+            cost_v = _i(dp.get("cost")) or int(ev.get("cost") or 0)
             lines.append(
-                f"【当前选中 ✓ 已同步等级】{dpn} LV.{dpl}·★{ev['stars']} "
-                f"({'已装备' if dp.get('equipped') else '未装备'}) | {_fmt_mods(ev['active_modifiers'])}{mt_s}"
+                f"【当前点选 ✓ 已入档】{dpn} LV.{dpl}·★{ev['stars']} ({cost_v}P·{eq_lbl}) | {_fmt_mods(ev['active_modifiers'])}{mt_s}"
             )
-        vis_cards = [c for c in (_d(x) for x in _l(pe.get("cards"))) if _s(c.get("name")) in pdb]
-        items = [
-            (_s(c["name"]), _i(c.get("cost")) or int(evaluate_protocol_at(_s(c["name"]), db=db).get("cost") or 5),
-             _score_protocol(_s(c["name"]), bool(c.get("equipped")), db))
-            for c in vis_cards
-        ]
-        best_p, best_v, ni = [], -1.0, min(len(items), 12)
-        for mk in range(1, 1 << ni):
-            sub_ = [items[i] for i in range(ni) if mk & (1 << i)]
-            if sum(x[1] for x in sub_) <= mc and (sv := sum(x[2] for x in sub_)) > best_v:
-                best_p, best_v = sub_, sv
-        if best_p:
-            scope_note = "（仅比较当前屏幕可见协议）" if len(vis_cards) < len(pdb) else ""
-            lines.append(f"【推荐组合 {sum(x[1] for x in best_p)}/{mc}P】" + " + ".join(f"【{x[0]}】({x[1]}P)" for x in best_p) + scope_note)
-        return _out("PROTOCOL_EQUIP", f"协议装配 · 容量{mc_s}P推荐", lines, t0)
+        if sync["need_scroll"]:
+            lines.append(f"【👉 列表未露全】已见已装备合计 {sync['sum_cost']}/{sync['used_cap']}P，请滚动左侧列表露出其余已装备协议")
+        elif sync["missing_levels"]:
+            lines.append(
+                f"【👉 待点选读等级】请点击左侧已装备的 {'、'.join(f'【{x}】' for x in sync['missing_levels'])} 同步等级（还差 {len(sync['missing_levels'])} 张）"
+            )
+        elif sync["complete"]:
+            lines.append("【✓ 默认协议建档完成】全部已装备协议等级、星级与容量已入档，可返回开局！")
+        return _out("PROTOCOL_EQUIP", f"协议装配 · 容量{uc_s}/{mc_s}P", lines, t0)
     if scene == "PROTOCOL_WAREHOUSE":
         pdb = _d(db.get("protocols"))
         ps = [_d(p) for p in _l(_d(ss.get("protocol_warehouse")).get("protocols")) if _s(_d(p).get("name"))]
@@ -877,6 +1074,9 @@ def solve_tactics(screen_state: dict[str, Any], gamedata: dict[str, Any], curren
             owned_names = {_s(_d(c).get("name")) for c in (_l(run.get("owned_cards")) + _l(run.get("relay_cards"))) if _s(_d(c).get("name"))}
             team_roles = " ".join(_s(_d(bs_meta.get(v)).get("role")) for k, v in _d(run.get("member_styles")).items() if k != nm)
             has_tank = "承伤" in team_roles
+            locked_names = {
+                _s(_d(x).get("name")) for x in _l(cs.get("styles")) if _d(x).get("locked")
+            } | set(_l(_d(_d(db.get("account_characters")).get(nm)).get("locked_styles")))
             ranked_st = []
             for st in styles:
                 sd = _d(st)
@@ -891,11 +1091,16 @@ def solve_tactics(screen_state: dict[str, Any], gamedata: dict[str, Any], curren
                 if (not has_tank and "承伤" in s_role) or (has_tank and any(k in s_role for k in ("输出", "伤害", "斩杀"))):
                     sc += 2
                 sc += sum(1 for tn in ptraits if tn in owned_names)
-                ranked_st.append((sc, sn, s_role, s_slot, s_attr, ptraits))
+                ranked_st.append((sc, sn, s_role, s_slot, s_attr, ptraits, sn in locked_names))
             ranked_st.sort(key=lambda x: x[0], reverse=True)
-            _, rname, rrole, rslot, rattr, rtraits = ranked_st[0]
+            unlocked_ranked = [x for x in ranked_st if not x[6]]
+            pick = unlocked_ranked[0] if unlocked_ranked else ranked_st[0]
+            _, rname, rrole, rslot, rattr, rtraits, _ = pick
             trait_txt = ("、".join(rtraits[:3])) if rtraits else "待扫"
-            lines.append(f"【推荐切】{rname}（{rslot or '灵活'}·{rrole}·偏好{rattr or '任意'}）| 搭卡:{trait_txt}")
+            lock_note = ""
+            if ranked_st[0][6] and unlocked_ranked:
+                lock_note = f"（【{ranked_st[0][1]}】好感未解锁，暂用本流派）"
+            lines.append(f"【推荐切】{rname}（{rslot or '灵活'}·{rrole}·偏好{rattr or '任意'}）| 搭卡:{trait_txt}{lock_note}")
         if nm == "永雏塔菲":
             lines.append("【专属注意】永雏塔菲闪避强制为0，芯盒邻格请勿摆闪避卡！")
         return _out("COMBAT_STYLE", "流派切换", lines, t0)
@@ -957,8 +1162,111 @@ def solve_tactics(screen_state: dict[str, Any], gamedata: dict[str, Any], curren
             lines.append(f"【升级限制】余{pt}PT | 上限LV{lim} | 优先升主力相邻核心卡")
             lines.append(f"【已扫卡】{len(cards)}张")
         return _out("CARD_UPGRADE", f"心得升级 (上限LV{lim})", lines, t0, run_patch={"owned_cards": cards} if cards else {})
+    if scene == "PRE_RUN_ROSTER":
+        pr = _d(ss.get("pre_run_roster"))
+        cands = [_d(c) for c in _l(pr.get("candidate_details")) if _s(_d(c).get("name"))]
+        sel = _dedupe_strs(_l(pr.get("selected_members")))
+        cap = resolve_char_alias(_s(pr.get("captain")), db) or (sel[0] if sel else "")
+        mt_patch: dict[str, dict[str, int]] = {}
+        for cd in cands:
+            nm = resolve_char_alias(_s(cd.get("name")), db)
+            tl = _d(cd.get("talents"))
+            if nm and all(k in tl for k in TALENT_KEYS):
+                mt_patch[nm] = {k: _i(tl[k]) for k in TALENT_KEYS}
+        rp: dict[str, Any] = {}
+        if sel:
+            rp["members"] = sel
+            rp["replace_members"] = True
+            rp["captain"] = cap
+            rp["onboarding"] = {"team": True}
+        if mt_patch:
+            rp["member_talents"] = mt_patch
+        # Detect grant_core_box from equipped protocols at LV.10+
+        for pn in _l(db.get("equipped_protocol_skills")):
+            ev_p = evaluate_protocol_at(_s(pn), db=db)
+            gcb = _s(_d(ev_p.get("active_modifiers")).get("grant_core_box"))
+            if gcb:
+                rp["core_box_name"] = gcb
+                break
+        lines: list[str] = []
+        if sel:
+            tot = {k: 0 for k in TALENT_KEYS}
+            for nm in sel:
+                src = mt_patch.get(nm) or _d(_d(_d(db.get("characters")).get(nm)).get("talents"))
+                for k in TALENT_KEYS:
+                    tot[k] += _i(src.get(k))
+            gaps = [k for k in TALENT_KEYS if tot[k] == 0]
+            ts_str = "".join(f"{k}{tot[k]}" for k in TALENT_KEYS) + (f" 缺【{'/'.join(gaps)}】" if gaps else " ✓ 全覆盖")
+            lines.append(f"【已选 {len(sel)}/4人】{'/'.join(_sh(m, db) for m in sel)} | {ts_str}")
+            if len(sel) < 4 or gaps:
+                pool = [cd for cd in cands if not cd.get("locked") and _s(cd.get("name")) not in sel]
+                ranked_p = []
+                for cd in pool:
+                    nm = _s(cd["name"])
+                    tl = mt_patch.get(nm) or _d(_d(_d(db.get("characters")).get(nm)).get("talents"))
+                    fill = sum(2 for g in gaps if _i(tl.get(g)) > 0)
+                    sc = fill * 10 + _i(cd.get("stars")) * 2 + _i(cd.get("affection")) * 0.2
+                    ranked_p.append((sc, nm, _i(cd.get("stars")), _i(cd.get("affection"))))
+                ranked_p.sort(key=lambda x: x[0], reverse=True)
+                if ranked_p:
+                    lines.append("【推荐补位】" + " / ".join(f"【{_sh(n, db)}】({st}★·好感{af})" for _, n, st, af in ranked_p[:2]))
+        else:
+            lines.append(f"【赛前选人】已识别 {len(cands)} 名角色（请点选3~4名队员，VCS 自动记录星级/好感/四维才艺）")
+        if cap:
+            cbn = _s(_d(_d(_d(db.get("characters")).get(cap)).get("captain_buff")).get("name"))
+            lines.append(f"【当前队长】★{_sh(cap, db)}" + (f" · {cbn}" if cbn else ""))
+        return _out("PRE_RUN_ROSTER", "赛前筹备 · 选人建档", lines, t0, run_patch=rp)
+    if scene == "PRE_RUN_RELAY":
+        pr = _d(ss.get("pre_run_relay"))
+        cards = [_d(c) for c in _l(pr.get("cards")) if _s(_d(c).get("name"))]
+        used_sc = _i(pr.get("relay_used_score"))
+        budget = _i(pr.get("relay_budget")) or _i(run.get("record_score"))
+        slot_cap = max(1, _i(pr.get("slot_cap"), 5))
+        selected = [c for c in cards if c.get("selected")]
+        rp = {}
+        if selected or cards:
+            rp["relay_cards"] = [{"name": _s(c["name"]), "level": max(1, _i(c.get("level"), 1)), "cost": _i(c.get("cost"))} for c in (selected or cards)]
+            rp["onboarding"] = {"relay": True}
+        if budget > 0:
+            rp["record_score"] = budget
+        lines = []
+        if selected:
+            lines.append(f"【当前已选 {len(selected)}/{slot_cap}张 · {used_sc}/{budget}】" + "、".join(f"{c['name']}(LV.{_i(c.get('level'), 1)})" for c in selected[:5]))
+        if cards and budget > 0:
+            picks = _relay_knapsack(cards, budget, db, max_slots=slot_cap)
+            if picks:
+                lines.append(f"【最优推荐 {len(picks)}/{slot_cap}张 · {sum(p[1] for p in picks)}/{budget}】" + "、".join(p[0] for p in picks))
+        if not lines:
+            lines.append("【中继带卡】开局格子紧缺，优先带低格依赖核心卡")
+        return _out("PRE_RUN_RELAY", "中继空间 · 带卡推荐", lines, t0, run_patch=rp)
     if scene in _STATIC: return _out(scene, _STATIC[scene][0], list(_STATIC[scene][1]), t0)
-    if scene == "PRE_RUN_OVERVIEW": return _out("PRE_RUN_OVERVIEW", "赛前总览", _dossier(run, db), t0)
+    if scene == "PRE_RUN_OVERVIEW":
+        ov = _d(ss.get("pre_run_overview"))
+        rp = {}
+        if _i(ov.get("record_score")) > 0:
+            rp["record_score"] = _i(ov["record_score"])
+            rp.setdefault("onboarding", {})["record"] = True
+        if _i(ov.get("challenge_level")) > 0:
+            rp["challenge_level"] = _i(ov["challenge_level"])
+        p_list = [_d(p) for p in _l(ov.get("protocols")) if _s(_d(p).get("name"))]
+        if p_list:
+            rp["run_protocols"] = [_s(p["name"]) for p in p_list]
+            rp["replace_run_protocols"] = True
+            rp["protocol_details"] = {
+                _s(p["name"]): {"level": _i(p.get("level")), "stars": 0, "rarity": "", "effect": ""}
+                for p in p_list
+            }
+            rp.setdefault("onboarding", {})["protocol"] = True
+        for pn in list(rp.get("run_protocols") or ()) + list(_l(db.get("equipped_protocol_skills"))):
+            det = _d(_d(rp.get("protocol_details")).get(pn))
+            ev_p = evaluate_protocol_at(_s(pn), level=_i(det.get("level")), db=db)
+            gcb = _s(_d(ev_p.get("active_modifiers")).get("grant_core_box"))
+            if gcb:
+                rp["core_box_name"] = gcb
+                break
+        lines = _dossier(_preview(run, rp, db), db)
+        lines.append("【✓ 赛前底牌已对齐】点击【出发】进入第1天即可直接排班")
+        return _out("PRE_RUN_OVERVIEW", "赛前总览 · 即将出发", lines, t0, run_patch=rp)
     if scene == "SETTLEMENT":
         st_val = _i(_d(ss.get("top_bar")).get("stars") or run.get("stars"))
         star_s = f"星数 {st_val} | " if st_val > 0 else ""

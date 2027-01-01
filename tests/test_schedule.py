@@ -55,8 +55,8 @@ class ScheduleAndStoreTest(unittest.TestCase):
         res_a = solver.solve_tactics(ss_a, gd, store._empty_run(gd))
         combo_a = res_a["lines"][-1]
         self.assertIn("【奇迹杯】", combo_a)
-        self.assertIn("【天师Master】", combo_a)
-        self.assertIn("仅比较当前屏幕可见协议", combo_a)
+        self.assertIn("天师Master(LV.24·★1)", res_a["lines"][0])
+        self.assertIn("待点选读等级", combo_a)
         self.assertIn("★1", res_a["lines"][1])
         self.assertIn("主:", res_a["lines"][1])
         self.assertNotIn("背包", res_a["title"])
@@ -76,7 +76,7 @@ class ScheduleAndStoreTest(unittest.TestCase):
             },
         }
         res_b = solver.solve_tactics(ss_b, gd, store._empty_run(gd))
-        self.assertIn("【奇迹杯】", res_b["lines"][-1])
+        self.assertIn("奇迹杯(LV.25", res_b["lines"][0])
         self.assertIn("【天师Master】", res_b["lines"][-1])
 
     def test_s02_harvest_guard_on_missed_badge_and_none_cap(self) -> None:
@@ -240,7 +240,7 @@ class ScheduleAndStoreTest(unittest.TestCase):
         self.assertIn("夜聊全员-10(1人-30)", l3)
         self.assertIn("+107PT/+5402粉", l3)
         self.assertNotIn("+350PT", l3)
-        self.assertIn("若有【约会】可先-15", l3)
+        self.assertIn("若有【约会】可先-20", l3)
 
     def test_s06_all_protocol_main_modifiers_preserved(self) -> None:
         gd = self.gd_orig
@@ -257,7 +257,7 @@ class ScheduleAndStoreTest(unittest.TestCase):
         checks = {
             "专注模式": ("全训+15%", "训压+5"),
             "摸鱼技巧": ("全训-30%", "训压-10"),
-            "“约会”邀请": ("约会", "约会-15"),
+            "“约会”邀请": ("约会", "约会-20"),
             "雇佣兵": ("雇佣兵",),
             "难忘假日": ("升卡上限+1",),
             "一次买够": ("一次买够折扣",),
@@ -864,6 +864,90 @@ class ScheduleAndStoreTest(unittest.TestCase):
         self.assertNotIn("星数 0", res_st["lines"][0])
         self.assertIn("单场结束请继续赛程", res_st["lines"][0])
         self.assertIn("仅当整局赛事彻底打完", res_st["lines"][0])
+
+    def test_v119_account_profile_and_prerun_pipeline(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            prof_path = os.path.join(td, "account_profile.json")
+            with mock.patch.object(store, "ACCOUNT_PROFILE_PATH", prof_path):
+                gd_f = copy.deepcopy(self.gd_orig)
+                # 1. Clean factory start has wizard_completed=False
+                p0 = store.load_account_profile(gd_f)
+                self.assertFalse(p0["wizard_completed"])
+                self.assertFalse(store.check_protocol_equip_sync(p0)["complete"])
+
+                # 2. Unlimited capacity (25/30P) + scroll/missing_levels -> complete
+                p1, _ = store.upsert_account_profile(
+                    {
+                        "max_protocol_cap": 30,
+                        "used_protocol_cap": 25,
+                        "equipped_protocols": ["奇迹杯", "天师Master"],
+                        "protocols": {
+                            "奇迹杯": {"level": 30, "stars": 1, "cost": 10},
+                            "天师Master": {"stars": 2, "cost": 5},
+                        },
+                    },
+                    gd_f,
+                )
+                ck1 = store.check_protocol_equip_sync(p1)
+                self.assertFalse(ck1["complete"])
+                self.assertTrue(ck1["need_scroll"])
+                self.assertEqual(ck1["missing_levels"], ["天师Master"])
+
+                # Finish equipping all 25P with levels
+                p2, _ = store.upsert_account_profile(
+                    {
+                        "equipped_protocols": ["奇迹杯", "天师Master", "宏观调整", "神之一手"],
+                        "protocols": {
+                            "天师Master": {"level": 24, "stars": 2, "cost": 5},
+                            "宏观调整": {"level": 20, "stars": 1, "cost": 7},
+                            "神之一手": {"level": 20, "stars": 4, "cost": 3},
+                        },
+                        "characters": {
+                            "雪糕cheese": {"stars": 4, "affection": 15, "talents": {"歌": 0, "舞": 1, "游": 2, "杂": 2}},
+                            "早稻叽": {"stars": 4, "affection": 7, "talents": {"歌": 3, "舞": 1, "游": 0, "杂": 1}, "locked_styles": ["不存在锁定流派"]},
+                        },
+                    },
+                    gd_f,
+                )
+                self.assertTrue(p2["wizard_completed"])
+                self.assertTrue(store.check_protocol_equip_sync(p2)["complete"])
+
+                # 3. apply_profile_to_gamedata overrides talents & levels in memory only
+                gd_mem = copy.deepcopy(gd_f)
+                store.apply_profile_to_gamedata(gd_mem, p2)
+                self.assertEqual(gd_mem["characters"]["雪糕cheese"]["talents"], {"歌": 0, "舞": 1, "游": 2, "杂": 2})
+                self.assertEqual(gd_mem["protocols"]["神之一手"]["user_stars"], 4)
+                self.assertEqual(gd_mem["max_protocol_cap"], 30)
+                self.assertNotEqual(gd_f["characters"]["雪糕cheese"]["talents"], {"歌": 0, "舞": 1, "游": 2, "杂": 2})
+
+                # 4. 0/10P empty loadout also counts as complete wizard calibration
+                p_zero, _ = store.upsert_account_profile(
+                    {"max_protocol_cap": 10, "used_protocol_cap": 0, "equipped_protocols": [], "equipped_protocol_replace": True},
+                    gd_f,
+                )
+                self.assertTrue(store.check_protocol_equip_sync(p_zero)["complete"])
+
+                # 5. Slot-capped _relay_knapsack respects max_slots=2
+                cards = [
+                    {"name": "意志轰炸", "level": 2, "cost": 4000},
+                    {"name": "绝对专注", "level": 6, "cost": 25000},
+                    {"name": "联动", "level": 5, "cost": 25000},
+                    {"name": "高能时刻", "level": 5, "cost": 25000},
+                ]
+                picks2 = solver._relay_knapsack(cards, 90000, gd_mem, max_slots=2)
+                self.assertLessEqual(len(picks2), 2)
+
+                # 6. Combat style skips locked styles
+                gd_mem["account_characters"] = {"七海Nana7mi": {"locked_styles": ["心之渊"]}}
+                run = store._empty_run(gd_mem)
+                run["core_box_name"] = "区域骑士"
+                res_cs = solver.solve_tactics(
+                    {"scene": "COMBAT_STYLE", "combat_style": {"character": "七海Nana7mi", "will": 100, "styles": [{"name": "心之渊", "locked": True}, {"name": "鲨之海", "locked": False}]}},
+                    gd_mem,
+                    run,
+                )
+                self.assertIn("鲨之海", res_cs["lines"][1])
+                self.assertIn("好感未解锁", res_cs["lines"][1])
 
 
 if __name__ == "__main__":
